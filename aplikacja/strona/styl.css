@@ -111,3 +111,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
   td.przedzial { width: 82px; font-size: .76rem; }
   td.p { width: 64px; }
 }
+
+.zakladki { display: flex; gap: 4px; border-bottom: 1px solid var(--linia); margin: 4px 0 10px; overflow-x: auto; }
+.zakladka { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--cichy); padding: 9px 12px;
+  font-weight: 600; white-space: nowrap; cursor: pointer; }
+.zakladka.tu { color: var(--tekst); border-bottom-color: var(--akcent); }
+.zakladka .ile { font-weight: 400; font-size: .78rem; color: var(--cichy); margin-left: 3px; }

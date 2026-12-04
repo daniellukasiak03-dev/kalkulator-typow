@@ -39,7 +39,7 @@ def specyfikacje(sym: Symulacja, sa_okresy: bool) -> list[tuple]:
         for st in (1, 2):
             for l in (0.5, 1.5):
                 s += [("suma drużyny", "sumad", (l, st, True, "reg")), ("suma drużyny", "sumad", (l, st, False, "reg"))]
-        if sa_okresy:
+        if sa_okresy and rynki.ma_okres(sym, "1p"):
             for o in ("1p", "2p"):
                 for l in (0.5, 1.5):
                     s += [("połowy: suma", "suma", (l, True, o)), ("połowy: suma", "suma", (l, False, o))]
@@ -54,7 +54,7 @@ def specyfikacje(sym: Symulacja, sa_okresy: bool) -> list[tuple]:
         for st in (1, 2):
             for l in (1.5, 2.5, 3.5):
                 s += [("suma drużyny", "sumad", (l, st, True, "reg")), ("suma drużyny", "sumad", (l, st, False, "reg"))]
-        for o in ("t1", "t2", "t3"):
+        for o in ("t1", "t2", "t3") if sa_okresy and rynki.ma_okres(sym, "t1") else ():
             for l in (0.5, 1.5, 2.5):
                 s += [("tercje: suma", "suma", (l, True, o)), ("tercje: suma", "suma", (l, False, o))]
             s += [("tercje: 1X2", "1x2", (o, i)) for i in range(3)]

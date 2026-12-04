@@ -2,7 +2,7 @@
 // Strona Kalkulatora typów. Bez zewnętrznych bibliotek: działa także bez internetu.
 
 const widok = document.getElementById("widok");
-const stanStrony = { liga: "", dni: 7, grupa: "", okres: "", szukaj: "" };
+const stanStrony = { dysc: localStorage.getItem("dysc") || "", liga: "", dni: 7, grupa: "", okres: "", szukaj: "" };
 let licznikWidokow = 0;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -58,18 +58,23 @@ async function odswiezPasek() {
 async function widokMecze(nr) {
   const { mecze } = await api(`/api/mecze?dni=${stanStrony.dni}`);
   if (nr !== licznikWidokow) return;
-  const ligi = [...new Set(mecze.map(m => m.liga))].sort();
+  const ZAKLADKI = [["", "Wszystkie"], ["pilka", "Piłka nożna"], ["hokej", "Hokej"], ["koszykowka", "Koszykówka"]];
+  if (!ZAKLADKI.some(z => z[0] === stanStrony.dysc)) stanStrony.dysc = "";
+  const zDyscypliny = mecze.filter(m => !stanStrony.dysc || m.dyscyplina === stanStrony.dysc);
+  const ligi = [...new Set(zDyscypliny.map(m => m.liga))].sort();
   if (stanStrony.liga && !ligi.includes(stanStrony.liga)) stanStrony.liga = "";
-  const wybrane = mecze.filter(m => !stanStrony.liga || m.liga === stanStrony.liga);
+  const wybrane = zDyscypliny.filter(m => !stanStrony.liga || m.liga === stanStrony.liga);
   const dni = new Map();
   for (const m of wybrane) {
     const d = m.start_utc ? dzienLokalny(new Date(m.start_utc)) : m.data;
     if (!dni.has(d)) dni.set(d, []);
     dni.get(d).push(m);
   }
-  let h = `<div class="zetony"><button class="zeton ${stanStrony.liga ? "" : "tu"}" data-liga="">Wszystkie</button>` +
+  let h = `<div class="zakladki">` + ZAKLADKI.map(([k, n]) => `<button class="zakladka ${stanStrony.dysc === k ? "tu" : ""}" data-dysc="${k}">${n}
+      <span class="ile">${mecze.filter(m => !k || m.dyscyplina === k).length}</span></button>`).join("") + `</div>
+    <div class="zetony"><button class="zeton ${stanStrony.liga ? "" : "tu"}" data-liga="">Wszystkie ligi</button>` +
     ligi.map(l => `<button class="zeton ${stanStrony.liga === l ? "tu" : ""}" data-liga="${esc(l)}">${esc(l)}</button>`).join("") + `</div>`;
-  if (!wybrane.length) h += `<p class="cicho">Brak meczów w terminarzu na najbliższe ${stanStrony.dni} dni. Odśwież dane w zakładce Dane albo policz mecz w zakładce Własny mecz.</p>`;
+  if (!wybrane.length) h += `<p class="cicho">Brak meczów${stanStrony.dysc ? " tej dyscypliny" : ""} w terminarzu na najbliższe ${stanStrony.dni} dni. Odśwież dane w zakładce Dane albo policz mecz w zakładce Własny mecz.</p>`;
   for (const [d, lista] of [...dni.entries()].sort()) {
     h += `<div class="dzien">${esc(opisDnia(d))}</div><div class="lista">` + lista.map(m => {
       const q = new URLSearchParams({ liga: m.liga, gosp: m.gospodarz, gosc: m.gosc, data: m.data });
@@ -82,6 +87,7 @@ async function widokMecze(nr) {
   h += `<p><button class="drugi" id="dalej">Pokaż kolejne 7 dni</button> <span class="cicho male">Widać ${stanStrony.dni} dni naprzód.</span></p>`;
   widok.innerHTML = h;
   widok.querySelectorAll("[data-liga]").forEach(b => b.onclick = () => { stanStrony.liga = b.dataset.liga; trasa(); });
+  widok.querySelectorAll("[data-dysc]").forEach(b => b.onclick = () => { stanStrony.dysc = b.dataset.dysc; stanStrony.liga = ""; localStorage.setItem("dysc", stanStrony.dysc); trasa(); });
   document.getElementById("dalej").onclick = () => { stanStrony.dni += 7; trasa(); };
 }
 
@@ -437,7 +443,10 @@ async function widokWlasny(nr) {
   if (!s.ligi.length) { widok.innerHTML = `<p class="cicho">Baza jest pusta. Pobierz dane w zakładce Dane.</p>`; return; }
   widok.innerHTML = `<h1>Własny mecz</h1><p class="cicho">Dla meczu, którego nie ma w terminarzu. Liczę z wyników, które są w bazie.</p>
     <form class="karta" id="f-wlasny"><div class="formularz" style="margin-top:0">
-      <label>Liga<select name="liga">${s.ligi.map(l => `<option>${esc(l.liga)}</option>`).join("")}</select></label>
+      <label>Liga<select name="liga">${[["pilka", "Piłka nożna"], ["hokej", "Hokej"], ["koszykowka", "Koszykówka"]].map(([k, n]) => {
+        const lista = s.ligi.filter(l => l.dyscyplina === k);
+        return lista.length ? `<optgroup label="${n}">${lista.map(l => `<option>${esc(l.liga)}</option>`).join("")}</optgroup>` : "";
+      }).join("")}</select></label>
       <label>Gospodarz (1)<select name="gosp"></select></label><label>Gość (2)<select name="gosc"></select></label>
       <label>Dzień meczu<input type="date" name="data" value="${dzienLokalny(new Date())}"></label>
       <label style="flex-direction:row;display:flex;align-items:center;gap:6px"><input type="checkbox" name="neutralny"> boisko neutralne</label>

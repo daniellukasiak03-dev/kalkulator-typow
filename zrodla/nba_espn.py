@@ -9,10 +9,32 @@ from dane import baza
 from zrodla.wspolne import BladZrodla, dni, pobierz
 
 ZRODLO = "espn-nba"
-ADRES = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
+BAZA_ADRESU = "https://site.api.espn.com/apis/site/v2/sports/basketball"
+ADRES = f"{BAZA_ADRESU}/nba"
+# NBA: drużyny o numerach powyżej 30 to Mecz Gwiazd itp. Inne ligi (config.toml, [koszykowka.espn]) mają własne ustawienia.
+NBA = {"liga": "NBA", "slug": "nba", "prefiks": "espn-nba", "maks_id": 30, "minuty": 48,
+       "miesiace": [10, 11, 12, 1, 2, 3, 4, 5, 6], "sezon_od_roku": -1}
 
 
-def parsuj_dzien(j: dict, dzien: str) -> list[dict]:
+def ustawienia(liga: str = "NBA") -> dict:
+    if liga == "NBA":
+        return NBA
+    u = baza.konfiguracja().get("koszykowka", {}).get("espn", {}).get(liga)
+    if u is None:
+        raise KeyError(f"brak ligi {liga} w config.toml [koszykowka.espn]")
+    return {"liga": liga, "maks_id": None, **u}
+
+
+def _obca_druzyna(dr: dict, u: dict) -> bool:
+    if u["maks_id"] is None:
+        return False
+    try:
+        return int(dr["home"]["team"]["id"]) > u["maks_id"] or int(dr["away"]["team"]["id"]) > u["maks_id"]
+    except (ValueError, KeyError):
+        return True
+
+
+def parsuj_dzien(j: dict, dzien: str, u: dict = NBA) -> list[dict]:
     wynik = []
     for e in j.get("events", []):
         c = e["competitions"][0]
@@ -22,11 +44,8 @@ def parsuj_dzien(j: dict, dzien: str) -> list[dict]:
         dr = {t["homeAway"]: t for t in c["competitors"]}
         if "home" not in dr or "away" not in dr:
             continue
-        try:
-            if int(dr["home"]["team"]["id"]) > 30 or int(dr["away"]["team"]["id"]) > 30:
-                continue  # Mecz Gwiazd itp.
-        except (ValueError, KeyError):
-            continue
+        if _obca_druzyna(dr, u) or not dr["home"]["team"].get("abbreviation") or not dr["away"]["team"].get("abbreviation"):
+            continue  # Mecz Gwiazd itp.
         lg = [int(float(x["value"])) for x in dr["home"].get("linescores", [])]
         la = [int(float(x["value"])) for x in dr["away"].get("linescores", [])]
         if len(lg) < 4 or len(la) < 4:
@@ -34,16 +53,16 @@ def parsuj_dzien(j: dict, dzien: str) -> list[dict]:
         pg, pa = int(dr["home"]["score"]), int(dr["away"]["score"])
         if sum(lg) != pg or sum(la) != pa:
             continue
-        sezon = int(e["season"]["year"]) - 1
+        sezon = int(e["season"]["year"]) + u["sezon_od_roku"]
         wynik.append(dict(
-            id=f"espn-nba:{e['id']}", dyscyplina="koszykowka", liga="NBA", sezon=sezon,
+            id=f"{u['prefiks']}:{e['id']}", dyscyplina="koszykowka", liga=u["liga"], sezon=sezon,
             data=dzien, start_utc=e.get("date"),
             gospodarz=dr["home"]["team"]["abbreviation"], gosc=dr["away"]["team"]["abbreviation"],
             pkt_g=pg, pkt_a=pa, reg_g=sum(lg[:4]), reg_a=sum(la[:4]),
             okresy_g=lg[:4], okresy_a=la[:4], zakonczenie="OT" if len(lg) > 4 else "REG",
-            typ="zasadniczy" if typ == 2 else "playoff",
+            typ="zasadniczy" if typ in u.get("zasadnicze", (2,)) else "playoff",
             neutralny=int(bool(c.get("neutralSite"))),
-            staty={"dogrywki": len(lg) - 4}, zrodlo=ZRODLO))
+            staty={"dogrywki": len(lg) - 4, **({"minuty": u["minuty"]} if u["minuty"] != 48 else {})}, zrodlo=u["prefiks"]))
     return wynik
 
 
@@ -80,40 +99,51 @@ def parsuj_box(j: dict) -> tuple[dict, list]:
     return staty, zawodnicy
 
 
-def _pobierz_box(mecz_id: str):
+def _pobierz_box(arg):
+    mecz_id, slug = arg if isinstance(arg, tuple) else (arg, "nba")
     try:
-        j = pobierz(f"{ADRES}/summary?event={mecz_id.split(':')[1]}").json()
+        j = pobierz(f"{BAZA_ADRESU}/{slug}/summary?event={mecz_id.split(':')[1]}").json()
         return mecz_id, parsuj_box(j), None
     except (BladZrodla, ValueError, KeyError) as e:
         return mecz_id, None, str(e)
 
 
-def odswiez(con=None, dzis: date | None = None, watki: int = 3) -> dict:
+def odswiez(con=None, dzis: date | None = None, watki: int = 3, liga: str = "NBA") -> dict:
     cfg = baza.konfiguracja()
     con = con or baza.polacz()
     dzis = dzis or date.today()
-    gotowe = baza.pobrane_klucze(con, ZRODLO)
+    u = ustawienia(liga)
+    zrodlo, adres = u["prefiks"], f"{BAZA_ADRESU}/{u['slug']}"
+    gotowe = baza.pobrane_klucze(con, zrodlo)
     n, bledy = 0, []
-    for d in dni(date(cfg["ogolne"]["pierwszy_sezon"], 10, 15), dzis):
-        klucz = d.isoformat()
-        if d.month in (7, 8, 9) or (klucz in gotowe and d < dzis - timedelta(days=3)):
-            continue
+    poczatek = date(cfg["ogolne"]["pierwszy_sezon"], 10, 15) if liga == "NBA" else date(cfg["ogolne"]["pierwszy_sezon"], 7, 1)
+    do_pobrania = [d.isoformat() for d in dni(poczatek, dzis)
+                   if d.month in u["miesiace"] and not (d.isoformat() in gotowe and d < dzis - timedelta(days=3))]
+
+    def dzien(klucz):
         try:
-            j = pobierz(f"{ADRES}/scoreboard?dates={d:%Y%m%d}").json()
-            nowe = parsuj_dzien(j, klucz)
-            # nie kasujemy statystyk meczów, które już mają pobrany box
-            for m in nowe:
+            return klucz, pobierz(f"{adres}/scoreboard?dates={klucz.replace('-', '')}").json(), None
+        except (BladZrodla, ValueError) as e:
+            return klucz, None, str(e)
+
+    with ThreadPoolExecutor(watki if len(do_pobrania) < 30 else 6) as pula:      # pierwsze pobranie ligi: setki dni
+        for klucz, j, blad in pula.map(dzien, do_pobrania):
+            if blad:
+                bledy.append(f"{klucz}: {blad}")
+                continue
+            try:
+                nowe = parsuj_dzien(j, klucz, u)
+            except (ValueError, KeyError) as e:
+                bledy.append(f"{klucz}: {e}")
+                continue
+            for m in nowe:       # nie kasujemy statystyk meczów, które już mają pobrany box
                 stary = con.execute("SELECT staty FROM mecze WHERE id=?", (m["id"],)).fetchone()
                 if stary and stary["staty"] and "fga_g" in stary["staty"]:
                     m["staty"] = stary["staty"]
             n += baza.zapisz_mecze(con, nowe)
-            baza.oznacz_pobranie(con, ZRODLO, klucz)
-        except (BladZrodla, ValueError, KeyError) as e:
-            bledy.append(f"{klucz}: {e}")
-            if len(bledy) >= 5:
-                break
-    braki = [r[0] for r in con.execute(
-        "SELECT id FROM mecze WHERE zrodlo=? AND id NOT IN (SELECT mecz_id FROM boxy)", (ZRODLO,))]
+            baza.oznacz_pobranie(con, zrodlo, klucz)
+    braki = [(r[0], u["slug"]) for r in con.execute(
+        "SELECT id FROM mecze WHERE zrodlo=? AND id NOT IN (SELECT mecz_id FROM boxy)", (zrodlo,))]
     boxy = 0
     with ThreadPoolExecutor(watki) as pula:
         for mecz_id, wynik, blad in pula.map(_pobierz_box, braki):
@@ -130,7 +160,7 @@ def odswiez(con=None, dzis: date | None = None, watki: int = 3) -> dict:
             if boxy % 50 == 0:
                 con.commit()
     con.commit()
-    return {"NBA": n, "boxy": boxy, "bledy": bledy[:20], "liczba_bledow": len(bledy)}
+    return {liga: n, "boxy": boxy, "bledy": bledy[:20], "liczba_bledow": len(bledy)}
 
 
 def kurs_dziesietny(amerykanski) -> float | None:
@@ -144,7 +174,7 @@ def kurs_dziesietny(amerykanski) -> float | None:
     return round(1 + (a / 100 if a > 0 else 100 / -a), 3)
 
 
-def parsuj_terminarz(j: dict, dzien: str) -> tuple[list[dict], list[dict]]:
+def parsuj_terminarz(j: dict, dzien: str, u: dict = NBA) -> tuple[list[dict], list[dict]]:
     """Zwraca (mecze nierozegrane, kursy podane przez ESPN: zwycięzca, handicap, suma)."""
     mecze, kursy = [], []
     for e in j.get("events", []):
@@ -153,16 +183,14 @@ def parsuj_terminarz(j: dict, dzien: str) -> tuple[list[dict], list[dict]]:
         if typ not in (2, 3, 5) or c["status"]["type"]["name"] != "STATUS_SCHEDULED":
             continue
         dr = {t["homeAway"]: t for t in c["competitors"]}
-        try:
-            if int(dr["home"]["team"]["id"]) > 30 or int(dr["away"]["team"]["id"]) > 30:
-                continue
-        except (ValueError, KeyError):
+        if "home" not in dr or "away" not in dr or _obca_druzyna(dr, u) or not dr["home"]["team"].get("abbreviation") \
+                or not dr["away"]["team"].get("abbreviation"):
             continue
-        mid = f"espn-nba:{e['id']}"
-        mecze.append(dict(id=mid, dyscyplina="koszykowka", liga="NBA", sezon=int(e["season"]["year"]) - 1,
+        mid = f"{u['prefiks']}:{e['id']}"
+        mecze.append(dict(id=mid, dyscyplina="koszykowka", liga=u["liga"], sezon=int(e["season"]["year"]) + u["sezon_od_roku"],
                           data=dzien, start_utc=e.get("date"), gospodarz=dr["home"]["team"]["abbreviation"],
                           gosc=dr["away"]["team"]["abbreviation"], neutralny=int(bool(c.get("neutralSite"))),
-                          zrodlo=ZRODLO))
+                          zrodlo=u["prefiks"]))
         for o in [x for x in (c.get("odds") or []) if x]:
             buk = (o.get("provider") or {}).get("name") or "ESPN"
 
@@ -170,7 +198,7 @@ def parsuj_terminarz(j: dict, dzien: str) -> tuple[list[dict], list[dict]]:
                 kurs = kurs_dziesietny(((wezel or {}).get("close") or {}).get("odds"))
                 if kurs:
                     kursy.append(dict(mecz_id=mid, bukmacher=buk, rynek=rynek, strona=strona, linia=linia,
-                                      kurs=kurs, zrodlo=ZRODLO))
+                                      kurs=kurs, zrodlo=u["prefiks"]))
 
             ml, hcp, suma = o.get("moneyline") or {}, o.get("pointSpread") or {}, o.get("total") or {}
             dodaj("zwyciezca", "1", ml.get("home"))
@@ -188,16 +216,50 @@ def parsuj_terminarz(j: dict, dzien: str) -> tuple[list[dict], list[dict]]:
     return mecze, kursy
 
 
-def odswiez_terminarz(con=None, dzis: date | None = None, dni_naprzod: int = 10) -> dict:
+def odswiez_terminarz(con=None, dzis: date | None = None, dni_naprzod: int = 10, liga: str = "NBA") -> dict:
     con = con or baza.polacz()
     dzis = dzis or date.today()
+    u = ustawienia(liga)
     mecze, kursy = [], []
     for d in dni(dzis, dzis + timedelta(days=dni_naprzod)):
-        m, k = parsuj_terminarz(pobierz(f"{ADRES}/scoreboard?dates={d:%Y%m%d}").json(), d.isoformat())
+        if d.month not in u["miesiace"]:
+            continue
+        m, k = parsuj_terminarz(pobierz(f"{BAZA_ADRESU}/{u['slug']}/scoreboard?dates={d:%Y%m%d}").json(), d.isoformat(), u)
         mecze += m
         kursy += k
-    return {"NBA terminarz": baza.zapisz_terminarz(con, "NBA", mecze, dzis.isoformat()),
-            "NBA kursy": baza.zapisz_kursy(con, kursy)}
+    return {f"{liga} terminarz": baza.zapisz_terminarz(con, liga, mecze, dzis.isoformat()),
+            f"{liga} kursy": baza.zapisz_kursy(con, kursy)}
+
+
+def usun_mecze_pokazowe(con, liga: str) -> int:
+    """Mecz Gwiazd itp.: w sezonie, który ma już 100+ meczów, drużyna z najwyżej 2 meczami nie jest drużyną ligi."""
+    from collections import Counter
+    wiersze = con.execute("SELECT id, sezon, gospodarz, gosc FROM mecze WHERE liga=?", (liga,)).fetchall()
+    ile, w_sezonie = Counter(), Counter(r["sezon"] for r in wiersze)
+    for r in wiersze:
+        ile[(r["sezon"], r["gospodarz"])] += 1
+        ile[(r["sezon"], r["gosc"])] += 1
+    zle = [r["id"] for r in wiersze if w_sezonie[r["sezon"]] >= 100
+           and min(ile[(r["sezon"], r["gospodarz"])], ile[(r["sezon"], r["gosc"])]) <= 2]
+    con.executemany("UPDATE mecze SET typ='pokazowy' WHERE id=?", [(i,) for i in zle])
+    con.commit()
+    return len(zle)
+
+
+def odswiez_inne(con=None, dzis: date | None = None) -> dict:
+    """Ligi z ESPN poza NBA (config.toml, [koszykowka.espn]): wyniki, statystyki i terminarz. Błąd jednej nie zatrzymuje reszty."""
+    raport = {}
+    for liga in baza.konfiguracja().get("koszykowka", {}).get("espn", {}):
+        try:
+            w = odswiez(con, dzis, liga=liga)
+            raport.update({liga: w[liga], f"{liga} statystyki": w["boxy"]})
+            usun_mecze_pokazowe(con or baza.polacz(), liga)
+            if w["liczba_bledow"]:
+                raport[f"{liga} błędy"] = f"{w['liczba_bledow']}, np. {w['bledy'][0]}"
+            raport.update(odswiez_terminarz(con, dzis, liga=liga))
+        except Exception as e:
+            raport[liga] = f"BŁĄD: {e} (zostają dane z poprzedniego pobrania)"
+    return raport
 
 
 if __name__ == "__main__":

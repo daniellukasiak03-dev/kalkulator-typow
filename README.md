@@ -154,6 +154,47 @@ Championship, `N1` Eredivisie, `D2`, `I2`, `SP2`, `F2`, `B1`, `P1`, `SC0`, `T1`,
 (terminarz, kursy, miejsca meczów), potem uruchom odświeżanie i `python -m sprawdzenie.test_kroczacy "Nazwa ligi"`.
 Championship i Eredivisie są dodane; błąd kalibracji w teście: 0,6-1,0 pp i 0,6-2,0 pp, jak w pozostałych ligach.
 
+## Ligi hokejowe i koszykarskie poza NHL, NBA i Euroligą
+
+Lista meczów ma zakładki **Piłka nożna / Hokej / Koszykówka**. Dodane są wszystkie ligi, dla których znalazłem
+darmowe źródło z historią wyników: hokej AHL, ECHL, OHL, WHL, QMJHL, PWHL, Liiga, SHL; koszykówka EuroCup, WNBA, G League.
+
+Liczy je ten sam model co NHL i NBA, z tymi samymi ustawieniami (dobranymi na NHL i NBA w sezonie 2024/25).
+Błąd kalibracji w teście kroczącym (pp; sezony 2024/25, 2025/26, bieżący):
+
+| Liga | Meczów | 2024/25 | 2025/26 | 2026/27 |
+|---|---|---|---|---|
+| NHL (porównanie) | 3063 | 0,4 | 0,4 | 1,0 |
+| AHL | 2664 | 0,9 | 0,9 | 1,8 |
+| ECHL | 2395 | 0,6 | 0,8 | 1,0 |
+| Liiga | 1190 | 0,6 | 0,5 | 1,6 |
+| SHL | 878 | 2,3 | 1,3 | 1,9 |
+| OHL | 1627 | 1,1 | 1,7 | 1,3 |
+| WHL | 1818 | 0,3 | 0,7 | 3,9 |
+| QMJHL | 1375 | 1,4 | 0,3 | 3,3 |
+| PWHL | 210 | 1,5 | 1,0 | sezon nie ruszył |
+| NBA (porównanie) | 2787 | 0,2 | 0,3 | 1,4 |
+| WNBA (sezony 2024, 2025, 2026) | 859 | 0,2 | 0,4 | 0,8 |
+| G League | 1697 | 0,4 | 1,1 | 1,0 |
+| EuroCup | 488 | 0,9 | 1,3 | 1,0 |
+
+Czego w tych ligach nie ma:
+
+- **Czynniki** (mecz dzień po dniu, forma, braki zawodników) są wyłączone: obroniły się w NHL / NBA, a w nowych ligach
+  nie były mierzone. Braków zawodników i kursów aplikacja dla tych lig nie pobiera (kurs wpiszesz ręcznie lub ze zrzutu).
+- **Tercje**: tylko w Lidze. W ligach z HockeyTech i w SHL źródło podaje sam wynik końcowy, więc typów na tercje nie ma.
+- **Rynki zawodników**: nadal tylko NBA.
+- **G League** ma własne przepisy (jeden rzut wolny wart 2 lub 3 punkty, dogrywka do określonej liczby punktów);
+  model ich nie zna. Kalibracja wyszła dobrze, ale rynków na rzuty wolne i dogrywkę nie należy z niego brać.
+- **WNBA i G League**: suma punktów zaniżona średnio o 1,0-1,4 pkt (jak w Eurolidze: punktów przybywa z sezonu na sezon).
+- **PWHL**: 210 meczów w teście, więc jej kalibracja jest niepewna.
+- Drużyny pokazane są skrótami ze źródeł (np. CLE, GR), jak w NBA i NHL.
+
+**Czego nie udało się dodać** (brak darmowego źródła z historią, które umiałbym sprawdzić): KHL, czeska Extraliga,
+DEL, liga szwajcarska, polska PHL; w koszykówce ACB, BBL, liga włoska, polska PLK, australijska NBL, NCAA
+(ESPN ma NCAA, ale to ponad 350 drużyn i mecze na dwie połowy: wymaga osobnej pracy). Takie ligi hokejowe można
+prowadzić ręcznie z listy wyników (`python -m zrodla.wlasne`).
+
 ## Liga bez źródeł: start z tabeli
 
 Dla ligi piłkarskiej, której nie ma w żadnym źródle, wystarczą trzy rzeczy:
@@ -230,7 +271,7 @@ Pozostałe polecenia:
 | Co | Polecenie |
 |---|---|
 | Codzienne odświeżanie w Harmonogramie zadań | `.\skrypty\harmonogram.ps1 -Godzina 07:30` |
-| Odświeżenie jednego źródła | `.\skrypty\odswiez.ps1 nhl` (pilka / nhl / nba / euroliga / terminarz / braki / pogoda / prognozy) |
+| Odświeżenie jednego źródła | `.\skrypty\odswiez.ps1 nhl` (pilka / nhl / hokej / nba / koszykowka / euroliga / terminarz / braki / pogoda / prognozy) |
 | Własna liga z pliku | `.\.venv\Scripts\python.exe -m zrodla.wlasne wyniki.csv --liga "III liga" --dyscyplina pilka` |
 | Liga z tabeli i terminarz | `-m zrodla.wlasne tabela.csv --liga ... --tabela 2026-12-01` oraz `... terminarz.csv --terminarz` (opis wyżej) |
 | Własna liga wklejona | to samo z `--wklej` zamiast pliku (wklej wiersze, zakończ Ctrl+Z i Enter) |
@@ -351,6 +392,11 @@ Ustawienia modelu dobrane są tylko na sezonie 2024/25. Sezony 2025/26 i 2026/27
 | ESPN (nieoficjalne JSON) | NBA | wyniki z kwartami, statystyki drużyn i zawodników; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings) | kursy pojawiają się 1-2 dni przed meczem |
 | ESPN (nieoficjalne JSON) | NBA, NHL | lista kontuzji i zawieszeń: status, uraz, przewidywany powrót | to ogłoszone braki, nie potwierdzony skład |
 | api-live.euroleague.net (oficjalne, publiczne) | Euroliga | wyniki z kwartami i dogrywkami, statystyki drużyn i zawodników, terminarz do końca sezonu | limit zapytań: jedno na sekundę, pierwsze pobranie ok. 25 minut |
+| api-live.euroleague.net | EuroCup | to samo co Euroliga (to samo API, kod rozgrywek U) | jak Euroliga |
+| ESPN (nieoficjalne JSON) | WNBA, G League | wyniki z kwartami, statystyki drużyn i zawodników, terminarz na 10 dni | kursów zwykle brak; WNBA gra od maja do października |
+| HockeyTech (API stron lig, publiczne klucze) | AHL, ECHL, OHL, WHL, QMJHL, PWHL | wynik końcowy, dogrywka / karne, terminarz na 14 dni | **bez goli w tercjach i bez strzałów**, kursów brak |
+| liiga.fi (API strony ligi) | Liiga (Finlandia) | wynik, dogrywka / karne, gole w tercjach, terminarz na 14 dni | kursów brak |
+| shl.se (API strony ligi) | SHL (Szwecja) | wynik końcowy, dogrywka / karne, terminarz na 14 dni | bez tercji, kursów brak |
 
 Żadne z tych źródeł nie wymaga klucza. API NHL i ESPN są nieudokumentowane: mogą się zmienić bez zapowiedzi,
 a ich regulaminów dla takiego użycia nie da się jednoznacznie potwierdzić. Aplikacja pyta je rzadko

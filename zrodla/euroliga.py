@@ -17,14 +17,14 @@ LIGA = "Euroliga"
 MINUTY = 40
 
 
-def parsuj_sezon(j: dict, dzis: str) -> tuple[list[dict], list[dict]]:
+def parsuj_sezon(j: dict, dzis: str, liga: str = LIGA) -> tuple[list[dict], list[dict]]:
     """Zwraca (mecze rozegrane, mecze przyszłe)."""
     rozegrane, przyszle = [], []
     for g in j.get("data", []):
         try:
             dom, wyj = g["local"], g["road"]
             wspolne = dict(
-                id=f"el:{g['identifier']}", dyscyplina="koszykowka", liga=LIGA, sezon=int(g["season"]["year"]),
+                id=f"el:{g['identifier']}", dyscyplina="koszykowka", liga=liga, sezon=int(g["season"]["year"]),
                 data=(g.get("localDate") or g["date"])[:10], start_utc=g.get("utcDate"),
                 gospodarz=dom["club"]["code"], gosc=wyj["club"]["code"],
                 neutralny=int(g["phaseType"]["code"] == "FF"), zrodlo=ZRODLO)
@@ -83,30 +83,33 @@ def odswiez(con=None, dzis: date | None = None, przerwa: float = 1.0) -> dict:
     cfg = baza.konfiguracja()
     con = con or baza.polacz()
     dzis = dzis or date.today()
-    kod = cfg.get("euroliga", {}).get("kod", "E")
+    rozgrywki = cfg.get("euroliga", {}).get("ligi") or {cfg.get("euroliga", {}).get("kod", "E"): LIGA}
     biezacy = dzis.year if dzis.month >= 8 else dzis.year - 1
-    n, bledy, przyszle = 0, [], []
-    for sezon in range(cfg["ogolne"]["pierwszy_sezon"], biezacy + 1):
-        klucz = f"sezon:{sezon}"
-        if sezon < biezacy and klucz in baza.pobrane_klucze(con, ZRODLO):
-            continue
-        try:
-            j = pobierz(f"https://api-live.euroleague.net/v2/competitions/{kod}/seasons/{kod}{sezon}/games?limit=1000").json()
-            rozegrane, p = parsuj_sezon(j, dzis.isoformat())
-        except (BladZrodla, ValueError, KeyError) as e:
-            bledy.append(f"{sezon}: {e}")
-            continue
-        for m in rozegrane:     # nie kasujemy statystyk meczów, które już je mają
-            stary = con.execute("SELECT staty FROM mecze WHERE id=?", (m["id"],)).fetchone()
-            if stary and stary["staty"] and "fga_g" in stary["staty"]:
-                m["staty"] = stary["staty"]
-        n += baza.zapisz_mecze(con, rozegrane)
-        if sezon == biezacy:
-            przyszle = p
-        baza.oznacz_pobranie(con, ZRODLO, klucz)
-    raport = {LIGA: n}
-    if not any(b.startswith(str(biezacy)) for b in bledy):
-        raport[f"{LIGA} terminarz"] = baza.zapisz_terminarz(con, LIGA, przyszle, dzis.isoformat())
+    bledy, raport = [], {}
+    for kod, liga in rozgrywki.items():       # E = Euroliga, U = EuroCup: to samo API
+        n, przyszle, blad_biezacego = 0, [], False
+        for sezon in range(cfg["ogolne"]["pierwszy_sezon"], biezacy + 1):
+            klucz = f"sezon:{sezon}" if kod == "E" else f"{kod}:sezon:{sezon}"
+            if sezon < biezacy and klucz in baza.pobrane_klucze(con, ZRODLO):
+                continue
+            try:
+                j = pobierz(f"https://api-live.euroleague.net/v2/competitions/{kod}/seasons/{kod}{sezon}/games?limit=1000").json()
+                rozegrane, p = parsuj_sezon(j, dzis.isoformat(), liga)
+            except (BladZrodla, ValueError, KeyError) as e:
+                bledy.append(f"{liga} {sezon}: {e}")
+                blad_biezacego = blad_biezacego or sezon == biezacy
+                continue
+            for m in rozegrane:     # nie kasujemy statystyk meczów, które już je mają
+                stary = con.execute("SELECT staty FROM mecze WHERE id=?", (m["id"],)).fetchone()
+                if stary and stary["staty"] and "fga_g" in stary["staty"]:
+                    m["staty"] = stary["staty"]
+            n += baza.zapisz_mecze(con, rozegrane)
+            if sezon == biezacy:
+                przyszle = p
+            baza.oznacz_pobranie(con, ZRODLO, klucz)
+        raport[liga] = n
+        if not blad_biezacego:
+            raport[f"{liga} terminarz"] = baza.zapisz_terminarz(con, liga, przyszle, dzis.isoformat())
     boxy = 0
     odrzucone = {r[0] for r in con.execute("SELECT klucz FROM pobrania WHERE zrodlo=? AND status='odrzucone'", (ZRODLO,))}
     for r in con.execute("SELECT id, gospodarz, gosc, pkt_g, pkt_a FROM mecze WHERE zrodlo=? AND staty NOT LIKE '%fga_g%' "
@@ -114,6 +117,7 @@ def odswiez(con=None, dzis: date | None = None, przerwa: float = 1.0) -> dict:
         if r["id"] in odrzucone:
             continue        # statystyki tego meczu nie zgadzały się z wynikiem: nie pytamy codziennie od nowa
         sezon_kod, nr = r["id"].split(":")[1].split("_")
+        kod = sezon_kod[0]
         try:
             j = pobierz(f"https://api-live.euroleague.net/v2/competitions/{kod}/seasons/{sezon_kod}/games/{nr}/stats").json()
             staty, zawodnicy = parsuj_statystyki(j, r["pkt_g"], r["pkt_a"])

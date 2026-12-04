@@ -477,8 +477,8 @@ def ligi() -> list[dict]:
     wynik = []
     for r in con.execute("SELECT liga, dyscyplina, COUNT(*) n, MAX(data) ostatni, MAX(pobrano) pobrano, MAX(sezon) sezon "
                          "FROM mecze GROUP BY liga, dyscyplina ORDER BY dyscyplina, liga").fetchall():
-        dr = con.execute("SELECT gospodarz FROM mecze WHERE liga=? AND sezon=? UNION SELECT gosc FROM mecze "
-                         "WHERE liga=? AND sezon=? ORDER BY 1", (r["liga"], r["sezon"], r["liga"], r["sezon"]))
+        dr = con.execute("SELECT gospodarz FROM mecze WHERE liga=? AND sezon=? AND typ!='pokazowy' UNION SELECT gosc FROM mecze "
+                         "WHERE liga=? AND sezon=? AND typ!='pokazowy' ORDER BY 1", (r["liga"], r["sezon"], r["liga"], r["sezon"]))
         wynik.append({"liga": r["liga"], "dyscyplina": r["dyscyplina"], "mecze": r["n"], "ostatni_mecz": r["ostatni"],
                       "pobrano": r["pobrano"], "terminarz": term.get(r["liga"], 0),
                       "braki_dzien": braki.get(r["liga"], (None, 0))[0], "braki": braki.get(r["liga"], (None, 0))[1],

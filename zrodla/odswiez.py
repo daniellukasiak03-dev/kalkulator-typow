@@ -1,7 +1,7 @@
 """Odświeża wszystkie źródła po kolei. Gdy któreś padnie, pokazuje komunikat i zostawia stare dane.
 
     python -m zrodla.odswiez            (wszystko)
-    python -m zrodla.odswiez nhl        (wybrane: pilka / nhl / nba / euroliga / terminarz / braki / prognozy)
+    python -m zrodla.odswiez nhl        (wybrane: pilka / nhl / hokej / nba / koszykowka / euroliga / terminarz / braki / pogoda / prognozy)
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sys
 
 from dane import baza
 from dziennik import archiwum
-from zrodla import euroliga, kontuzje_espn, nba_espn, nhl, pilka_csv, pilka_espn, pogoda
+from zrodla import euroliga, hokej_ligi, kontuzje_espn, nba_espn, nhl, pilka_csv, pilka_espn, pogoda
 
 
 def _terminarz() -> dict:
@@ -25,7 +25,7 @@ def _terminarz() -> dict:
 
 
 # kolejność ma znaczenie: najpierw wyniki, potem terminarz (uczy się nazw drużyn z wyników) i braki
-ZRODLA = {"pilka": pilka_csv.odswiez, "nhl": nhl.odswiez, "nba": nba_espn.odswiez, "euroliga": euroliga.odswiez,
+ZRODLA = {"pilka": pilka_csv.odswiez, "nhl": nhl.odswiez, "hokej": hokej_ligi.odswiez, "nba": nba_espn.odswiez, "koszykowka": nba_espn.odswiez_inne, "euroliga": euroliga.odswiez,
           "terminarz": _terminarz, "braki": kontuzje_espn.odswiez,
           "pogoda": pogoda.odswiez,         # po terminarzu: miejsca meczów, archiwum i prognoza dla najbliższych
           "prognozy": archiwum.odswiez}     # na końcu: rozlicza dziennik i zapisuje prognozy najbliższych meczów
