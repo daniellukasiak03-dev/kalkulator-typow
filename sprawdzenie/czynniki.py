@@ -1,0 +1,190 @@
+"""Pomiar czynników na resztach modelu: czy czynnik tłumaczy to, czego model sam nie widzi.
+
+Reszta = wynik prawdziwy minus prognoza (z testu kroczącego, więc bez podglądania przyszłości).
+Czynnik „broni się", gdy jego wpływ na różnicę lub sumę jest wyraźnie różny od zera (|t| >= 2,5).
+Pozostałe zostają w aplikacji jako informacja i nie zmieniają procentów.
+
+Uruchomienie:  python -m sprawdzenie.czynniki      (po teście kroczącym)
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date
+
+import numpy as np
+import pandas as pd
+
+from dane import baza
+from sprawdzenie.dane_testowe import wczytaj
+
+PROG_T = 2.5
+WYSOKOSC = {"NBA": {"DEN", "UTAH"}, "NHL": {"COL", "UTA"}}
+ETYKIETY = {"pilka": "piłka (wszystkie ligi)", "hokej": "NHL", "koszykowka": "NBA"}
+
+
+def _dni(a: str, b: str) -> int:
+    return (date.fromisoformat(b) - date.fromisoformat(a)).days
+
+
+def cechy_terminarza(liga: str, mecze_testu: pd.DataFrame) -> pd.DataFrame:
+    """Dla każdego meczu: odpoczynek, zagęszczenie, wyjazdy, poprzednie spotkanie, forma z reszt.
+
+    Każda cecha powstaje wyłącznie z meczów wcześniejszych niż dany mecz.
+    """
+    wszystkie = wczytaj(liga, tylko_zasadniczy=False)
+    reszta_meczu = {r.id: (r.real_g - r.real_a) - (r.prog_g - r.prog_a) for r in mecze_testu.itertuples()}
+    historia = defaultdict(list)      # drużyna -> [(data, czy_dom, reszta z perspektywy drużyny, strzały netto)]
+    pary = {}                         # (sezon, para drużyn) -> (gospodarz, reszta)
+    wiersze = []
+    for w in wszystkie.itertuples():
+        c = {"id": w.id}
+        for strona, dr in (("g", w.gospodarz), ("a", w.gosc)):
+            h = historia[dr]
+            c[f"odp_{strona}"] = min(_dni(h[-1][0], w.data), 7) if h else np.nan
+            c[f"b2b_{strona}"] = float(bool(h) and _dni(h[-1][0], w.data) == 1)
+            c[f"w4dni_{strona}"] = float(sum(1 for x in h[-4:] if _dni(x[0], w.data) <= 3))
+            c[f"w7dni_{strona}"] = float(sum(1 for x in h[-7:] if _dni(x[0], w.data) <= 6))
+            seria = 0
+            for x in reversed(h):
+                if x[1]:
+                    break
+                seria += 1
+            c[f"seria_wyj_{strona}"] = float(seria)
+            ost = [x[2] for x in h[-5:] if x[2] is not None]
+            c[f"forma5_{strona}"] = float(np.mean(ost)) if len(ost) >= 3 else np.nan
+            strz = [x[3] for x in h[-10:] if x[3] is not None]
+            c[f"strzaly10_{strona}"] = float(np.mean(strz)) if len(strz) >= 5 else np.nan
+        klucz = (w.sezon,) + tuple(sorted((w.gospodarz, w.gosc)))
+        if klucz in pary:   # reszta poprzedniego spotkania z perspektywy dzisiejszego gospodarza
+            poprz_gosp, poprz = pary[klucz]
+            c["h2h"] = poprz if poprz_gosp == w.gospodarz else -poprz
+        else:
+            c["h2h"] = np.nan
+        wiersze.append(c)
+        r = reszta_meczu.get(w.id)
+        s = w.staty_d
+        netto = None
+        for k in ("celne", "strzaly"):
+            if s.get(f"{k}_g") is not None and s.get(f"{k}_a") is not None:
+                netto = s[f"{k}_g"] - s[f"{k}_a"]
+                break
+        historia[w.gospodarz].append((w.data, True, r, netto))
+        historia[w.gosc].append((w.data, False, -r if r is not None else None, -netto if netto is not None else None))
+        if r is not None:
+            pary[klucz] = (w.gospodarz, r)
+    return pd.DataFrame(wiersze)
+
+
+def z_cechami(m: pd.DataFrame) -> pd.DataFrame:
+    return pd.concat([m[m["liga"] == liga].merge(cechy_terminarza(liga, m[m["liga"] == liga]), on="id", how="left")
+                      for liga in sorted(m["liga"].unique())], ignore_index=True)
+
+
+def _srednia(x: np.ndarray) -> tuple[float, float, int]:
+    x = x[~np.isnan(x)]
+    if len(x) < 30:
+        return np.nan, np.nan, len(x)
+    return float(x.mean()), float(x.std(ddof=1) / np.sqrt(len(x))), len(x)
+
+
+def _nachylenie(x: np.ndarray, y: np.ndarray) -> tuple[float, float, int]:
+    ok = ~np.isnan(x) & ~np.isnan(y)
+    x, y = x[ok], y[ok]
+    if len(x) < 50 or x.std() == 0:
+        return np.nan, np.nan, len(x)
+    xc = x - x.mean()
+    b = float((xc * y).sum() / (xc ** 2).sum())
+    reszty = y - y.mean() - b * xc
+    return b, float(np.sqrt((reszty ** 2).sum() / (len(x) - 2) / (xc ** 2).sum())), len(x)
+
+
+def zmierz(m: pd.DataFrame) -> list[dict]:
+    """`m`: mecze jednej dyscypliny z cechami terminarza."""
+    if m.empty:
+        return []
+    dysc = m["dyscyplina"].iloc[0]
+    rr = ((m["real_g"] - m["real_a"]) - (m["prog_g"] - m["prog_a"])).to_numpy(dtype=float)
+    rs = ((m["real_g"] + m["real_a"]) - (m["prog_g"] + m["prog_a"])).to_numpy(dtype=float)
+    wyniki = []
+
+    def grupa(nazwa, maska, opis="średnia reszta w meczach z czynnikiem"):
+        maska = np.asarray(maska, dtype=bool)
+        wyniki.append(dict(czynnik=nazwa, jak=opis, roznica=_srednia(rr[maska]), suma=_srednia(rs[maska])))
+
+    def liniowy(nazwa, x, opis):
+        x = np.asarray(x, dtype=float)
+        wyniki.append(dict(czynnik=nazwa, jak=opis, roznica=_nachylenie(x, rr), suma=_nachylenie(x, rs)))
+
+    if dysc in ("koszykowka", "hokej"):
+        grupa("Gospodarz dzień po dniu, gość wypoczęty", (m.b2b_g == 1) & (m.b2b_a == 0))
+        grupa("Gość dzień po dniu, gospodarz wypoczęty", (m.b2b_a == 1) & (m.b2b_g == 0))
+        grupa("Obie drużyny dzień po dniu", (m.b2b_a == 1) & (m.b2b_g == 1))
+        liniowy("Różnica dni odpoczynku (gospodarz minus gość)", m.odp_g - m.odp_a, "na 1 dzień różnicy")
+        liniowy("Różnica liczby meczów w 4 dni", m.w4dni_g - m.w4dni_a, "na 1 mecz różnicy")
+        liniowy("Różnica liczby meczów w 7 dni", m.w7dni_g - m.w7dni_a, "na 1 mecz różnicy")
+        grupa("Gość: 3. lub dalszy mecz wyjazdu z rzędu", m.seria_wyj_a >= 2)
+        grupa("Gospodarz: pierwszy mecz u siebie po 4+ wyjazdach", m.seria_wyj_g >= 4)
+        grupa("Wysokość (mecz w Denver / Utah)",
+              [g in WYSOKOSC.get(liga, set()) for g, liga in zip(m.gospodarz, m.liga)])
+    else:
+        liniowy("Różnica dni odpoczynku (tylko mecze ligowe)", m.odp_g - m.odp_a, "na 1 dzień różnicy")
+        grupa("Gospodarz grał 3 dni temu lub mniej, gość nie", (m.odp_g <= 3) & (m.odp_a > 3))
+    liniowy("Mecz bezpośredni z tego sezonu", m.h2h, "na 1 pkt/gol niespodzianki w poprzednim meczu")
+    liniowy("Forma z 5 meczów ponad to, co widzi model", m.forma5_g - m.forma5_a,
+            "na 1 pkt/gol średniej niespodzianki")
+    if m.strzaly10_g.notna().any():
+        liniowy("Przewaga strzałów z 10 meczów (w piłce: celnych)", m.strzaly10_g - m.strzaly10_a,
+                "na 1 strzał różnicy na mecz")
+    # atut własnego obiektu: czy drużyny z dodatnią resztą u siebie w jednym sezonie mają ją w następnym
+    sr = m.assign(rr=rr).groupby(["liga", "gospodarz", "sezon"])["rr"].agg(["mean", "size"])
+    sr = sr[sr["size"] >= 8]["mean"].unstack("sezon")
+    x, y = [], []
+    for s1, s2 in zip(sr.columns, sr.columns[1:]):
+        ok = sr[s1].notna() & sr[s2].notna()
+        x += list(sr.loc[ok, s1])
+        y += list(sr.loc[ok, s2])
+    if len(x) >= 10:
+        r = float(np.corrcoef(x, y)[0, 1])
+        wyniki.append(dict(czynnik="Atut własnego obiektu osobno dla drużyny",
+                           jak="korelacja sezon do sezonu (0 = brak powtarzalności); liczba = pary sezonów drużyn",
+                           roznica=(r, float(np.sqrt((1 - r ** 2) / (len(x) - 2))), len(x)),
+                           suma=(np.nan, np.nan, len(x))))
+    return wyniki
+
+
+def _kom(w) -> str:
+    b, se, n = w
+    if np.isnan(b):
+        return "za mało danych"
+    return f"{b:+.2f} ± {se:.2f}".replace(".", ",")
+
+
+def _t(w) -> float:
+    b, se, _ = w
+    return abs(b / se) if se and not np.isnan(b) and se > 0 else 0.0
+
+
+def tabela(m: pd.DataFrame) -> str:
+    wiersze = ["| Dyscyplina | Czynnik | Miara | Wpływ na różnicę (gosp.) | Wpływ na sumę | Meczów | Werdykt |",
+               "|---|---|---|---|---|---|---|"]
+    for dysc in sorted(m["dyscyplina"].unique()):
+        md = z_cechami(m[m["dyscyplina"] == dysc])
+        for w in zmierz(md):
+            werdykt = "BRONI SIĘ" if max(_t(w["roznica"]), _t(w["suma"])) >= PROG_T else "tylko informacja"
+            wiersze.append(f"| {ETYKIETY.get(dysc, dysc)} | {w['czynnik']} | {w['jak']} | {_kom(w['roznica'])} "
+                           f"| {_kom(w['suma'])} | {w['roznica'][2]} | {werdykt} |")
+    return "\n".join(wiersze)
+
+
+def main() -> None:
+    m = pd.read_csv(baza.KATALOG / "dane" / "prognozy_mecze.csv")
+    tekst = ("# Czynniki zmierzone na wynikach\n\n"
+             "Wpływ w punktach / golach, z błędem standardowym. Reszta = wynik minus prognoza modelu.\n"
+             f"„BRONI SIĘ\" = efekt co najmniej {PROG_T} raza większy od błędu; reszta zostaje jako informacja.\n\n"
+             + tabela(m) + "\n")
+    (baza.KATALOG / "sprawdzenie" / "czynniki.md").write_text(tekst, encoding="utf-8")
+    print(tekst)
+
+
+if __name__ == "__main__":
+    main()

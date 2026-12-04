@@ -1,0 +1,200 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from model import rynki
+from model.sila import (PrognozaKosz, PrognozaPoisson, dopasuj_kosz, dopasuj_poisson,
+                        szansa_remisu_poisson)
+from model.symulacja import macierz_wynikow, symuluj_kosz, symuluj_poisson
+
+
+def prog_pilka(lg=1.6, la=1.1, **kw):
+    d = dict(lam_g=lg, lam_a=la, sd_log_g=0.1, sd_log_a=0.1, mecze_g=20, mecze_a=20,
+             mnoznik_remisow=1.0, udzialy_okresow=np.array([0.45, 0.55]))
+    d.update(kw)
+    return PrognozaPoisson(**d)
+
+
+def prog_kosz(**kw):
+    d = dict(eff_g=1.16, eff_a=1.12, tempo=99.0, se_eff_g=0.02, se_eff_a=0.02, se_tempo=1.0,
+             sigma_wspolna=0.035, skala_rozrzutu=0.9, sigma_tempo=4.5, trojki_g=(0.135, 0.18), trojki_a=(0.135, 0.18),
+             mecze_g=30, mecze_a=30)
+    d.update(kw)
+    return PrognozaKosz(**d)
+
+
+def sztuczna_liga(rng, n_druzyn=12, kolejki=6):
+    atak = np.exp(rng.normal(0, 0.25, n_druzyn))
+    obrona = np.exp(rng.normal(0, 0.2, n_druzyn))
+    wiersze, dzien = [], pd.Timestamp("2025-01-01")
+    for _ in range(kolejki):
+        for i in range(n_druzyn):
+            for j in range(n_druzyn):
+                if i != j:
+                    wiersze.append(dict(data=dzien.date().isoformat(), gospodarz=f"D{i}", gosc=f"D{j}",
+                                        reg_g=rng.poisson(1.5 * atak[i] * obrona[j]),
+                                        reg_a=rng.poisson(1.2 * atak[j] * obrona[i])))
+            dzien += pd.Timedelta(days=3)
+    return pd.DataFrame(wiersze), atak, obrona
+
+
+def test_sila_odtwarza_parametry():
+    rng = np.random.default_rng(1)
+    df, atak, obrona = sztuczna_liga(rng)
+    s = dopasuj_poisson(df, "2026-01-01", polowiczny=5000, k=1.0)
+    kol = [s.indeks[f"D{i}"] for i in range(len(atak))]
+    assert np.corrcoef(np.log(s.atak[kol]), np.log(atak))[0, 1] > 0.9
+    assert np.corrcoef(np.log(s.obrona[kol]), np.log(obrona))[0, 1] > 0.85
+    assert s.mu_g > s.mu_a
+
+
+def test_sila_nie_widzi_przyszlosci():
+    rng = np.random.default_rng(2)
+    df, _, _ = sztuczna_liga(rng, kolejki=2)
+    dzien = df["data"].iloc[len(df) // 2]
+    a = dopasuj_poisson(df, dzien, 200, 3.0)
+    b = dopasuj_poisson(df[df["data"] < dzien], dzien, 200, 3.0)
+    assert np.allclose(a.atak, b.atak)
+
+
+def test_nieznana_druzyna_to_srednia_ligi_i_wieksza_niepewnosc():
+    rng = np.random.default_rng(3)
+    df, _, _ = sztuczna_liga(rng, kolejki=2)
+    s = dopasuj_poisson(df, "2026-01-01", 200, 3.0)
+    p = s.prognoza("NOWA", "D1")
+    znana = s.prognoza("D0", "D1")
+    assert p.mecze_g == 0 and p.sd_log_g > znana.sd_log_g
+
+
+def test_macierz_sumuje_sie_do_1_i_mnoznik_podnosi_remisy():
+    m1, m2 = macierz_wynikow(2.9, 2.7, 1.0), macierz_wynikow(2.9, 2.7, 1.15)
+    assert m1.sum() == pytest.approx(1) and m2.sum() == pytest.approx(1)
+    assert np.trace(m1) == pytest.approx(szansa_remisu_poisson(2.9, 2.7)[0], abs=1e-6)
+    assert np.trace(m2) > np.trace(m1)
+
+
+def test_symulacja_zgadza_sie_z_wzorem():
+    p = prog_pilka()
+    sym = symuluj_poisson(p, "pilka", 200000, np.random.default_rng(4))
+    m = macierz_wynikow(p.lam_g, p.lam_a)
+    assert (sym.reg_g > sym.reg_a).mean() == pytest.approx(np.tril(m, -1).sum(), abs=0.005)
+    assert sym.reg_g.mean() == pytest.approx(1.6, abs=0.01)
+    assert sym.okresy_g[:, 0].sum() / sym.reg_g.sum() == pytest.approx(0.45, abs=0.01)
+
+
+def test_rynki_sa_spojne():
+    sym = symuluj_poisson(prog_pilka(), "pilka", 50000, np.random.default_rng(5))
+    t = {x.kod: rynki.szansa(sym, x)["p"] for x in rynki.wszystkie_rynki(sym)}
+    assert t["reg:1"] + t["reg:X"] + t["reg:2"] == pytest.approx(1)
+    assert t["reg:1X"] == pytest.approx(t["reg:1"] + t["reg:X"])
+    assert t["reg:suma>2.5"] + t["reg:suma<2.5"] == pytest.approx(1)
+    assert t["reg:hcp1(-0.5)"] == pytest.approx(t["reg:1"])
+    assert t["reg:suma>1.5"] > t["reg:suma>2.5"] > t["reg:suma>3.5"]
+    assert t["reg:obie_tak"] + t["reg:obie_nie"] == pytest.approx(1)
+
+
+def test_kombinacja_z_symulacji_a_nie_z_mnozenia():
+    sym = symuluj_poisson(prog_pilka(), "pilka", 100000, np.random.default_rng(6))
+    wygr = rynki.wynik_1x2(sym)[0]
+    over = rynki.suma(sym, 2.5, True, "reg")
+    razem = rynki.szansa(sym, [wygr, over])["p"]
+    iloczyn = rynki.szansa(sym, wygr)["p"] * rynki.szansa(sym, over)["p"]
+    assert razem > iloczyn + 0.02          # wygrana faworyta i dużo goli idą w parze
+    sprzeczne = rynki.szansa(sym, [rynki.suma(sym, 0.5, False, "reg"), rynki.obie_strzela(sym)[0]])["p"]
+    assert sprzeczne == 0
+
+
+def test_zwrot_przy_linii_calkowitej():
+    sym = symuluj_poisson(prog_pilka(), "pilka", 50000, np.random.default_rng(7))
+    s = rynki.szansa(sym, rynki.handicap(sym, -1.0, 1, "reg"))
+    assert s["p_zwrot"] > 0.1
+    dnb = rynki.szansa(sym, rynki.wynik_1x2(sym)[6])
+    p1, px = (sym.reg_g > sym.reg_a).mean(), (sym.reg_g == sym.reg_a).mean()
+    assert dnb["p"] == pytest.approx(p1 / (1 - px))
+
+
+def test_przedzial_szerszy_przy_malej_liczbie_danych():
+    rng = np.random.default_rng(8)
+    waski = symuluj_poisson(prog_pilka(sd_log_g=0.05, sd_log_a=0.05), "pilka", 20000, rng)
+    szeroki = symuluj_poisson(prog_pilka(sd_log_g=0.3, sd_log_a=0.3), "pilka", 20000, rng)
+    a = rynki.szansa(waski, rynki.wynik_1x2(waski)[0])
+    b = rynki.szansa(szeroki, rynki.wynik_1x2(szeroki)[0])
+    assert a["dol"] <= a["p"] <= a["gora"]
+    assert (b["gora"] - b["dol"]) > 2 * (a["gora"] - a["dol"])
+
+
+def test_hokej_dogrywka():
+    p = prog_pilka(lg=3.0, la=2.8, mnoznik_remisow=1.1, udzialy_okresow=np.array([0.31, 0.35, 0.34]),
+                   dogr_gosp=0.52, udzial_karnych=0.3)
+    sym = symuluj_poisson(p, "hokej", 100000, np.random.default_rng(9))
+    remis = sym.reg_g == sym.reg_a
+    assert 0.17 < remis.mean() < 0.26
+    assert (sym.kon_g != sym.kon_a).all()                       # po dogrywce zawsze jest zwycięzca
+    assert ((sym.dogr_g + sym.dogr_a)[remis] == 1).all()        # dokładnie jeden gol więcej
+    assert ((sym.dogr_g + sym.dogr_a)[~remis] == 0).all()
+    assert sym.dogr_g[remis].mean() == pytest.approx(0.52, abs=0.02)
+    assert sym.karne[remis].mean() == pytest.approx(0.3, abs=0.02)
+    zw = rynki.zwyciezca(sym)
+    assert rynki.szansa(sym, zw[0])["p"] + rynki.szansa(sym, zw[1])["p"] == pytest.approx(1)
+
+
+def test_koszykowka_srednie_i_dogrywka():
+    p = prog_kosz()
+    sym = symuluj_kosz(p, 60000, np.random.default_rng(10))
+    assert sym.reg_g.mean() == pytest.approx(1.16 * 99, abs=0.6)
+    assert sym.reg_a.mean() == pytest.approx(1.12 * 99, abs=0.6)
+    assert (sym.kon_g != sym.kon_a).all()
+    remis = sym.reg_g == sym.reg_a
+    assert 0.015 < remis.mean() < 0.09
+    assert ((sym.dogr_g + sym.dogr_a)[~remis] == 0).all()
+    assert 10 < (sym.reg_g - sym.reg_a).std() < 16
+    assert 14 < (sym.reg_g + sym.reg_a).std() < 22
+    # kwarty sumują się do meczu
+    assert (sym.okresy_g.sum(axis=1) == sym.reg_g).all()
+
+
+def test_wiecej_trojek_to_wiekszy_rozrzut():
+    rng = np.random.default_rng(11)
+    malo = symuluj_kosz(prog_kosz(trojki_g=(0.08, 0.18), sigma_wspolna=0.0, skala_rozrzutu=1.0, se_eff_g=0.0, sigma_tempo=0.0), 60000, rng)
+    duzo = symuluj_kosz(prog_kosz(trojki_g=(0.20, 0.18), sigma_wspolna=0.0, skala_rozrzutu=1.0, se_eff_g=0.0, sigma_tempo=0.0), 60000, rng)
+    assert malo.reg_g.mean() == pytest.approx(duzo.reg_g.mean(), abs=0.5)
+    assert duzo.reg_g.std() > malo.reg_g.std() * 1.04
+
+
+def test_drabinka_koszykowki_jest_wokol_prognozy():
+    sym = symuluj_kosz(prog_kosz(), 20000, np.random.default_rng(12))
+    tab = rynki.tabela(sym)
+    assert tab[0]["p"] >= tab[-1]["p"]
+    sumy = [w for w in tab if w["kod"].startswith("mecz:suma>")]
+    assert any(0.45 < w["p"] < 0.55 for w in sumy) and any(w["p"] > 0.7 for w in sumy)
+
+
+def test_dopasowanie_koszykowki():
+    rng = np.random.default_rng(13)
+    n = 10
+    o, d, t = rng.normal(0, 0.04, n), rng.normal(0, 0.03, n), rng.normal(0, 1.5, n)
+    wiersze, dzien = [], pd.Timestamp("2025-01-01")
+    for _ in range(4):
+        for i in range(n):
+            for j in range(n):
+                if i == j:
+                    continue
+                pos = 99 + t[i] + t[j] + rng.normal(0, 3)
+                wiersze.append(dict(data=dzien.date().isoformat(), gospodarz=f"D{i}", gosc=f"D{j}",
+                                    neutralny=0, pos=pos, tempo48=pos,
+                                    pkt_g=pos * (1.14 + 0.015 + o[i] + d[j] + rng.normal(0, 0.11)),
+                                    pkt_a=pos * (1.14 - 0.015 + o[j] + d[i] + rng.normal(0, 0.11)),
+                                    t3m_g=13, t3m_a=13, ftm_g=18, ftm_a=18))
+            dzien += pd.Timedelta(days=2)
+    s = dopasuj_kosz(pd.DataFrame(wiersze), "2026-01-01", 5000, 1.0)
+    assert np.corrcoef(s.atak, o)[0, 1] > 0.85
+    assert np.corrcoef(s.tempo, t)[0, 1] > 0.85
+    assert s.dom == pytest.approx(0.015, abs=0.01)
+    p = s.prognoza("D0", "D1")
+    assert p.se_eff_g > 0 and s.prognoza("NOWA", "D1").se_eff_g > p.se_eff_g
+
+
+def test_podatek():
+    assert rynki.wygrana_po_podatku(100, 2.0) == pytest.approx(176)
+    assert rynki.wygrana_po_podatku(100, 1.13) < 100 < rynki.wygrana_po_podatku(100, 1.14)
+    assert rynki.szansa_z_kursu(1.88) == pytest.approx(0.5)

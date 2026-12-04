@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dane/*.sqlite*
+dane/kopie/
+dane/surowe/
+dane/prognozy_*.csv
+.env
