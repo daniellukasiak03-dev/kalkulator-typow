@@ -145,3 +145,37 @@ def test_wlasna_liga_koszykarska_z_samym_terminarzem(con):
     assert t["druzyny"] == [] and t["minuty"] == 40 and len(t["do_wpisania"]) == 1
     obliczenia.wpisz_wynik(t["do_wpisania"][0]["id"], "77:70", None, None, None)
     assert [d["druzyna"] for d in obliczenia.tabela("Liga N")["druzyny"]] == ["Astoria", "Enea"]
+
+
+def test_wynik_hokejowy_ze_strony_tabela_i_punktacja(con, monkeypatch):
+    dzis = date.today().isoformat()
+    historia = "data;gospodarz;gosc;wynik;zakonczenie\n2026-10-01;Orly;Rysie;4:1;REG\n2026-10-02;Rysie;Wilki;2:3;SO\n"
+    mecze, bledy = wlasne.parsuj(historia, "Liga H", "hokej")
+    assert not bledy and baza.zapisz_mecze(con, mecze) == 2
+    term, bledy = wlasne.parsuj_terminarz(f"data;gospodarz;gosc\n{dzis};Orly;Wilki\n{dzis};Wilki;Rysie\n", "Liga H", "hokej")
+    assert not bledy and wlasne.zapisz_terminarz(con, "Liga H", term) == 2
+    t = obliczenia.tabela("Liga H")
+    assert t["wlasna"] and t["pkt_zwyciestwo"] == 3 and len(t["do_wpisania"]) == 2
+    a, b = (m["id"] for m in t["do_wpisania"])
+    for zly in (("2:2", "REG"), ("5:2", "OT"), ("3:2", "XX"), ("trzy", "REG")):
+        with pytest.raises(obliczenia.Blad):
+            obliczenia.wpisz_wynik(a, zly[0], None, None, None, zly[1])
+    obliczenia.wpisz_wynik(a, "3:2", None, None, None, "OT")
+    obliczenia.wpisz_wynik(b, "1:5", None, None, None, None)
+    m = con.execute("SELECT * FROM mecze WHERE id=?", (a,)).fetchone()
+    assert (m["pkt_g"], m["pkt_a"], m["reg_g"], m["reg_a"], m["zakonczenie"]) == (3, 2, 2, 2, "OT")
+    t = obliczenia.tabela("Liga H")
+    r = {d["druzyna"]: d["razem"] for d in t["druzyny"]}
+    # Orły: 4:1 i 3:2 po dogrywce; Wilki: 3:2 po karnych, 2:3 po dogrywce, 1:5; Rysie: 1:4, 2:3 po karnych, 5:1
+    assert (r["Orly"]["z"], r["Orly"]["zd"], r["Orly"]["pkt"], r["Orly"]["gz"], r["Orly"]["gs"]) == (1, 1, 5, 7, 3)
+    assert (r["Wilki"]["zd"], r["Wilki"]["pd"], r["Wilki"]["p"], r["Wilki"]["pkt"]) == (1, 1, 1, 3)
+    assert (r["Rysie"]["z"], r["Rysie"]["pd"], r["Rysie"]["p"], r["Rysie"]["pkt"]) == (1, 1, 1, 4)
+    assert [d["druzyna"] for d in t["druzyny"]] == ["Orly", "Rysie", "Wilki"] and all(x["r"] == 0 for x in r.values())
+    assert t["wpisane"][0]["zakonczenie"] in ("OT", "REG") and not t["do_wpisania"]
+
+    prawdziwa = baza.konfiguracja
+    monkeypatch.setattr(baza, "konfiguracja", lambda: {**prawdziwa(), "tabele": {"hokej_2pkt": ["Liga H"]}})
+    r = {d["druzyna"]: d["razem"]["pkt"] for d in obliczenia.tabela("Liga H")["druzyny"]}
+    assert r == {"Orly": 4, "Wilki": 3, "Rysie": 3}
+    obliczenia.cofnij_wynik(a)
+    assert len(obliczenia.tabela("Liga H")["do_wpisania"]) == 1

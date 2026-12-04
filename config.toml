@@ -5,6 +5,11 @@ baza = "dane/baza.sqlite"
 liczba_symulacji = 20000
 pierwszy_sezon = 2023          # sezon 2023/24 i nowsze
 
+[tabele]
+# Tabela własnej ligi hokejowej: 3 punkty za zwycięstwo w regulaminowym czasie, 2 po dogrywce lub karnych,
+# 1 za porażkę po dogrywce lub karnych. Ligi wpisane tutaj mają 2 punkty za każde zwycięstwo (jak NHL).
+hokej_2pkt = []
+
 [pilka]
 # kody lig z football-data.co.uk
 # ligi grane od wiosny do jesieni: sezon = rok kalendarzowy

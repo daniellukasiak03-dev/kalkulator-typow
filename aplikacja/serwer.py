@@ -120,6 +120,7 @@ class Wynik(BaseModel):
     polowa: str | None = None
     kwarty: str | None = None
     po4: str | None = None
+    zakonczenie: str | None = None
     cofnij: bool = False
 
 
@@ -135,7 +136,7 @@ def wynik(w: Wynik):
         return obliczenia.cofnij_wynik(w.mecz_id)
     if not w.wynik:
         raise obliczenia.Blad("Podaj wynik, np. 2:1.")
-    return obliczenia.wpisz_wynik(w.mecz_id, w.wynik, w.polowa, w.kwarty, w.po4)
+    return obliczenia.wpisz_wynik(w.mecz_id, w.wynik, w.polowa, w.kwarty, w.po4, w.zakonczenie)
 
 
 RYNKI_KURSOW = {"1x2": ("1", "X", "2"), "zwyciezca": ("1", "2"), "handicap": ("1", "2"), "suma": ("powyzej", "ponizej")}

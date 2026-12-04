@@ -614,13 +614,13 @@ const NAZWY_DYSCYPLIN = { pilka: "piłka nożna", hokej: "hokej", koszykowka: "k
 async function widokTabele(nr, parametry) {
   const s = await api("/api/stan");
   if (nr !== licznikWidokow) return;
-  const wszystkie = s.ligi.filter(l => l.dyscyplina === "pilka" || (l.dyscyplina === "koszykowka" && l.wlasna));
-  if (!wszystkie.length) { widok.innerHTML = `<p class="cicho">W bazie nie ma lig piłkarskich ani własnych lig koszykarskich.</p>`; return; }
+  const wszystkie = s.ligi.filter(l => l.dyscyplina === "pilka" || l.wlasna);
+  if (!wszystkie.length) { widok.innerHTML = `<p class="cicho">W bazie nie ma lig piłkarskich ani własnych lig hokejowych i koszykarskich.</p>`; return; }
   const q = new URLSearchParams(parametry);
-  const dyscypliny = ["pilka", "koszykowka"].filter(d => wszystkie.some(l => l.dyscyplina === d));
+  const dyscypliny = ["pilka", "hokej", "koszykowka"].filter(d => wszystkie.some(l => l.dyscyplina === d));
   const wybrana = wszystkie.find(l => l.liga === q.get("liga"));
   const dysc = wybrana ? wybrana.dyscyplina : dyscypliny.includes(q.get("dysc")) ? q.get("dysc") : dyscypliny[0];
-  const kosz = dysc === "koszykowka";
+  const kosz = dysc === "koszykowka", hokej = dysc === "hokej";
   const ligi = wszystkie.filter(l => l.dyscyplina === dysc);
   const liga = ligi.some(l => l.liga === q.get("liga")) ? q.get("liga") : (ligi.find(l => l.wlasna) || ligi[0]).liga;
   const czesc = ["razem", "dom", "wyj"].includes(q.get("czesc")) ? q.get("czesc") : "razem";
@@ -638,6 +638,12 @@ async function widokTabele(nr, parametry) {
       <td class="liczby">${c.m}</td><td class="liczby">${c.z}</td><td class="liczby">${c.p}</td>
       <td class="liczby">${c.gz}:${c.gs}</td><td class="liczby">${zeZnakiem(c.gz - c.gs, 0)}</td><td class="liczby"><b>${c.m ? proc(c.z / c.m) : "–"}</b></td></tr>`; }).join("") + `</table></div>
     <p class="cicho male">Sezon ${t.sezon}/${String(t.sezon + 1).slice(2)} · liczy się wynik końcowy, z dogrywką · kolejność zawsze według tabeli ogółem (odsetek zwycięstw, różnica punktów; bez meczów bezpośrednich) · ${t.meczow} meczów · czas gry ${t.minuty} minut.</p></div>`
+    : hokej ? `<tr><th>#</th><th>Drużyna</th><th>M</th><th>Z</th><th>ZD</th><th>PD</th><th>P</th><th>Gole</th><th>+/−</th><th>Pkt</th></tr>` +
+    t.druzyny.map((d, i) => { const c = d[czesc]; return `<tr><td class="liczby">${i + 1}</td><td><b>${esc(d.druzyna)}</b></td>
+      <td class="liczby">${c.m}</td><td class="liczby">${c.z}</td><td class="liczby">${c.zd}</td><td class="liczby">${c.pd}</td><td class="liczby">${c.p}</td>
+      <td class="liczby">${c.gz}:${c.gs}</td><td class="liczby">${zeZnakiem(c.gz - c.gs, 0)}</td><td class="liczby"><b>${c.pkt}</b></td></tr>`; }).join("") + `</table></div>
+    <p class="cicho male">Sezon ${t.sezon}/${String(t.sezon + 1).slice(2)} · ZD i PD: zwycięstwa i porażki po dogrywce lub karnych · punkty: ${t.pkt_zwyciestwo} za zwycięstwo w regulaminowym czasie, 2 za ZD, 1 za PD
+      (inną punktację ustawia się w config.toml, [tabele]) · gole z wyniku końcowego · kolejność zawsze według tabeli ogółem (punkty, różnica goli, gole zdobyte; bez meczów bezpośrednich) · ${t.meczow} meczów.</p></div>`
     : `<tr><th>#</th><th>Drużyna</th><th>M</th><th>Z</th><th>R</th><th>P</th><th>Gole</th><th>+/−</th><th>Pkt</th></tr>` +
     t.druzyny.map((d, i) => { const c = d[czesc]; return `<tr><td class="liczby">${i + 1}</td><td><b>${esc(d.druzyna)}</b></td>
       <td class="liczby">${c.m}</td><td class="liczby">${c.z}</td><td class="liczby">${c.r}</td><td class="liczby">${c.p}</td>
@@ -650,17 +656,22 @@ async function widokTabele(nr, parametry) {
         <td><form class="f-wynik" data-id="${esc(m.id)}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
           ${kosz ? `<input name="wynik" placeholder="wynik 88:81" size="9" autocomplete="off" required>
           <input name="kwarty" placeholder="kwarty 20:18 25:22 19:24 24:17" size="28" autocomplete="off"> <input name="po4" placeholder="po 4 kwartach 80:80" size="17" autocomplete="off">`
+          : hokej ? `<input name="wynik" placeholder="wynik 3:2" size="7" autocomplete="off" required>
+          <select name="zakonczenie" aria-label="Zakończenie meczu"><option value="REG">w regulaminowym czasie</option><option value="OT">po dogrywce</option><option value="SO">po karnych</option></select>`
           : `<input name="wynik" placeholder="wynik 2:1" size="7" autocomplete="off" required> <input name="polowa" placeholder="do przerwy 1:0" size="12" autocomplete="off">`}
           <button>Zapisz</button></form></td></tr>`).join("") + `</table></div>` + (kosz
         ? `<p class="cicho male">Wynik to wynik końcowy, z dogrywką. Kwarty nie są wymagane; mecz z dogrywką wymaga albo kwart (dogrywki dopisz na końcu), albo wyniku po 4 kwartach.
             Typy na połowy i kwarty pojawią się, gdy liga ma co najmniej 100 meczów z kwartami (teraz ${t.z_kwartami}).</p>`
+        : hokej ? `<p class="cicho male">Wynik to wynik końcowy. Po dogrywce albo karnych wybierz zakończenie; różnica musi wtedy wynosić jedną bramkę (zwycięstwo w karnych liczy się jako jeden gol).
+            Wyniku tercji się nie wpisuje, więc własna liga nie ma typów na tercje.</p>`
         : `<p class="cicho male">Wynik do przerwy nie jest wymagany. Typy na połowy pojawią się, gdy liga ma co najmniej 30 meczów z wynikiem do przerwy.</p>`)
       : `<p class="cicho">Nie ma meczów do uzupełnienia. W terminarzu jest ${t.nadchodzace} przyszłych meczów.</p>`) + `<div class="blad" id="wynik-blad" hidden></div></div>`;
     if (t.wpisane.length) h += `<details class="karta"><summary>Ostatnio wpisane wyniki (${t.wpisane.length})</summary><div class="przewin"><table>` + t.wpisane.map(m => {
         const og = m.okresy_g ? JSON.parse(m.okresy_g) : null, oa = m.okresy_a ? JSON.parse(m.okresy_a) : null;
         const pol = kosz ? ` <span class="cicho male">${m.zakonczenie === "OT" ? `po dogrywce (${m.reg_g}:${m.reg_a})` : ""}${og ? ` (${og.map((x, i) => `${x}:${oa[i]}`).join(", ")})` : ""}</span>`
+          : hokej ? (m.zakonczenie !== "REG" ? ` <span class="cicho male">${m.zakonczenie === "SO" ? "po karnych" : "po dogrywce"}</span>` : "")
           : og ? ` <span class="cicho male">(${og[0]}:${oa[0]})</span>` : "";
-        return `<tr><td class="liczby male">${esc(m.data)}</td><td>${esc(m.gospodarz)} – ${esc(m.gosc)}</td><td class="liczby"><b>${kosz ? `${m.pkt_g}:${m.pkt_a}` : `${m.reg_g}:${m.reg_a}`}</b>${pol}</td>
+        return `<tr><td class="liczby male">${esc(m.data)}</td><td>${esc(m.gospodarz)} – ${esc(m.gosc)}</td><td class="liczby"><b>${kosz || hokej ? `${m.pkt_g}:${m.pkt_a}` : `${m.reg_g}:${m.reg_a}`}</b>${pol}</td>
           <td><button class="drugi" data-cofnij="${esc(m.id)}">Cofnij</button></td></tr>`; }).join("") + `</table></div>
         <p class="cicho male">Cofnięty mecz wraca na listę czekających, gdzie można wpisać poprawny wynik.</p></details>`;
   }
@@ -672,7 +683,7 @@ async function widokTabele(nr, parametry) {
   widok.querySelectorAll(".f-wynik").forEach(f => f.onsubmit = async e => {
     e.preventDefault();
     try { await api("/api/wynik", { mecz_id: f.dataset.id, wynik: f.wynik.value, polowa: f.polowa ? f.polowa.value || null : null,
-      kwarty: f.kwarty ? f.kwarty.value || null : null, po4: f.po4 ? f.po4.value || null : null }); trasa(); } catch (err) { blad(err); }
+      kwarty: f.kwarty ? f.kwarty.value || null : null, po4: f.po4 ? f.po4.value || null : null, zakonczenie: f.zakonczenie ? f.zakonczenie.value : null }); trasa(); } catch (err) { blad(err); }
   });
   widok.querySelectorAll("[data-cofnij]").forEach(b => b.onclick = async () => {
     try { await api("/api/wynik", { mecz_id: b.dataset.cofnij, cofnij: true }); trasa(); } catch (err) { blad(err); }

@@ -273,10 +273,12 @@ def cofnij_wynik(con, mecz_id: str) -> None:
     con.commit()
 
 
-def tabela(con, liga: str) -> dict | None:
+def tabela(con, liga: str, pkt_zwyciestwo: int = 3) -> dict | None:
     """Tabela bieżącego sezonu (piłka: 3 punkty za zwycięstwo, 1 za remis): tabela startowa plus późniejsze wyniki,
     a w lidze z listą meczów wszystkie mecze ostatniego sezonu. Kolejność: punkty, różnica goli, gole zdobyte.
-    Koszykówka: liczy się wynik końcowy (z dogrywką), kolejność według odsetka zwycięstw i różnicy punktów."""
+    Koszykówka: liczy się wynik końcowy (z dogrywką), kolejność według odsetka zwycięstw i różnicy punktów.
+    Hokej: wynik końcowy (zwycięstwo po dogrywce lub karnych to jeden gol więcej); `pkt_zwyciestwo` punktów za zwycięstwo
+    w regulaminowym czasie, 2 za zwycięstwo po dogrywce lub karnych (kolumna zd), 1 za taką porażkę (pd)."""
     start = con.execute("SELECT * FROM tabele_startowe WHERE liga=?", (liga,)).fetchall()
     sezon = con.execute("SELECT MAX(sezon) FROM mecze WHERE liga=? AND typ='zasadniczy'", (liga,)).fetchone()[0]
     if not start and sezon is None:
@@ -300,21 +302,23 @@ def tabela(con, liga: str) -> dict | None:
     mecze = con.execute("SELECT * FROM mecze WHERE liga=? AND sezon=? AND typ='zasadniczy' AND data>? ORDER BY data",
                         (liga, sezon, stan if start and start[0]["sezon"] == sezon else "")).fetchall()
     dysc = start[0]["dyscyplina"] if start else con.execute("SELECT dyscyplina FROM mecze WHERE liga=? LIMIT 1", (liga,)).fetchone()[0]
-    kosz = dysc == "koszykowka"
+    kosz, hokej = dysc == "koszykowka", dysc == "hokej"
     for m in mecze:
-        g, a = (m["pkt_g"], m["pkt_a"]) if kosz else (m["reg_g"], m["reg_a"])
+        g, a = (m["pkt_g"], m["pkt_a"]) if kosz or hokej else (m["reg_g"], m["reg_a"])
+        po_czasie = hokej and m["zakonczenie"] != "REG"
         for dr, s_, za, przeciw in ((m["gospodarz"], "dom", g, a), (m["gosc"], "wyj", a, g)):
             x = w(dr)
             x[f"m_{s_}"] += 1
             x[f"gz_{s_}"] += za
             x[f"gs_{s_}"] += przeciw
-            x[f"{'z' if za > przeciw else 'r' if za == przeciw else 'p'}_{s_}"] += 1
+            pole = ("zd" if za > przeciw else "pd") if po_czasie else "z" if za > przeciw else "r" if za == przeciw else "p"
+            x[f"{pole}_{s_}"] = x.get(f"{pole}_{s_}", 0) + 1
     wynik = []
     for dr, x in wiersze.items():
         czesci = {}
         for nazwa, strony in (("razem", ("dom", "wyj")), ("dom", ("dom",)), ("wyj", ("wyj",))):
-            c = {k: sum(x[f"{k}_{s_}"] for s_ in strony) for k in ("m", "z", "r", "p", "gz", "gs")}
-            c["pkt"] = 3 * c["z"] + c["r"]
+            c = {k: sum(x.get(f"{k}_{s_}", 0) for s_ in strony) for k in ("m", "z", "r", "p", "gz", "gs") + (("zd", "pd") if hokej else ())}
+            c["pkt"] = pkt_zwyciestwo * c["z"] + 2 * c["zd"] + c["pd"] if hokej else 3 * c["z"] + c["r"]
             czesci[nazwa] = c
         wynik.append({"druzyna": dr, **czesci})
     if kosz:

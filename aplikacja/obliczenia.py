@@ -505,16 +505,21 @@ def tabela(liga: str) -> dict:
     """Tabela ligi piłkarskiej albo własnej ligi koszykarskiej, a we własnej lidze także mecze czekające na wynik
     i ostatnio wpisane wyniki."""
     con = baza.polacz()
-    t = wlasne.tabela(con, liga)
+    pkt = 2 if liga in baza.konfiguracja().get("tabele", {}).get("hokej_2pkt", []) else 3
+    t = wlasne.tabela(con, liga, pkt)
     if t is None:
         raise Blad(f"Nie ma ligi „{liga}” w bazie.")
-    if t["dyscyplina"] == "koszykowka":
+    if t["dyscyplina"] == "hokej":
+        if con.execute("SELECT 1 FROM mecze WHERE liga=? AND zrodlo!=? LIMIT 1", (liga, wlasne.ZRODLO)).fetchone():
+            raise Blad("Tabelę hokejową pokazuję tylko dla własnych lig.")
+        t["pkt_zwyciestwo"] = pkt
+    elif t["dyscyplina"] == "koszykowka":
         if con.execute("SELECT 1 FROM mecze WHERE liga=? AND zrodlo!=? LIMIT 1", (liga, wlasne.ZRODLO)).fetchone():
             raise Blad("Tabelę koszykarską pokazuję tylko dla własnych lig.")
         t["minuty"] = wlasne.minuty_ligi(con, liga)
         t["z_kwartami"] = con.execute("SELECT COUNT(*) FROM mecze WHERE liga=? AND okresy_g IS NOT NULL", (liga,)).fetchone()[0]
     elif t["dyscyplina"] != "pilka":
-        raise Blad("Tabelę pokazuję tylko dla lig piłkarskich i własnych lig koszykarskich.")
+        raise Blad("Tabelę pokazuję tylko dla lig piłkarskich oraz własnych lig hokejowych i koszykarskich.")
     dzis = date.today().isoformat()
     kol = "id, data, start_utc, gospodarz, gosc"
     t["do_wpisania"] = [dict(r) for r in con.execute(
@@ -528,9 +533,10 @@ def tabela(liga: str) -> dict:
     return t
 
 
-def wpisz_wynik(mecz_id: str, wynik: str, polowa: str | None, kwarty: str | None = None, po4: str | None = None) -> dict:
+def wpisz_wynik(mecz_id: str, wynik: str, polowa: str | None, kwarty: str | None = None, po4: str | None = None,
+                zakonczenie: str | None = None) -> dict:
     try:
-        m = wlasne.wpisz_wynik(baza.polacz(), mecz_id, wynik.strip(), (polowa or "").strip() or None,
+        m = wlasne.wpisz_wynik(baza.polacz(), mecz_id, wynik.strip(), (polowa or "").strip() or None, (zakonczenie or "REG").strip(),
                                kwarty=(kwarty or "").strip() or None, po4=(po4 or "").strip() or None)
     except ValueError as e:
         raise Blad(f"Nie zapisałem wyniku: {e}.") from None

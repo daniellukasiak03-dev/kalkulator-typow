@@ -36,7 +36,7 @@ czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona dzia
 - **Kupon**: przycisk K przy typie dodaje go do kuponu; zakładka Kupon liczy szansę całości, wypłatę i cash-out.
 - **Rynki zawodników** (NBA): oczekiwane punkty, zbiórki, asysty i trójki oraz szansa dla wpisanej linii.
 - **Kursy ze zrzutu ekranu**: w sekcji Kursy; rozpoznane kursy zapisują się dopiero po zaznaczeniu.
-- **Tabele**: tabele lig piłkarskich i własnych lig koszykarskich; we własnej lidze także wpisywanie wyników.
+- **Tabele**: tabele lig piłkarskich oraz własnych lig hokejowych i koszykarskich; we własnej lidze także wpisywanie wyników.
 - **Własny mecz**: dowolna para drużyn z ligi, która jest w bazie.
 - **Dziennik**: twoje typy, trafność, bilans po podatku i kalibracja (opis niżej).
 - **Dane**: stan każdej ligi i przycisk odświeżania (to samo co `odswiez.ps1`).
@@ -283,7 +283,12 @@ samym wynikiem; różnice są w granicach przypadku. Co naprawdę się traci:
   w terminarzu ligi (plik z `--terminarz`); pola to wynik końcowy, opcjonalnie kwarty, a po dogrywce bez kwart wynik
   po 4 kwartach. Czas gry (40 albo 48 minut) bierze się z meczów ligi już zapisanych w bazie, a w lidze bez meczów to 40.
   Tabela koszykarska liczy wynik końcowy z dogrywką, kolejność według odsetka zwycięstw i różnicy punktów
-  (bez meczów bezpośrednich i bez podziału na grupy). Lig hokejowych na stronie wpisywać się nie da (tylko plik).
+  (bez meczów bezpośrednich i bez podziału na grupy).
+- wyniki własnej ligi hokejowej wpisuje się tak samo (przełącznik „Hokej”): wynik końcowy i zakończenie (regulaminowy czas,
+  dogrywka, karne; po dogrywce i karnych różnica to jedna bramka). Tercji się nie wpisuje, więc typów na tercje nie ma.
+  Tabela hokejowa: 3 punkty za zwycięstwo w regulaminowym czasie, 2 po dogrywce lub karnych, 1 za porażkę po dogrywce
+  lub karnych; ligę z 2 punktami za każde zwycięstwo (jak NHL) dopisz w `config.toml`, `[tabele] hokej_2pkt`.
+  To punktacja przyjęta domyślnie, nie sprawdzona dla Twojej ligi: porównaj tabelę z oficjalną.
 
 ## Liga bez źródeł: start z tabeli
 
@@ -514,7 +519,7 @@ w hokeju, statystyki live, linie na zawodników.
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), import własnej ligi ze strony, ściąganie prognozy do linii bukmachera,
-wpisywanie wyników hokejowych na stronie, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+dopisywanie na stronie meczu spoza terminarza własnej ligi, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 
