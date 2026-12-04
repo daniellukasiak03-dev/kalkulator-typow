@@ -17,7 +17,7 @@ def prog_pilka(lg=1.6, la=1.1, **kw):
 
 def prog_kosz(**kw):
     d = dict(eff_g=1.16, eff_a=1.12, tempo=99.0, se_eff_g=0.02, se_eff_a=0.02, se_tempo=1.0,
-             sigma_wspolna=0.035, skala_rozrzutu=0.9, sigma_tempo=4.5, trojki_g=(0.135, 0.18), trojki_a=(0.135, 0.18),
+             sigma_tempo=2.8, skala_rozrzutu=1.15, trojki_g=(0.135, 0.18), trojki_a=(0.135, 0.18),
              mecze_g=30, mecze_a=30)
     d.update(kw)
     return PrognozaKosz(**d)
@@ -147,7 +147,7 @@ def test_koszykowka_srednie_i_dogrywka():
     remis = sym.reg_g == sym.reg_a
     assert 0.015 < remis.mean() < 0.09
     assert ((sym.dogr_g + sym.dogr_a)[~remis] == 0).all()
-    assert 10 < (sym.reg_g - sym.reg_a).std() < 16
+    assert 12 < (sym.reg_g - sym.reg_a).std() < 18
     assert 14 < (sym.reg_g + sym.reg_a).std() < 22
     # kwarty sumują się do meczu
     assert (sym.okresy_g.sum(axis=1) == sym.reg_g).all()
@@ -155,8 +155,8 @@ def test_koszykowka_srednie_i_dogrywka():
 
 def test_wiecej_trojek_to_wiekszy_rozrzut():
     rng = np.random.default_rng(11)
-    malo = symuluj_kosz(prog_kosz(trojki_g=(0.08, 0.18), sigma_wspolna=0.0, skala_rozrzutu=1.0, se_eff_g=0.0, sigma_tempo=0.0), 60000, rng)
-    duzo = symuluj_kosz(prog_kosz(trojki_g=(0.20, 0.18), sigma_wspolna=0.0, skala_rozrzutu=1.0, se_eff_g=0.0, sigma_tempo=0.0), 60000, rng)
+    malo = symuluj_kosz(prog_kosz(trojki_g=(0.08, 0.18), skala_rozrzutu=1.0, se_eff_g=0.0, sigma_tempo=0.0), 60000, rng)
+    duzo = symuluj_kosz(prog_kosz(trojki_g=(0.20, 0.18), skala_rozrzutu=1.0, se_eff_g=0.0, sigma_tempo=0.0), 60000, rng)
     assert malo.reg_g.mean() == pytest.approx(duzo.reg_g.mean(), abs=0.5)
     assert duzo.reg_g.std() > malo.reg_g.std() * 1.04
 
@@ -198,3 +198,38 @@ def test_podatek():
     assert rynki.wygrana_po_podatku(100, 2.0) == pytest.approx(176)
     assert rynki.wygrana_po_podatku(100, 1.13) < 100 < rynki.wygrana_po_podatku(100, 1.14)
     assert rynki.szansa_z_kursu(1.88) == pytest.approx(0.5)
+
+
+def test_koszykowka_oddawanie_przewagi_i_dogrywki():
+    rng = np.random.default_rng(14)
+    bez = symuluj_kosz(prog_kosz(), 60000, rng)
+    z = symuluj_kosz(prog_kosz(oddawanie=np.array([0.1, 0.1, 0.15]), mnoznik_remisow=1.8), 60000, rng)
+    r1 = bez.okresy_g[:, 0] - bez.okresy_a[:, 0]
+    r1z = z.okresy_g[:, 0] - z.okresy_a[:, 0]
+    r2z = z.okresy_g[:, 1] - z.okresy_a[:, 1]
+    assert np.corrcoef(r1z, r2z)[0, 1] < -0.05                 # po dobrej kwarcie następna jest słabsza
+    assert (z.reg_g - z.reg_a).std() < (bez.reg_g - bez.reg_a).std()
+    p_bez, p_z = (bez.reg_g == bez.reg_a).mean(), (z.reg_g == z.reg_a).mean()
+    assert p_z == pytest.approx(1.8 * p_bez, rel=0.2)
+    assert (z.kon_g != z.kon_a).all()
+    assert r1.std() == pytest.approx(r1z.std(), rel=0.05)
+
+
+def test_profil_kwart():
+    sym = symuluj_kosz(prog_kosz(profil_kwart=np.array([0.26, 0.25, 0.25, 0.24])), 40000, np.random.default_rng(15))
+    udz = (sym.okresy_g + sym.okresy_a).sum(axis=0) / (sym.reg_g + sym.reg_a).sum()
+    assert udz[0] == pytest.approx(0.26, abs=0.004) and udz[3] == pytest.approx(0.24, abs=0.004)
+
+
+def test_strzaly_poprawiaja_ocene_sily():
+    """Gdy strzały niosą informację o sile, mieszanka goli i strzałów odtwarza ją lepiej niż same gole."""
+    rng = np.random.default_rng(16)
+    df, atak, _ = sztuczna_liga(rng, kolejki=1)
+    idx = {f"D{i}": i for i in range(len(atak))}
+    df["strz_g"] = [rng.poisson(5 * atak[idx[g]]) for g in df["gospodarz"]]
+    df["strz_a"] = [rng.poisson(4 * atak[idx[a]]) for a in df["gosc"]]
+    bez = dopasuj_poisson(df, "2026-01-01", 5000, 3.0)
+    ze = dopasuj_poisson(df, "2026-01-01", 5000, 3.0, waga_strzalow=0.6)
+    kol = [bez.indeks[f"D{i}"] for i in range(len(atak))]
+    assert np.corrcoef(np.log(ze.atak[kol]), np.log(atak))[0, 1] > np.corrcoef(np.log(bez.atak[kol]), np.log(atak))[0, 1]
+    assert ze.mu_g == pytest.approx(bez.mu_g)       # średnia goli ligi bez zmian

@@ -101,6 +101,7 @@ def _punkty(rng, pos: np.ndarray, eff: np.ndarray, q3: float, q1: float, skala: 
     """Punkty z `pos` posiadań: każde kończy się 3, 2, 1 lub 0 punktami.
 
     Więcej trójek (q3) przy tej samej skuteczności daje większy rozrzut wyniku.
+    `skala` dociąga rozrzut do zmierzonego w danych.
     """
     q3 = np.minimum(q3, eff / 3.0 * 0.6)
     q2 = np.clip((eff - 3 * q3 - q1) / 2.0, 0.02, 0.9)
@@ -108,48 +109,62 @@ def _punkty(rng, pos: np.ndarray, eff: np.ndarray, q3: float, q1: float, skala: 
     n2 = rng.binomial(pos - n3, np.clip(q2 / (1 - q3), 0, 1))
     n1 = rng.binomial(pos - n3 - n2, np.clip(q1 / np.maximum(1 - q3 - q2, 1e-6), 0, 1))
     pkt = 3 * n3 + 2 * n2 + n1
-    if skala != 1.0:   # rozrzut dociągnięty do danych: odchylenie od średniej mnożone przez sqrt(skala)
+    if skala != 1.0:
         sr = pos * (3 * q3 + 2 * q2 + q1)
         pkt = np.maximum(np.rint(sr + np.sqrt(skala) * (pkt - sr)), 0).astype(int)
     return pkt
 
 
 def symuluj_kosz(p: PrognozaKosz, n: int = 20000, rng: np.random.Generator | None = None,
-                 niepewnosc: bool = True, profil_kwart: np.ndarray | None = None) -> Symulacja:
+                 niepewnosc: bool = True) -> Symulacja:
     rng = rng or np.random.default_rng()
     pos = np.maximum(np.rint(p.tempo + rng.standard_normal(n) * p.sigma_tempo), 60).astype(int)
-    wspolny = rng.standard_normal(n) * p.sigma_wspolna
     # niepewność oceny drużyn wchodzi do symulacji: przy małej liczbie danych rozkład jest szerszy
-    eff_g = p.eff_g + wspolny + rng.standard_normal(n) * p.se_eff_g
-    eff_a = p.eff_a + wspolny + rng.standard_normal(n) * p.se_eff_a
+    eff_g = p.eff_g + rng.standard_normal(n) * p.se_eff_g
+    eff_a = p.eff_a + rng.standard_normal(n) * p.se_eff_a
     sk = p.skala_rozrzutu
-    # posiadania na kwarty: równo, reszta losowo
-    reszta = np.argsort(rng.random((n, 4)), axis=1) < (pos % 4)[:, None]
+    reszta = np.argsort(rng.random((n, 4)), axis=1) < (pos % 4)[:, None]   # posiadania na kwarty
     pos_kw = (pos // 4)[:, None] + reszta.astype(int)
     okr_g = np.empty((n, 4), dtype=int)
     okr_a = np.empty((n, 4), dtype=int)
+    nadwyzka = np.zeros(n)      # przewaga gospodarza ponad oczekiwaną po dotychczasowych kwartach
     for k in range(4):
-        okr_g[:, k] = _punkty(rng, pos_kw[:, k], eff_g, *p.trojki_g, sk)
-        okr_a[:, k] = _punkty(rng, pos_kw[:, k], eff_a, *p.trojki_a, sk)
+        mn = 4.0 * p.profil_kwart[k]
+        # prowadzący ponad oczekiwania oddaje część przewagi (rezerwy, luz); gonieni odrabiają
+        korekta = (p.oddawanie[k - 1] * nadwyzka / (2.0 * pos_kw[:, k])) if k else 0.0
+        okr_g[:, k] = _punkty(rng, pos_kw[:, k], np.maximum(eff_g * mn - korekta, 0.5), *p.trojki_g, sk)
+        okr_a[:, k] = _punkty(rng, pos_kw[:, k], np.maximum(eff_a * mn + korekta, 0.5), *p.trojki_a, sk)
+        nadwyzka += (okr_g[:, k] - okr_a[:, k]) - (eff_g - eff_a) * mn * pos_kw[:, k]
+    # dogrywki zdarzają się częściej, niż wynika z samego rozrzutu (gra na remis w końcówce)
+    roznica = okr_g.sum(axis=1) - okr_a.sum(axis=1)
+    p_remis = float((roznica == 0).mean())
+    blisko = (np.abs(roznica) >= 1) & (np.abs(roznica) <= 3)
+    if p.mnoznik_remisow > 1.0 and blisko.any():
+        szansa = min((p.mnoznik_remisow - 1.0) * p_remis / blisko.mean(), 1.0)
+        zmiana = blisko & (rng.random(n) < szansa)
+        goni_gosp = zmiana & (roznica < 0)
+        goni_gosc = zmiana & (roznica > 0)
+        okr_g[goni_gosp, 3] += -roznica[goni_gosp]
+        okr_a[goni_gosc, 3] += roznica[goni_gosc]
     dogr_g = np.zeros(n, dtype=int)
     dogr_a = np.zeros(n, dtype=int)
     remis = okr_g.sum(axis=1) == okr_a.sum(axis=1)
     for _ in range(6):   # kolejne dogrywki po 5 minut
-        ile = int(remis.sum())
-        if ile == 0:
+        if not remis.any():
             break
         pd_ = np.maximum(np.rint(pos[remis] * 5.0 / 48.0), 6).astype(int)
         dogr_g[remis] += _punkty(rng, pd_, eff_g[remis], *p.trojki_g, sk)
         dogr_a[remis] += _punkty(rng, pd_, eff_a[remis], *p.trojki_a, sk)
         remis = (okr_g.sum(axis=1) + dogr_g) == (okr_a.sum(axis=1) + dogr_a)
-    if remis.any():   # skrajnie rzadkie: rozstrzygamy rzutem monetą
-        dogr_g[remis] += rng.integers(0, 2, int(remis.sum())) * 2 + 1
-        remis2 = (okr_g.sum(axis=1) + dogr_g) == (okr_a.sum(axis=1) + dogr_a)
-        dogr_g[remis2] += 1
+    if remis.any():   # skrajnie rzadkie: rozstrzygamy losowo
+        gosp = rng.random(int(remis.sum())) < 0.5
+        dogr_g[remis] += np.where(gosp, 2, 0)
+        dogr_a[remis] += np.where(gosp, 0, 2)
     wagi = None
     if niepewnosc:
         # przybliżenie: różnica i suma w czasie regulaminowym mają rozkład zbliżony do normalnego
-        x = np.stack([okr_g.sum(axis=1) - okr_a.sum(axis=1), okr_g.sum(axis=1) + okr_a.sum(axis=1)], axis=1).astype(float)
+        x = np.stack([okr_g.sum(axis=1) - okr_a.sum(axis=1),
+                      okr_g.sum(axis=1) + okr_a.sum(axis=1)], axis=1).astype(float)
         sr = x.mean(axis=0)
         odw = np.linalg.inv(np.cov(x.T))
         wagi = np.empty((LICZBA_WARIANTOW, n))
@@ -159,6 +174,5 @@ def symuluj_kosz(p: PrognozaKosz, n: int = 20000, rng: np.random.Generator | Non
             pg = p.tempo * dg + p.eff_g * dt
             pa = p.tempo * da + p.eff_a * dt
             d = np.array([pg - pa, pg + pa])
-            # iloraz gęstości N(sr + d) / N(sr)
-            wagi[j] = np.exp((x - sr) @ odw @ d - 0.5 * d @ odw @ d)
+            wagi[j] = np.exp((x - sr) @ odw @ d - 0.5 * d @ odw @ d)   # iloraz gęstości
     return Symulacja("koszykowka", okr_g, okr_a, dogr_g, dogr_a, np.zeros(n, dtype=bool), wagi)

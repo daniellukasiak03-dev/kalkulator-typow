@@ -125,8 +125,12 @@ class SilaPoisson:
 
 
 def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float,
-                    dogrywki: bool = False, iteracje: int = 40) -> SilaPoisson:
-    """Dopasowuje siłę drużyn z meczów rozegranych PRZED dniem `dzien`."""
+                    dogrywki: bool = False, iteracje: int = 40, waga_strzalow: float = 0.0) -> SilaPoisson:
+    """Dopasowuje siłę drużyn z meczów rozegranych PRZED dniem `dzien`.
+
+    `waga_strzalow` > 0: siła liczona z mieszanki goli i strzałów (kolumny strz_g / strz_a) przeliczonych
+    na gole średnią skutecznością ligi. Strzały są mniej losowe niż gole, więc szybciej pokazują formę.
+    """
     m = mecze[mecze["data"] < dzien]
     druzyny = sorted(set(m["gospodarz"]) | set(m["gosc"]))
     idx = {d: i for i, d in enumerate(druzyny)}
@@ -140,14 +144,35 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
     gg = m["reg_g"].to_numpy(dtype=float)
     ga = m["reg_a"].to_numpy(dtype=float)
     mu_g, mu_a = float((w * gg).sum() / w.sum()), float((w * ga).sum() / w.sum())
-    za = np.bincount(ig, w * gg, n) + np.bincount(ia, w * ga, n)
-    przeciw = np.bincount(ig, w * ga, n) + np.bincount(ia, w * gg, n)
+    rozciagnij = False
+    sg, sa = gg, ga       # sygnał do oceny siły: gole albo mieszanka goli i strzałów
+    if waga_strzalow > 0 and "strz_g" in m and m["strz_g"].notna().any():
+        ma = (m["strz_g"].notna() & m["strz_a"].notna()).to_numpy()
+        xg, xa = m["strz_g"].to_numpy(dtype=float), m["strz_a"].to_numpy(dtype=float)
+        konw = (w[ma] * (gg[ma] + ga[ma])).sum() / max((w[ma] * (xg[ma] + xa[ma])).sum(), 1e-9)
+        sg = np.where(ma, (1 - waga_strzalow) * gg + waga_strzalow * konw * np.nan_to_num(xg), gg)
+        sa = np.where(ma, (1 - waga_strzalow) * ga + waga_strzalow * konw * np.nan_to_num(xa), ga)
+        rozciagnij = True
+    za = np.bincount(ig, w * sg, n) + np.bincount(ia, w * sa, n)
+    przeciw = np.bincount(ig, w * sa, n) + np.bincount(ia, w * sg, n)
     atak, obrona = np.ones(n), np.ones(n)
     for _ in range(iteracje):
         mian = np.bincount(ig, w * mu_g * obrona[ia], n) + np.bincount(ia, w * mu_a * obrona[ig], n)
         atak = (za + k) / (mian + k)
         mian = np.bincount(ig, w * mu_a * atak[ia], n) + np.bincount(ia, w * mu_g * atak[ig], n)
         obrona = (przeciw + k) / (mian + k)
+    if rozciagnij:
+        # Strzały przeliczane średnią skutecznością ligi spłaszczają różnice między drużynami
+        # (dobre drużyny mają też lepszą skuteczność). Wykładnik dobrany na prawdziwych golach to koryguje.
+        xg_, xa_ = np.log(atak[ig] * obrona[ia]), np.log(atak[ia] * obrona[ig])
+        gam = 1.0
+        for _ in range(20):
+            eg, ea = mu_g * np.exp(gam * xg_), mu_a * np.exp(gam * xa_)
+            poch = (w * (gg - eg) * xg_).sum() + (w * (ga - ea) * xa_).sum()
+            hes = (w * eg * xg_ ** 2).sum() + (w * ea * xa_ ** 2).sum()
+            gam += poch / max(hes, 1e-9)
+        gam = float(np.clip(gam, 0.8, 1.6))
+        atak, obrona = atak ** gam, obrona ** gam
     sila = SilaPoisson(druzyny, atak, obrona, mu_g, mu_a, za, przeciw,
                        np.bincount(ig, w, n) + np.bincount(ia, w, n), k, indeks=idx)
     lg, la = mu_g * atak[ig] * obrona[ia], mu_a * atak[ia] * obrona[ig]
@@ -184,21 +209,29 @@ def posiadania(st: dict, dogrywki: int = 0) -> tuple[float, float] | None:
     return p, p * 48.0 / (48.0 + 5.0 * dogrywki)
 
 
+def wariancja_posiadania(eff: float, q3: float, q1: float) -> float:
+    """Wariancja punktów z jednego posiadania przy wynikach 3 / 2 / 1 / 0."""
+    q2 = max((eff - 3 * q3 - q1) / 2.0, 0.02)
+    return 9 * q3 + 4 * q2 + q1 - (3 * q3 + 2 * q2 + q1) ** 2
+
+
 @dataclass
 class PrognozaKosz:
     eff_g: float           # punkty na posiadanie
     eff_a: float
     tempo: float           # posiadania na 48 minut
-    se_eff_g: float        # niepewność parametrów
+    se_eff_g: float        # niepewność oceny drużyn
     se_eff_a: float
     se_tempo: float
-    sigma_wspolna: float   # wspólny dla obu drużyn rozrzut skuteczności w meczu
-    skala_rozrzutu: float  # mnożnik wariancji punktów względem losowania posiadań (z danych)
-    sigma_tempo: float
+    sigma_tempo: float     # rozrzut tempa w meczu (wspólny dla obu drużyn i wszystkich kwart)
+    skala_rozrzutu: float  # mnożnik wariancji punktów względem prostego losowania posiadań (z danych)
     trojki_g: tuple[float, float]   # (trafione trójki na posiadanie, punkty z wolnych na posiadanie)
     trojki_a: tuple[float, float]
     mecze_g: float
     mecze_a: float
+    profil_kwart: np.ndarray = field(default_factory=lambda: np.full(4, 0.25))   # udział punktów w kwartach
+    oddawanie: np.ndarray = field(default_factory=lambda: np.zeros(3))  # ile przewagi wraca w kwartach 2-4
+    mnoznik_remisow: float = 1.0
 
 
 @dataclass
@@ -212,21 +245,22 @@ class SilaKosz:
     mu_tempo: float
     kow: np.ndarray        # macierz kowariancji parametrów skuteczności
     kow_tempo: np.ndarray
-    sigma_eff: float       # całkowity rozrzut skuteczności drużyny w meczu (reszty modelu)
-    rho: float             # korelacja reszt skuteczności obu drużyn w tym samym meczu
-    sigma_tempo: float
+    sigma_eff: float       # rozrzut skuteczności drużyny w meczu (reszty modelu)
     q3: np.ndarray         # trafione trójki na posiadanie
     q1: np.ndarray         # punkty z wolnych na posiadanie
     mecze: np.ndarray
     indeks: dict
+    war_kwarty: float = 35.0          # wariancja punktów drużyny w kwarcie
+    war_wspolna: float = 0.6          # część wspólna dla obu drużyn i całego meczu (tempo)
+    profil_kwart: np.ndarray = field(default_factory=lambda: np.full(4, 0.25))
+    oddawanie: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    mnoznik_remisow: float = 1.0
 
     def _skala(self) -> float:
-        """Ile wariancji „własnej" drużyny wynika z danych względem prostego losowania posiadań."""
-        if len(self.q3) == 0:
-            return 1.0
-        los = wariancja_posiadania(self.mu_eff, float(self.q3.mean()), float(self.q1.mean())) / self.mu_tempo
-        wlasna = self.sigma_eff ** 2 * (1 - max(self.rho, 0.0))
-        return float(np.clip(wlasna / los, 0.5, 1.6))
+        q3 = float(self.q3.mean()) if len(self.q3) else 0.13
+        q1 = float(self.q1.mean()) if len(self.q1) else 0.17
+        los = wariancja_posiadania(self.mu_eff, q3, q1) * self.mu_tempo / 4.0
+        return float(np.clip((self.war_kwarty - self.war_wspolna) / los, 0.5, 2.0))
 
     def prognoza(self, gosp: str, gosc: str, neutralny: bool = False) -> PrognozaKosz:
         n = len(self.druzyny)
@@ -246,33 +280,29 @@ class SilaKosz:
             return float(tab[i]) if i is not None else domyslna
 
         xg, xa = wektor(i, j, 1), wektor(j, i, -1)
-        eff_g = self.mu_eff + dom + wart(self.atak, i) + wart(self.obrona, j)
-        eff_a = self.mu_eff - dom + wart(self.atak, j) + wart(self.obrona, i)
         xt = np.zeros(1 + n)
         xt[0] = 1.0
         for t in (i, j):
             if t is not None:
                 xt[1 + t] = 1.0
-        # nieznana drużyna: niepewność jak przy samym priorze
-        brak = (i is None) + (j is None)
-        dod = brak * self.sigma_eff ** 2
-        sr3, sr1 = float(self.q3.mean()) if n else 0.13, float(self.q1.mean()) if n else 0.18
+        brak = (i is None) + (j is None)       # nieznana drużyna: dodatkowa niepewność
+        dod = brak * 0.04 ** 2
+        sr3 = float(self.q3.mean()) if n else 0.13
+        sr1 = float(self.q1.mean()) if n else 0.17
         return PrognozaKosz(
-            eff_g=eff_g, eff_a=eff_a, tempo=self.mu_tempo + wart(self.tempo, i) + wart(self.tempo, j),
+            eff_g=self.mu_eff + dom + wart(self.atak, i) + wart(self.obrona, j),
+            eff_a=self.mu_eff - dom + wart(self.atak, j) + wart(self.obrona, i),
+            tempo=self.mu_tempo + wart(self.tempo, i) + wart(self.tempo, j),
             se_eff_g=float(np.sqrt(xg @ self.kow @ xg + dod)),
             se_eff_a=float(np.sqrt(xa @ self.kow @ xa + dod)),
             se_tempo=float(np.sqrt(xt @ self.kow_tempo @ xt + brak * 4.0)),
-            sigma_wspolna=self.sigma_eff * float(np.sqrt(max(self.rho, 0.0))),
-            skala_rozrzutu=self._skala(), sigma_tempo=self.sigma_tempo,
+            sigma_tempo=float(np.sqrt(self.war_wspolna) * 4.0 / self.mu_eff),
+            skala_rozrzutu=self._skala(),
             trojki_g=(wart(self.q3, i, sr3), wart(self.q1, i, sr1)),
             trojki_a=(wart(self.q3, j, sr3), wart(self.q1, j, sr1)),
-            mecze_g=wart(self.mecze, i), mecze_a=wart(self.mecze, j))
-
-
-def wariancja_posiadania(eff: float, q3: float, q1: float) -> float:
-    """Wariancja punktów z jednego posiadania przy wynikach 3 / 2 / 1 / 0."""
-    q2 = max((eff - 3 * q3 - q1) / 2.0, 0.02)
-    return 9 * q3 + 4 * q2 + q1 - (3 * q3 + 2 * q2 + q1) ** 2
+            mecze_g=wart(self.mecze, i), mecze_a=wart(self.mecze, j),
+            profil_kwart=self.profil_kwart, oddawanie=self.oddawanie,
+            mnoznik_remisow=self.mnoznik_remisow)
 
 
 def _grzbiet(X, y, w, kara):
@@ -284,14 +314,18 @@ def _grzbiet(X, y, w, kara):
 
 
 def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: float) -> SilaKosz:
-    """Wymaga kolumn: pos (posiadania), tempo48, pkt_g, pkt_a, t3m_g/a, ftm_g/a (mecze bez statystyk pomija)."""
+    """Wymaga kolumn: pos (posiadania), tempo48, pkt_g, pkt_a, t3m_g/a, ftm_g/a (mecze bez statystyk pomija).
+
+    Opcjonalnie kw_g / kw_a (listy punktów w kwartach) i zakonczenie: z nich liczony jest profil kwart,
+    rozrzut w kwarcie, oddawanie przewagi i poprawka na dogrywki.
+    """
     m = mecze[(mecze["data"] < dzien) & mecze["pos"].notna()]
     druzyny = sorted(set(m["gospodarz"]) | set(m["gosc"]))
     idx = {d: i for i, d in enumerate(druzyny)}
     n, G = len(druzyny), len(m)
     if G == 0:
         return SilaKosz(druzyny, np.zeros(0), np.zeros(0), np.zeros(0), 1.14, 0.012, 99.0,
-                        np.zeros((2, 2)), np.zeros((1, 1)), 0.11, 0.1, 4.5, np.zeros(0), np.zeros(0),
+                        np.zeros((2, 2)), np.zeros((1, 1)), 0.11, np.zeros(0), np.zeros(0),
                         np.zeros(0), idx)
     w = wagi_czasu(m["data"], dzien, polowiczny)
     ig, ia = m["gospodarz"].map(idx).to_numpy(), m["gosc"].map(idx).to_numpy()
@@ -308,23 +342,50 @@ def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: fl
     y = np.concatenate([m["pkt_g"].to_numpy() / pos, m["pkt_a"].to_numpy() / pos])
     kara = np.concatenate([[1e-6, 1e-6], np.full(2 * n, grzbiet)])
     beta, kow, sigma2 = _grzbiet(X, y, np.concatenate([w, w]), kara)
-    sigma_eff = float(np.sqrt(sigma2))
-    reszty = y - X @ beta
-    rho = float((w * reszty[:G] * reszty[G:]).sum() / max((w * 0.5 * (reszty[:G] ** 2 + reszty[G:] ** 2)).sum(), 1e-9))
     Xt = np.zeros((G, 1 + n))
     Xt[:, 0] = 1.0
     Xt[wiersz, 1 + ig] += 1.0
     Xt[wiersz, 1 + ia] += 1.0
-    bt, kow_t, s2t = _grzbiet(Xt, m["tempo48"].to_numpy(dtype=float), w,
-                              np.concatenate([[1e-6], np.full(n, grzbiet)]))
-    # trójki i wolne na posiadanie, ściągnięte do średniej ligi
-    def stawka(kol):
+    bt, kow_t, _ = _grzbiet(Xt, m["tempo48"].to_numpy(dtype=float), w,
+                            np.concatenate([[1e-6], np.full(n, grzbiet)]))
+
+    def stawka(kol):   # na posiadanie, ściągnięte do średniej ligi
         licz = np.bincount(ig, w * m[f"{kol}_g"].to_numpy(dtype=float), n) + \
                np.bincount(ia, w * m[f"{kol}_a"].to_numpy(dtype=float), n)
         mian = np.bincount(ig, w * pos, n) + np.bincount(ia, w * pos, n)
         sr = licz.sum() / mian.sum()
         return (licz + sr * 300.0) / (mian + 300.0)
 
-    return SilaKosz(druzyny, beta[2:2 + n], beta[2 + n:], bt[1:], float(beta[0]), float(beta[1]),
-                    float(bt[0]), kow, kow_t, sigma_eff, rho, float(np.sqrt(s2t)), stawka("t3m"),
-                    stawka("ftm"), np.bincount(ig, w, n) + np.bincount(ia, w, n), idx)
+    sila = SilaKosz(druzyny, beta[2:2 + n], beta[2 + n:], bt[1:], float(beta[0]), float(beta[1]),
+                    float(bt[0]), kow, kow_t, float(np.sqrt(sigma2)), stawka("t3m"), stawka("ftm"),
+                    np.bincount(ig, w, n) + np.bincount(ia, w, n), idx)
+    if "kw_g" in m and m["kw_g"].notna().sum() >= 100:
+        ma = m["kw_g"].notna().to_numpy()
+        Qg = np.array(m["kw_g"][ma].tolist(), dtype=float)
+        Qa = np.array(m["kw_a"][ma].tolist(), dtype=float)
+        ww = w[ma]
+        profil = (ww[:, None] * (Qg + Qa)).sum(axis=0)
+        profil = profil / profil.sum()
+        tempo_fit = (Xt @ bt)[ma]
+        Eg = Qg - ((X[:G] @ beta)[ma] * tempo_fit)[:, None] * profil
+        Ea = Qa - ((X[G:] @ beta)[ma] * tempo_fit)[:, None] * profil
+        sr = lambda x: float((ww * x).sum() / ww.sum())
+        sila.profil_kwart = profil
+        sila.war_kwarty = float(np.mean([sr(0.5 * (Eg[:, k] ** 2 + Ea[:, k] ** 2)) for k in range(4)]))
+        S, M = Eg + Ea, Eg - Ea
+        kow_sum = np.mean([sr(S[:, k] * S[:, l]) for k in range(4) for l in range(k + 1, 4)])
+        sila.war_wspolna = float(np.clip(kow_sum / 4.0, 0.05, 0.5 * sila.war_kwarty))
+        odd = []
+        for k in range(1, 4):   # ile wcześniejszej przewagi (ponad oczekiwaną) wraca w kwarcie k+1
+            D = M[:, :k].sum(axis=1)
+            odd.append(float(np.clip(-(ww * D * M[:, k]).sum() / (ww * D * D).sum(), 0.0, 0.4)))
+        sila.oddawanie = np.array(odd)
+        if "zakonczenie" in m:
+            sigma_m = np.sqrt(sr(M.sum(axis=1) ** 2))
+            m_fit = ((X[:G] @ beta)[ma] - (X[G:] @ beta)[ma]) * tempo_fit
+            p_remis = np.exp(-0.5 * (m_fit / sigma_m) ** 2) / (sigma_m * np.sqrt(2 * np.pi))
+            dogr = (m["zakonczenie"] != "REG").to_numpy(dtype=float)[ma]
+            nn = float(ww.sum())
+            f = (ww * dogr).sum() / (ww * p_remis).sum()
+            sila.mnoznik_remisow = float(np.clip((nn * f + 100.0) / (nn + 100.0), 1.0, 3.0))
+    return sila

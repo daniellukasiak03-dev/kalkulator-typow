@@ -101,7 +101,7 @@ def wynik_jako_symulacja(w, dyscyplina: str) -> Symulacja | None:
 
 
 def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None = None,
-              od_sezonu: int | None = None, postep: bool = True):
+              od_sezonu: int | None = None, postep: bool = True, do_sezonu: int | None = None):
     df = wczytaj(liga)
     if df.empty:
         return pd.DataFrame(), pd.DataFrame()
@@ -110,12 +110,14 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
     par.update(parametry or {})
     od_sezonu = od_sezonu or cfg["ogolne"]["pierwszy_sezon"] + 1
     typy, mecze = [], []
-    dni = sorted(df.loc[df["sezon"] >= od_sezonu, "data"].unique())
+    w_tescie = (df["sezon"] >= od_sezonu) & (df["sezon"] <= (do_sezonu or 9999))
+    dni = sorted(df.loc[w_tescie, "data"].unique())
     for nr, dzien in enumerate(dni):
         if dysc == "koszykowka":
             sila = dopasuj_kosz(df, dzien, par["polowiczny_czas_dni"], par["grzbiet"])
         else:
-            sila = dopasuj_poisson(df, dzien, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej")
+            sila = dopasuj_poisson(df, dzien, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej",
+                                   waga_strzalow=par.get("waga_strzalow", 0.0))
         for w in df[df["data"] == dzien].itertuples():
             rng = np.random.default_rng(zlib.crc32(w.id.encode()))
             p = sila.prognoza(w.gospodarz, w.gosc, bool(w.neutralny))
