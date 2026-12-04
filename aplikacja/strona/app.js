@@ -188,12 +188,15 @@ async function widokMecz(nr, parametry) {
   // braki
   const ileBrakow = m.braki.gospodarz.lista.length + m.braki.gosc.lista.length;
   h += `<details class="karta" id="sek-braki"><summary>Braki zawodników (${ileBrakow})</summary>
-    <p class="cicho male">Informacja. Nie zmienia jeszcze procentów. Twój wpis wygrywa z pobranym.</p>`;
+    <p class="cicho male">${m.braki_wliczone
+      ? "Status „nie gra” u zawodnika z rotacji zmienia procenty: obok widać, o ile punktów różnicy drużyna jest przez to słabsza względem tego, co model już zna (zawodnik nieobecny od dawna jest już w ocenie drużyny, więc daje niewiele). Status „niepewny” nie jest wliczany: jeśli wiesz, że nie zagra, zmień go na „nie gra”."
+      : "Informacja. W tej lidze braki nie zmieniają procentów, bo ich wpływu nie da się obronić na danych."} Twój wpis wygrywa z pobranym.</p>`;
   for (const s of ["gospodarz", "gosc"]) {
     const b = m.braki[s];
     h += `<h3>${esc(b.druzyna)} <span class="cicho male">${b.dzien ? `stan z ${esc(b.dzien)}` : "dla tej ligi nie ma pobieranej listy, tylko ręczne wpisy"}</span></h3>`;
     h += b.lista.map(x => `<div class="wiersz-braku"><span class="kto">${esc(x.zawodnik)}${x.pozycja ? ` <span class="cicho male">${esc(x.pozycja)}</span>` : ""}</span>
         <span class="status ${KLASA_STATUSU[x.status] ?? ""}">${esc(x.status)}${x.reczne ? ", ręcznie" : ""}</span>
+        ${m.braki_wliczone ? `<span class="male liczby">${x.wliczony ? (x.status === "nie gra" ? `<b>${zeZnakiem(x.punkty_roznicy)} pkt</b>` : `gdyby nie grał: ${zeZnakiem(x.punkty_roznicy)} pkt`) + ` <span class="cicho">(śr. ${liczba(x.srednio_pkt)} pkt, grał w ${proc(x.gral_w, 0)} meczów)</span>` : '<span class="cicho">poza rotacją, bez wpływu</span>'}</span>` : ""}
         ${x.uraz ? `<span class="cicho male">${esc(x.uraz)}</span>` : ""}${x.powrot ? `<span class="cicho male">powrót: ${esc(x.powrot)}</span>` : ""}
         <select data-brak="${esc(b.druzyna)}" data-zawodnik="${esc(x.zawodnik)}" aria-label="Zmień status">
           ${["nie gra", "niepewny", "gra"].map(st => `<option ${st === x.status ? "selected" : ""}>${st}</option>`).join("")}</select></div>`).join("")

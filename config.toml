@@ -20,7 +20,7 @@ kraje = { Poland = "POL" }     # nazwa kraju w pliku terminarza football-data ->
 
 # Ustawienia tylko dla jednej ligi nadpisują ustawienia dyscypliny.
 [model.liga."Euroliga"]
-poprawki = []                 # w Eurolidze czynniki nie były jeszcze sprawdzone na danych
+poprawki = []                 # w Eurolidze żaden czynnik się nie obronił (także braki zawodników: efekt bliski zera)
 
 [euroliga]
 kod = "E"                      # E = Euroliga, U = EuroCup
@@ -41,7 +41,8 @@ kara_poprawek = 300           # ściąganie poprawek do zera (liczba „meczów 
 [model.koszykowka]
 polowiczny_czas_dni = 120
 grzbiet = 3.0
-poprawki = ["b2b", "forma"]   # b2b = mecz dzień po dniu; forma = 5 ostatnich meczów ponad prognozę
+poprawki = ["b2b", "forma", "braki"]   # b2b = mecz dzień po dniu; forma = 5 ostatnich meczów ponad prognozę;
+                                       # braki = zawodnicy rotacji, którzy nie grają (ważeni średnią punktów)
 kara_poprawek = 300
 
 [serwer]

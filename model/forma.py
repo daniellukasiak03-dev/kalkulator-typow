@@ -2,8 +2,8 @@
 
 Forma drużyny = średnia z 5 ostatnich meczów sezonu (min. 3) z: wynik różnicy minus prognoza zrobiona przed meczem.
 Ile takiej formy przenosi się na następny mecz, uczy się z danych (ze ściąganiem do zera).
-Obroniła się tylko w NBA. Uwaga: forma w dużej mierze zastępuje brakujące informacje o kontuzjach,
-więc po dodaniu braków zawodników trzeba ją zmierzyć jeszcze raz (żeby nie liczyć tego samego dwa razy).
+Obroniła się tylko w NBA. Forma częściowo zastępuje informację o kontuzjach, dlatego jej współczynnik
+liczony jest razem z brakami zawodników (model/online.py), a nie osobno.
 """
 from __future__ import annotations
 
@@ -47,13 +47,15 @@ class Forma:
         self.historia[gosc].append((sezon, -reszta))
 
 
-def odtworz(mecze, par: dict, od_sezonu: int, prognoza_dnia, con, postep=None) -> Forma:
-    """Odtwarza formę na dziś z prognoz „sprzed meczu" dla całej historii.
+def prognozy_sprzed_meczu(mecze, par: dict, od_sezonu: int, prognoza_dnia, con, postep=None) -> dict:
+    """{id meczu: różnica prognozowana przed meczem, bez poprawek uczonych na bieżąco (forma, braki)}.
 
-    Prognozy bazowe są zapamiętywane w bazie (tabela prognozy_bazowe), więc liczy się tylko nowe dni.
-    `prognoza_dnia(dzien)` -> {id meczu: prognozowana różnica bez poprawki na formę}.
+    Prognozy są zapamiętywane w bazie (tabela prognozy_bazowe), więc liczy się tylko nowe dni.
+    `prognoza_dnia(dzien)` -> {id meczu: prognozowana różnica}.
     """
-    klucz = hashlib.sha1(json.dumps(par, sort_keys=True, default=str).encode()).hexdigest()[:12]
+    staly = {k: v for k, v in par.items() if k != "poprawki"}
+    staly["poprawki"] = sorted(x for x in par.get("poprawki", ()) if x not in ("forma", "braki"))
+    klucz = hashlib.sha1(json.dumps(staly, sort_keys=True, default=str).encode()).hexdigest()[:12]
     con.execute("CREATE TABLE IF NOT EXISTS prognozy_bazowe (id TEXT, klucz TEXT, roznica REAL, "
                 "PRIMARY KEY (id, klucz))")
     znane = dict(con.execute("SELECT id, roznica FROM prognozy_bazowe WHERE klucz=?", (klucz,)))
@@ -69,6 +71,13 @@ def odtworz(mecze, par: dict, od_sezonu: int, prognoza_dnia, con, postep=None) -
             if postep:
                 postep(nr, len(braki))
     con.commit()
+    return znane
+
+
+def odtworz(mecze, par: dict, od_sezonu: int, prognoza_dnia, con, postep=None) -> Forma:
+    """Sama forma na dziś (bez braków zawodników) z prognoz sprzed meczu dla całej historii."""
+    znane = prognozy_sprzed_meczu(mecze, par, od_sezonu, prognoza_dnia, con, postep)
+    m = mecze[mecze["sezon"] >= od_sezonu]
     forma = Forma(par.get("kara_poprawek", 300.0))
     for w in m.itertuples():
         if w.id in znane:

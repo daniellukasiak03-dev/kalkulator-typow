@@ -16,13 +16,14 @@ import pandas as pd
 
 from dane import baza, reczne
 from model import rynki
-from model.forma import odtworz
+from model import online
 from model.sila import dopasuj_kosz, dopasuj_poisson
 from model.symulacja import symuluj_kosz, symuluj_poisson
 from model.terminarz import gral_wczoraj
 from sprawdzenie.dane_testowe import wczytaj
 
-NAZWY_POPRAWEK = {"b2b": "mecz dzień po dniu", "forma": "forma z 5 meczów"}
+NAZWY_POPRAWEK = {"b2b": "mecz dzień po dniu", "forma": "forma z 5 meczów", "braki": "braki zawodników"}
+_stany: dict = {}      # (liga, ustawienia, stan danych) -> stan poprawek uczonych na bieżąco
 
 
 def znajdz_druzyne(nazwa: str, druzyny: list[str]) -> str:
@@ -35,9 +36,13 @@ def znajdz_druzyne(nazwa: str, druzyny: list[str]) -> str:
     raise SystemExit(f"Nie znam drużyny „{nazwa}\". Dostępne: {', '.join(druzyny)}")
 
 
-def _forma_na_dzis(df, par: dict, od_sezonu: int):
-    """Forma drużyn z prognoz robionych przed każdym meczem. Pierwsze liczenie trwa kilka minut, potem tylko nowe dni."""
-    b2b = tuple(x for x in par.get("poprawki", ()) if x != "forma")
+def _stan_na_dzis(liga: str, df, par: dict, od_sezonu: int, con):
+    """Forma, składy i współczynniki z prognoz robionych przed każdym meczem.
+    Pierwsze liczenie trwa kilka minut, potem tylko nowe dni; wynik jest pamiętany do następnej zmiany danych."""
+    klucz = (liga, repr(sorted(par.items(), key=str)), len(df), df["pobrano"].max())
+    if klucz in _stany:
+        return _stany[klucz]
+    b2b = tuple(x for x in par.get("poprawki", ()) if x not in online.CECHY)
 
     def prognoza_dnia(dzien):
         sila = dopasuj_kosz(df, dzien, par["polowiczny_czas_dni"], par["grzbiet"], poprawki=b2b,
@@ -48,7 +53,25 @@ def _forma_na_dzis(df, par: dict, od_sezonu: int):
     def postep(nr, ile):
         print(f"  liczę formę z historii: dzień {nr + 1} z {ile}", file=sys.stderr, flush=True)
 
-    return odtworz(df, {k: par[k] for k in sorted(par)}, od_sezonu, prognoza_dnia, baza.polacz(), postep)
+    sklady = online.sklady_meczow(con, liga) if "braki" in par.get("poprawki", ()) else {}
+    stan = online.odtworz(df, {k: par[k] for k in sorted(par)}, od_sezonu, prognoza_dnia, con, sklady, postep)
+    _stany.clear()
+    _stany[klucz] = stan
+    return stan
+
+
+def _nie_graja(sklady, druzyna: str, sezon, lista: list[dict]) -> set:
+    """Zawodnicy rotacji ze statusem „nie gra". Ręczny wpis ma tylko nazwisko: szukamy go w składzie drużyny."""
+    rot = sklady.rotacja(druzyna, sezon) or {}
+    po_nazwisku = {sklady.nazwiska.get(z, "").strip().lower(): z for z in rot}
+    zbior = set()
+    for b in lista:
+        zid = str(b["zawodnik_id"]) if b.get("zawodnik_id") is not None and str(b["zawodnik_id"]) in rot else \
+            po_nazwisku.get(b["zawodnik"].strip().lower())
+        b["id_w_skladzie"] = zid
+        if zid and b["status"] == "nie gra":
+            zbior.add(zid)
+    return zbior
 
 
 def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | None = None, ziarno: int | None = None,
@@ -63,7 +86,7 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
     par = baza.parametry_modelu(cfg, dysc, liga)
     jutro = (date.today() + timedelta(days=1)).isoformat()
     poprawki = tuple(par.get("poprawki", ()))
-    popr = dict(poprawki=tuple(x for x in poprawki if x != "forma"), kara_poprawek=par.get("kara_poprawek", 300.0))
+    popr = dict(poprawki=tuple(x for x in poprawki if x not in online.CECHY), kara_poprawek=par.get("kara_poprawek", 300.0))
     ostatni_sezon = df[df["sezon"] == df["sezon"].max()]
     druzyny = sorted(set(ostatni_sezon["gospodarz"]) | set(ostatni_sezon["gosc"]))
     gosp, gosc = znajdz_druzyne(gosp, druzyny), znajdz_druzyne(gosc, druzyny)
@@ -97,13 +120,32 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
             grane = pd.concat([wszystkie[["data", "gospodarz", "gosc"]], plan[["data", "gospodarz", "gosc"]]])
             b2b = float(gral_wczoraj(grane, gosc, data_meczu)) - float(gral_wczoraj(grane, gosp, data_meczu))
     p = sila.prognoza(gosp, gosc, neutralny, b2b=b2b)
-    if "forma" in poprawki and dysc == "koszykowka":
-        forma = _forma_na_dzis(df, par, cfg["ogolne"]["pierwszy_sezon"] + 1)
-        f = forma.poprawka(gosp, gosc, df["sezon"].max())
-        if f is None:
+    info["braki"] = {d: reczne.braki_druzyny(con, liga, d) for d in (gosp, gosc)}
+    info["braki_wliczone"] = False
+    if dysc == "koszykowka" and set(poprawki) & set(online.CECHY):
+        sezon = df["sezon"].max()
+        stan = _stan_na_dzis(liga, df, par, cfg["ogolne"]["pierwszy_sezon"] + 1, con)
+        nie_graja = None
+        if stan.sklady is not None:
+            nie_graja = tuple(_nie_graja(stan.sklady, d, sezon, info["braki"][d][0]) for d in (gosp, gosc))
+        c = stan.cechy(gosp, gosc, sezon, nie_graja=nie_graja)
+        if "forma" in c and c["forma"] is None:
             ostrz.append("Forma pominięta: któraś drużyna ma mniej niż 3 mecze w tym sezonie.")
-        else:
-            p.przesun("forma", f)
+        if "braki" in c and c["braki"] is None:
+            ostrz.append("Braki zawodników pominięte: któraś drużyna ma mniej niż 5 meczów w tym sezonie.")
+        info["braki_wliczone"] = c.get("braki") is not None
+        for nazwa, ile in stan.poprawki(c).items():
+            p.przesun(nazwa, ile)
+        if info["braki_wliczone"]:
+            wsp = stan.wsp.wspolczynniki()["braki"]
+            for d, zbior in zip((gosp, gosc), nie_graja):
+                zgloszeni = {b["id_w_skladzie"] for b in info["braki"][d][0] if b.get("id_w_skladzie")}
+                wplyw = {x["id"]: x for x in stan.sklady.opis(d, sezon, zgloszeni)}
+                for b in info["braki"][d][0]:
+                    x = wplyw.get(b.get("id_w_skladzie"))
+                    b["wliczony"] = x is not None
+                    if x:      # o ile punktów różnicy gorzej wypada drużyna przez ten brak, względem tego, co model już zna
+                        b.update(srednio_pkt=x["srednio"], gral_w=x["gral_w"], punkty_roznicy=-wsp * x["ubywa"])
     rng = np.random.default_rng(ziarno)
     n = n or cfg["ogolne"]["liczba_symulacji"]
     sym = symuluj_kosz(p, n, rng) if dysc == "koszykowka" else symuluj_poisson(p, dysc, n, rng)
@@ -116,10 +158,21 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
                          "prognoza opiera się głównie na średniej ligi.")
     if sym.dyscyplina != "koszykowka" and not rynki.ma_okres(sym, "1p" if dysc == "pilka" else "t1"):
         ostrz.append("W danych tej ligi nie ma wyników części gry: typów na połowy lub tercje nie liczę.")
-    ostrz.append("Braki zawodników i kursy są pokazane niżej, ale nie zmieniają jeszcze procentów.")
-    info["braki"] = {d: reczne.braki_druzyny(con, liga, d) for d in (gosp, gosc)}
+    if info["braki_wliczone"]:
+        ostrz.append("Wliczone są tylko braki ze statusem „nie gra”. Status „niepewny” i kursy nie zmieniają procentów.")
+    else:
+        ostrz.append("Braki zawodników i kursy są pokazane niżej, ale w tej lidze nie zmieniają procentów.")
     info["kursy"] = reczne.kursy_meczu(con, info["mecz_id"]) if info["mecz_id"] else []
     return sym, p, ostrz, ostatnia, gosp, gosc, info
+
+
+def _opis_braku(b: dict) -> str:
+    czesci = [b["status"] + (", ręcznie" if b["reczne"] else "")]
+    if b.get("uraz"):
+        czesci.append(b["uraz"])
+    if b.get("wliczony") and b["status"] == "nie gra":
+        czesci.append(f"{b['punkty_roznicy']:+.1f} pkt")
+    return f"{b['zawodnik']} ({', '.join(czesci)})"
 
 
 def typ_z_kursu(sym, k: dict):
@@ -162,13 +215,12 @@ def main() -> None:
         print(f"  Wliczone: {NAZWY_POPRAWEK.get(nazwa, nazwa)} {ile:+.2f} do różnicy (plus = na korzyść gospodarza)")
     for o in ostrz:
         print(f"  ! {o}")
-    print("\nBraki (informacja, nie zmieniają jeszcze procentów):")
+    print("\nBraki" + (" (wliczone: status „nie gra” u zawodników rotacji):" if info["braki_wliczone"] else " (informacja, w tej lidze nie zmieniają procentów):"))
     for d, (lista, dzien) in info["braki"].items():
         if dzien is None and not lista:
             print(f"  {d}: brak danych o kontuzjach dla tej ligi")
             continue
-        opis = "; ".join(f"{b['zawodnik']} ({b['status']}{', ręcznie' if b['reczne'] else ''}"
-                         f"{', ' + b['uraz'] if b.get('uraz') else ''})" for b in lista) or "nikt nie jest zgłoszony"
+        opis = "; ".join(_opis_braku(b) for b in lista) or "nikt nie jest zgłoszony"
         print(f"  {d} [stan z {dzien or 'ręcznych wpisów'}]: {opis}")
     if info["kursy"]:
         print("\nKursy (obok szansa modelu dla dokładnie tego typu):")

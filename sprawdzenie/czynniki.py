@@ -15,6 +15,8 @@ import numpy as np
 import pandas as pd
 
 from dane import baza
+from model import online
+from model.braki import Sklady
 from sprawdzenie.dane_testowe import wczytaj
 
 PROG_T = 2.5
@@ -35,6 +37,8 @@ def cechy_terminarza(liga: str, mecze_testu: pd.DataFrame) -> pd.DataFrame:
     reszta_meczu = {r.id: (r.real_g - r.real_a) - (r.prog_g - r.prog_a) for r in mecze_testu.itertuples()}
     historia = defaultdict(list)      # drużyna -> [(data, czy_dom, reszta z perspektywy drużyny, strzały netto)]
     pary = {}                         # (sezon, para drużyn) -> (gospodarz, reszta)
+    sklady = online.sklady_meczow(baza.polacz(), liga) if len(wszystkie) and wszystkie["dyscyplina"].iloc[0] == "koszykowka" else {}
+    rotacje = Sklady(miara="punkty")
     wiersze = []
     for w in wszystkie.itertuples():
         c = {"id": w.id}
@@ -60,6 +64,15 @@ def cechy_terminarza(liga: str, mecze_testu: pd.DataFrame) -> pd.DataFrame:
             c["h2h"] = poprz if poprz_gosp == w.gospodarz else -poprz
         else:
             c["h2h"] = np.nan
+        s = sklady.get(w.id)      # braki: kto z rotacji nie zagrał, względem tego, co model już zna (model/braki.py)
+        c["braki_r"] = np.nan
+        if s:
+            dg = rotacje.wartosc(w.gospodarz, w.sezon, graja=set(s["g"]))
+            da = rotacje.wartosc(w.gosc, w.sezon, graja=set(s["a"]))
+            if dg is not None and da is not None:
+                c["braki_r"] = dg - da
+            rotacje.dodaj(w.gospodarz, w.sezon, s["g"])
+            rotacje.dodaj(w.gosc, w.sezon, s["a"])
         wiersze.append(c)
         r = reszta_meczu.get(w.id)
         s = w.staty_d
@@ -129,6 +142,9 @@ def zmierz(m: pd.DataFrame) -> list[dict]:
     else:
         liniowy("Różnica dni odpoczynku (tylko mecze ligowe)", m.odp_g - m.odp_a, "na 1 dzień różnicy")
         grupa("Gospodarz grał 3 dni temu lub mniej, gość nie", (m.odp_g <= 3) & (m.odp_a > 3))
+    if dysc == "koszykowka" and m.braki_r.notna().any():
+        liniowy("Braki zawodników rotacji (gospodarz minus gość)", m.braki_r,
+                "na 1 pkt średniej zdobyczy zawodników, którzy grają ponad to, co model już zna")
     liniowy("Mecz bezpośredni z tego sezonu", m.h2h, "na 1 pkt/gol niespodzianki w poprzednim meczu")
     liniowy("Forma z 5 meczów ponad to, co widzi model", m.forma5_g - m.forma5_a,
             "na 1 pkt/gol średniej niespodzianki")
@@ -180,7 +196,7 @@ def tabela(m: pd.DataFrame) -> str:
 
 def wliczone() -> str:
     """Które czynniki już zmieniają procenty (z config.toml). Dla nich tabela pokazuje to, co zostało."""
-    nazwy = {"b2b": "mecz dzień po dniu", "forma": "forma z 5 meczów"}
+    nazwy = {"b2b": "mecz dzień po dniu", "forma": "forma z 5 meczów", "braki": "braki zawodników rotacji"}
     cfg = baza.konfiguracja()
     ligi = [(PILKA, "pilka", "")] + [(r[0], r[1], r[0]) for r in baza.polacz().execute(
         "SELECT DISTINCT liga, dyscyplina FROM mecze WHERE dyscyplina != 'pilka' ORDER BY liga")]

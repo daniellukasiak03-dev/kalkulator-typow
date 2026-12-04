@@ -72,7 +72,7 @@ Liczenie meczu (gospodarz pierwszy; wystarczy fragment nazwy):
 
 Gdy mecz jest w pobranym terminarzu, data, braki zawodników i kursy pokażą się same.
 `--data` podajesz tylko dla meczu spoza terminarza (domyślnie dziś): od dnia zależy, czy któraś drużyna gra dzień po dniu.
-Pierwsze liczenie meczu NBA trwa dłużej, bo forma odtwarzana jest z całej historii; potem liczą się tylko nowe dni.
+Pierwsze liczenie meczu NBA trwa dłużej, bo forma i składy odtwarzane są z całej historii; potem liczą się tylko nowe dni.
 
 Pozostałe polecenia:
 
@@ -96,7 +96,8 @@ i ostrzega, gdy są starsze niż 3 dni.
 
 ```
 model/        silnik: sila.py (siła drużyn), symulacja.py, rynki.py (typy, kombinacje, podatek),
-              terminarz.py (mecz dzień po dniu), forma.py (forma z 5 meczów)
+              terminarz.py (mecz dzień po dniu), forma.py (forma z 5 meczów), braki.py (braki zawodników),
+              online.py (współczynniki formy i braków uczone z prognoz sprzed meczu)
 zrodla/       jedno źródło = jeden plik: pilka_csv.py, pilka_espn.py, nhl.py, nba_espn.py, euroliga.py,
               kontuzje_espn.py, wlasne.py (import CSV); odswiez.py uruchamia wszystkie
 dane/         baza.py (SQLite, każda linia ma datę pobrania), reczne.py (ręczne poprawki), kopia.py;
@@ -126,8 +127,29 @@ licz.py       szanse wszystkich typów dla jednego meczu
     ok. 2,4 pkt w NBA i ok. 0,3 gola w NHL. Wielkość uczy się z danych przy każdym liczeniu.
     Różnica dni odpoczynku i liczba meczów w 4 dni to ta sama informacja, więc nie są doliczane drugi raz.
   - *forma z 5 meczów* (NBA): o ile drużyna ostatnio grała lepiej lub gorzej, niż model przewidywał przed meczem.
-  - Oba przesuwają tylko różnicę. Wpływu na sumę w danych nie widać.
+  - *braki zawodników* (NBA): opis niżej.
+  - Wszystkie przesuwają tylko różnicę. Wpływu b2b i formy na sumę w danych nie widać; wpływ braków na sumę
+    nie był jeszcze mierzony.
   - Pozostałe czynniki z `sprawdzenie\czynniki.md` są tylko informacją.
+- **Braki zawodników (NBA)**. Ze statystyk meczów aplikacja wie, kto w tym sezonie grał i ile zdobywał.
+  Rotacja drużyny to zawodnicy z jej ostatnich 20 meczów grający średnio co najmniej 12 minut.
+  Dla każdego liczone jest: średnia punktów, gdy gra (`m`), i część meczów, w których grał (`a`).
+  Ocena siły drużyny już zawiera go w `a` meczów, więc gdy nie gra, drużynie ubywa `m x a`, a gdy gra, przybywa
+  `m x (1 - a)`. Dlatego zawodnik nieobecny od dawna prawie nic nie zmienia (model już to wie), a powrót ważnego
+  gracza działa na plus. Ile punktów różnicy daje jeden taki punkt, uczy się z danych (obecnie ok. 0,09),
+  razem z formą w jednej regresji, żeby nie liczyć tej samej informacji dwa razy.
+  - Decyzja na sezonie 2024/25: błąd prognozy różnicy 14,07 -> 13,87 pkt, strata logarytmiczna zwycięzcy
+    0,6030 -> 0,5954. Późniejsze sezony (ocena): 14,57 -> 14,25 i 0,6070 -> 0,5952. Trafność zwycięzcy 67,0% -> 68,0%.
+  - Forma po dodaniu braków waży o ok. jedną piątą mniej, ale nadal coś dodaje, więc zostaje.
+  - **Zastrzeżenie**: w teście „nie gra" znaczy „naprawdę nie zagrał", łącznie z decyzjami ogłoszonymi tuż przed
+    meczem. Na żywo aplikacja zna tylko zgłoszone braki z porannego pobrania, więc zysk będzie mniejszy niż w teście.
+    Ile mniejszy, pokaże archiwum prognoz (zakładka Dziennik) i rosnąca historia pobranych list braków.
+  - Liczy się tylko status „nie gra". „Niepewny" nie zmienia procentów, bo nie ma jeszcze danych, jak często tacy
+    zawodnicy grają; jeśli wiesz, że nie zagra, zmień status ręcznie. Ręczny wpis rozpoznawany jest po nazwisku
+    takim jak w statystykach meczów.
+  - Miara nie odróżnia obrońcy od strzelca o tej samej średniej punktów i nie wie, kto wchodzi w zastępstwie.
+  - **Euroliga**: ta sama miara nie dała nic (współczynnik bliski zera, 833 mecze), więc braki są tam tylko informacją.
+    **NHL i piłka**: w bazie nie ma statystyk zawodników, więc wpływu nie da się zmierzyć; braki są tylko informacją.
 - **Symulacja**: 20 tysięcy przebiegów meczu. Każdy typ to zbiór przebiegów, w których wchodzi,
   więc kombinacje z jednego meczu liczone są wspólnie, a nie przez mnożenie.
 - **Przedział niepewności 80%** przy każdej szansie: jak bardzo szansa zmienia się w granicach niepewności
@@ -180,20 +202,21 @@ do terminarza, dopóki nie pojawi się wynik albo nie dopiszesz nazwy ręcznie
 kursy NHL i Euroligi, przewidywane składy piłkarskie i kontuzje w piłce i Eurolidze, potwierdzony bramkarz
 w hokeju, statystyki live, linie na zawodników.
 
-**Jeszcze nie ma (kolejne etapy):** kupon z kilku typów, wpływ braków zawodników na procenty,
+**Jeszcze nie ma (kolejne etapy):** kupon z kilku typów, wpływ braków poza NBA, wpływ statusu „niepewny",
 pełne nazwy drużyn w NBA, NHL i Eurolidze (strona pokazuje skróty ze źródeł), import własnej ligi ze strony,
 ściąganie prognozy do linii bukmachera, własne ligi koszykarskie (potrzebne statystyki meczu), tryb live.
 
 ## Gdzie model jest najsłabszy
 
-- Braki zawodników są pobierane i pokazywane, ale jeszcze nie zmieniają procentów. Rynek je uwzględnia,
-  dlatego kursy zamknięcia są w piłce dokładniejsze od modelu (patrz porównanie w raporcie).
+- Braki zawodników zmieniają procenty tylko w NBA i tylko przy statusie „nie gra". W pozostałych ligach są
+  informacją. Rynek uwzględnia je wszędzie, dlatego kursy zamknięcia są w piłce dokładniejsze od modelu
+  (patrz porównanie w raporcie).
+- Braki w NBA: test zna prawdziwe składy, aplikacja na żywo tylko zgłoszenia z porannego pobrania.
+  Przy pojedynczym gwiazdorze poprawka (ok. 1,5-2,5 pkt) jest zwykle mniejsza niż ruch linii u bukmachera.
 - Początek sezonu i drużyny po awansie: mało danych, prognoza bliska średniej ligi, szeroki przedział.
 - Ekstraklasa: brak strzałów i połów w danych, więc słabsza ocena siły i brak rynków na połowy w teście.
 - Euroliga: model zaniża sumę punktów średnio o 1,7 (punktów w lidze przybywa z sezonu na sezon, a model
   goni tę zmianę z opóźnieniem). Mniej meczów niż w NBA, więc szersze przedziały. Czynniki jeszcze niewliczone.
 - Hokej: końcówka z wycofanym bramkarzem nie jest jeszcze osobno modelowana.
-- Forma w NBA w dużej mierze zastępuje brakującą wiedzę o kontuzjach. Po dodaniu braków zawodników
-  trzeba ją zmierzyć od nowa, żeby nie liczyć tego samego dwa razy.
 - Strzały w NHL: w sezonie 2024/25 nie pomagały, w późniejszych tak. Nierozstrzygnięte, więc nie są wliczone.
 - Rynki zawodników, rożne i kartki: jeszcze nie ma.

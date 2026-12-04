@@ -44,7 +44,7 @@ def braki_druzyny(con, liga: str, druzyna: str) -> tuple[list[dict], str | None]
     lista = {}
     if dzien:
         for r in con.execute("SELECT * FROM braki WHERE liga=? AND dzien=? AND druzyna=?", (liga, dzien, druzyna)):
-            lista[r["zawodnik"]] = dict(zawodnik=r["zawodnik"], pozycja=r["pozycja"],
+            lista[r["zawodnik"]] = dict(zawodnik=r["zawodnik"], zawodnik_id=r["zawodnik_id"], pozycja=r["pozycja"],
                                         status=STATUS_ESPN.get(r["status"], "niepewny"), status_zrodla=r["status"],
                                         uraz=r["uraz"], powrot=r["powrot"], reczne=False)
     for klucz, w in wszystkie(con, "brak").items():
