@@ -491,35 +491,47 @@ def ligi() -> list[dict]:
                           "druzyny": sorted(wlasne.druzyny_ligi(con, r["liga"]))})
     wlasne_ligi = {r[0] for r in con.execute("SELECT liga FROM tabele_startowe UNION SELECT liga FROM mecze WHERE zrodlo=? "
                                              "UNION SELECT liga FROM terminarz WHERE zrodlo=?", (wlasne.ZRODLO, wlasne.ZRODLO))}
+    znane = {w["liga"] for w in wynik}
+    for r in con.execute("SELECT liga, dyscyplina, MAX(pobrano) pobrano FROM terminarz WHERE zrodlo=? GROUP BY liga", (wlasne.ZRODLO,)).fetchall():
+        if r["liga"] not in znane:      # własna liga, która ma na razie tylko terminarz
+            wynik.append({"liga": r["liga"], "dyscyplina": r["dyscyplina"], "mecze": 0, "ostatni_mecz": None,
+                          "pobrano": r["pobrano"], "terminarz": term.get(r["liga"], 0), "braki_dzien": None, "braki": 0, "druzyny": []})
     for w in wynik:
         w["wlasna"] = w["liga"] in wlasne_ligi
     return wynik
 
 
 def tabela(liga: str) -> dict:
-    """Tabela ligi piłkarskiej, a we własnej lidze także mecze czekające na wynik i ostatnio wpisane wyniki."""
+    """Tabela ligi piłkarskiej albo własnej ligi koszykarskiej, a we własnej lidze także mecze czekające na wynik
+    i ostatnio wpisane wyniki."""
     con = baza.polacz()
     t = wlasne.tabela(con, liga)
     if t is None:
         raise Blad(f"Nie ma ligi „{liga}” w bazie.")
-    if t["dyscyplina"] != "pilka":
-        raise Blad("Tabelę pokazuję tylko dla lig piłkarskich.")
+    if t["dyscyplina"] == "koszykowka":
+        if con.execute("SELECT 1 FROM mecze WHERE liga=? AND zrodlo!=? LIMIT 1", (liga, wlasne.ZRODLO)).fetchone():
+            raise Blad("Tabelę koszykarską pokazuję tylko dla własnych lig.")
+        t["minuty"] = wlasne.minuty_ligi(con, liga)
+        t["z_kwartami"] = con.execute("SELECT COUNT(*) FROM mecze WHERE liga=? AND okresy_g IS NOT NULL", (liga,)).fetchone()[0]
+    elif t["dyscyplina"] != "pilka":
+        raise Blad("Tabelę pokazuję tylko dla lig piłkarskich i własnych lig koszykarskich.")
     dzis = date.today().isoformat()
     kol = "id, data, start_utc, gospodarz, gosc"
     t["do_wpisania"] = [dict(r) for r in con.execute(
         f"SELECT {kol} FROM terminarz WHERE liga=? AND zrodlo=? AND data<=? ORDER BY data, gospodarz", (liga, wlasne.ZRODLO, dzis))]
     t["nadchodzace"] = con.execute("SELECT COUNT(*) FROM terminarz WHERE liga=? AND data>?", (liga, dzis)).fetchone()[0]
     t["wpisane"] = [dict(r) for r in con.execute(
-        f"SELECT {kol}, reg_g, reg_a, okresy_g, okresy_a FROM mecze WHERE liga=? AND zrodlo=? ORDER BY data DESC, gospodarz LIMIT 20",
+        f"SELECT {kol}, pkt_g, pkt_a, reg_g, reg_a, okresy_g, okresy_a, zakonczenie FROM mecze WHERE liga=? AND zrodlo=? ORDER BY data DESC, gospodarz LIMIT 20",
         (liga, wlasne.ZRODLO))]
     t["wlasna"] = bool(t["stan_tabeli_startowej"]) or bool(t["do_wpisania"]) or bool(t["wpisane"]) or \
         con.execute("SELECT 1 FROM terminarz WHERE liga=? AND zrodlo=?", (liga, wlasne.ZRODLO)).fetchone() is not None
     return t
 
 
-def wpisz_wynik(mecz_id: str, wynik: str, polowa: str | None) -> dict:
+def wpisz_wynik(mecz_id: str, wynik: str, polowa: str | None, kwarty: str | None = None, po4: str | None = None) -> dict:
     try:
-        m = wlasne.wpisz_wynik(baza.polacz(), mecz_id, wynik.strip(), (polowa or "").strip() or None)
+        m = wlasne.wpisz_wynik(baza.polacz(), mecz_id, wynik.strip(), (polowa or "").strip() or None,
+                               kwarty=(kwarty or "").strip() or None, po4=(po4 or "").strip() or None)
     except ValueError as e:
         raise Blad(f"Nie zapisałem wyniku: {e}.") from None
     return {"ok": True, "liga": m["liga"]}

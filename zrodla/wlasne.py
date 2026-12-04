@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import json
 import re
 import sys
 from datetime import datetime
@@ -44,8 +45,10 @@ def _data(t: str) -> str:
 
 
 def _para(t: str) -> tuple[int, int]:
-    a, b = t.replace("-", ":").split(":")
-    return int(a), int(b)
+    m = re.fullmatch(r"\s*(\d+)\s*[:\-]\s*(\d+)\s*", t)
+    if not m:
+        raise ValueError(f"nieczytelny wynik „{t}\" (zapis: 2:1)")
+    return int(m[1]), int(m[2])
 
 
 def _kosz(w: dict, g: int, a: int, minuty: int) -> dict:
@@ -219,17 +222,38 @@ def druzyny_ligi(con, liga: str) -> set[str]:
     return d
 
 
-def wpisz_wynik(con, mecz_id: str, wynik: str, polowa: str | None = None, zakonczenie: str = "REG") -> dict:
-    """Wynik meczu z terminarza własnej ligi (albo poprawka wyniku już wpisanego). Mecz przechodzi do historii."""
+def minuty_ligi(con, liga: str) -> int:
+    """Czas gry ligi koszykarskiej: z ostatniego meczu w bazie, a gdy liga nie ma jeszcze meczów, 40."""
+    r = con.execute("SELECT staty FROM mecze WHERE liga=? AND staty IS NOT NULL ORDER BY data DESC LIMIT 1", (liga,)).fetchone()
+    try:
+        return int(json.loads(r[0])["minuty"])
+    except (TypeError, KeyError, ValueError):
+        return 40
+
+
+def wpisz_wynik(con, mecz_id: str, wynik: str, polowa: str | None = None, zakonczenie: str = "REG",
+                kwarty: str | None = None, po4: str | None = None) -> dict:
+    """Wynik meczu z terminarza własnej ligi (albo poprawka wyniku już wpisanego). Mecz przechodzi do historii.
+    Koszykówka: `wynik` to wynik końcowy (z dogrywką), `kwarty` i `po4` jak w pliku wyników."""
     r = con.execute("SELECT * FROM terminarz WHERE id=?", (mecz_id,)).fetchone() or \
         con.execute("SELECT * FROM mecze WHERE id=?", (mecz_id,)).fetchone()
     if r is None or r["zrodlo"] != ZRODLO:
         raise ValueError("wynik można wpisać tylko dla meczu własnej ligi")
-    naglowek = "data;gospodarz;gosc;wynik;polowa;zakonczenie"
-    mecze, bledy = parsuj(f"{naglowek}\n{r['data']};{r['gospodarz']};{r['gosc']};{wynik};{polowa or ''};{zakonczenie}",
-                          r["liga"], r["dyscyplina"])
+    kosz = r["dyscyplina"] == "koszykowka"
+    wiersz = {"data": r["data"], "gospodarz": r["gospodarz"], "gosc": r["gosc"], "wynik": wynik}
+    wiersz.update({"kwarty": kwarty or "", "po4": po4 or ""} if kosz else {"polowa": polowa or "", "zakonczenie": zakonczenie})
+    tekst = io.StringIO()
+    zapis = csv.DictWriter(tekst, list(wiersz), delimiter=";")
+    zapis.writeheader()
+    zapis.writerow(wiersz)
+    try:
+        mecze, bledy = parsuj(tekst.getvalue(), r["liga"], r["dyscyplina"], minuty_ligi(con, r["liga"]) if kosz else 40)
+    except (ValueError, TypeError):
+        raise ValueError("nieczytelny wynik") from None
     if bledy:
         raise ValueError(bledy[0].split(": ", 1)[1])
+    if not mecze:
+        raise ValueError("nieczytelny wynik")
     mecze[0]["start_utc"] = r["start_utc"]
     baza.zapisz_mecze(con, mecze)
     con.execute("DELETE FROM terminarz WHERE id=?", (mecz_id,))
@@ -251,11 +275,16 @@ def cofnij_wynik(con, mecz_id: str) -> None:
 
 def tabela(con, liga: str) -> dict | None:
     """Tabela bieżącego sezonu (piłka: 3 punkty za zwycięstwo, 1 za remis): tabela startowa plus późniejsze wyniki,
-    a w lidze z listą meczów wszystkie mecze ostatniego sezonu. Kolejność: punkty, różnica goli, gole zdobyte."""
+    a w lidze z listą meczów wszystkie mecze ostatniego sezonu. Kolejność: punkty, różnica goli, gole zdobyte.
+    Koszykówka: liczy się wynik końcowy (z dogrywką), kolejność według odsetka zwycięstw i różnicy punktów."""
     start = con.execute("SELECT * FROM tabele_startowe WHERE liga=?", (liga,)).fetchall()
     sezon = con.execute("SELECT MAX(sezon) FROM mecze WHERE liga=? AND typ='zasadniczy'", (liga,)).fetchone()[0]
     if not start and sezon is None:
-        return None
+        t = con.execute("SELECT dyscyplina, MIN(sezon) FROM terminarz WHERE liga=? AND zrodlo=?", (liga, ZRODLO)).fetchone()
+        if t[0] is None:
+            return None
+        return {"liga": liga, "dyscyplina": t[0], "sezon": t[1], "stan_tabeli_startowej": None, "wynikow_po_starcie": None,
+                "meczow": 0, "druzyny": []}
     stan = start[0]["stan"] if start else None
     if start:
         sezon = max(sezon or 0, start[0]["sezon"])
@@ -270,8 +299,10 @@ def tabela(con, liga: str) -> dict | None:
                 w(r["druzyna"])[k] += r[k] or 0
     mecze = con.execute("SELECT * FROM mecze WHERE liga=? AND sezon=? AND typ='zasadniczy' AND data>? ORDER BY data",
                         (liga, sezon, stan if start and start[0]["sezon"] == sezon else "")).fetchall()
+    dysc = start[0]["dyscyplina"] if start else con.execute("SELECT dyscyplina FROM mecze WHERE liga=? LIMIT 1", (liga,)).fetchone()[0]
+    kosz = dysc == "koszykowka"
     for m in mecze:
-        g, a = m["reg_g"], m["reg_a"]
+        g, a = (m["pkt_g"], m["pkt_a"]) if kosz else (m["reg_g"], m["reg_a"])
         for dr, s_, za, przeciw in ((m["gospodarz"], "dom", g, a), (m["gosc"], "wyj", a, g)):
             x = w(dr)
             x[f"m_{s_}"] += 1
@@ -286,8 +317,10 @@ def tabela(con, liga: str) -> dict | None:
             c["pkt"] = 3 * c["z"] + c["r"]
             czesci[nazwa] = c
         wynik.append({"druzyna": dr, **czesci})
-    wynik.sort(key=lambda r: (-r["razem"]["pkt"], -(r["razem"]["gz"] - r["razem"]["gs"]), -r["razem"]["gz"], r["druzyna"]))
-    dysc = start[0]["dyscyplina"] if start else con.execute("SELECT dyscyplina FROM mecze WHERE liga=? LIMIT 1", (liga,)).fetchone()[0]
+    if kosz:
+        wynik.sort(key=lambda r: (-r["razem"]["z"] / max(r["razem"]["m"], 1), -(r["razem"]["gz"] - r["razem"]["gs"]), r["druzyna"]))
+    else:
+        wynik.sort(key=lambda r: (-r["razem"]["pkt"], -(r["razem"]["gz"] - r["razem"]["gs"]), -r["razem"]["gz"], r["druzyna"]))
     return {"liga": liga, "dyscyplina": dysc, "sezon": sezon, "stan_tabeli_startowej": stan, "wynikow_po_starcie": len(mecze) if start else None,
             "meczow": len(mecze), "druzyny": wynik}
 

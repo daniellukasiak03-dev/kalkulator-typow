@@ -99,3 +99,49 @@ def test_nowa_liga_pilkarska_sezon_z_kolumny_season():
     cfg = {"pilka": {"kalendarzowe": ["Norwegia Eliteserien"]}}
     assert pilka_csv.sezon_meczu("Norwegia Eliteserien", "2027-04-01", cfg) == 2027
     assert pilka_csv.sezon_meczu("Ekstraklasa", "2027-04-01", cfg) == 2026
+
+
+def test_wynik_koszykarski_ze_strony_tabela_i_cofniecie(con):
+    baza.zapisz_mecze(con, wlasne.parsuj(_csv(n=40), "Liga K", "koszykowka", 48)[0])
+    dzis = date.today().isoformat()
+    term, bledy = wlasne.parsuj_terminarz(
+        f"data;gospodarz;gosc\n{dzis};Astoria;Enea\n{dzis};Bryza;Dziki\n{dzis};Czarni;Enea\n", "Liga K", "koszykowka")
+    assert not bledy and wlasne.zapisz_terminarz(con, "Liga K", term) == 3
+    t = obliczenia.tabela("Liga K")
+    assert t["wlasna"] and t["minuty"] == 48 and len(t["do_wpisania"]) == 3 and t["z_kwartami"] == 0
+    assert [l for l in obliczenia.ligi() if l["liga"] == "Liga K"][0]["wlasna"]
+    przed = {d["druzyna"]: d["razem"] for d in t["druzyny"]}
+    a, b, c = (m["id"] for m in t["do_wpisania"])
+
+    obliczenia.wpisz_wynik(a, "88:81", None, "20:18 25:22 19:24 24:17", None)
+    obliczenia.wpisz_wynik(b, " 95-90 ", None, None, "82:82")
+    for zly in (("80:80", None, None), ("88:81", "20:18 25:22 19:24 20:17", None), ("abc", None, None), ("90:86", None, "80:79")):
+        with pytest.raises(obliczenia.Blad):
+            obliczenia.wpisz_wynik(c, zly[0], None, zly[1], zly[2])
+    t = obliczenia.tabela("Liga K")
+    po = {d["druzyna"]: d["razem"] for d in t["druzyny"]}
+    assert len(t["do_wpisania"]) == 1 and t["z_kwartami"] == 1
+    assert po["Astoria"]["z"] == przed["Astoria"]["z"] + 1 and po["Astoria"]["gz"] == przed["Astoria"]["gz"] + 88
+    assert po["Bryza"]["z"] == przed["Bryza"]["z"] + 1 and po["Bryza"]["gz"] == przed["Bryza"]["gz"] + 95   # z dogrywką
+    assert po["Dziki"]["p"] == przed["Dziki"]["p"] + 1 and all(x["r"] == 0 for x in po.values())
+    proc = [x["z"] / x["m"] for x in (d["razem"] for d in t["druzyny"])]
+    assert proc == sorted(proc, reverse=True)
+    m = con.execute("SELECT * FROM mecze WHERE id=?", (b,)).fetchone()
+    assert (m["pkt_g"], m["reg_g"], m["reg_a"], m["zakonczenie"]) == (95, 82, 82, "OT") and '"minuty": 48' in m["staty"]
+
+    obliczenia.wpisz_wynik(a, "70:75", None, None, None)          # poprawka wpisanego wyniku
+    assert con.execute("SELECT pkt_g, okresy_g FROM mecze WHERE id=?", (a,)).fetchone()[:] == (70, None)
+    obliczenia.cofnij_wynik(a)
+    assert len(obliczenia.tabela("Liga K")["do_wpisania"]) == 2
+
+
+def test_wlasna_liga_koszykarska_z_samym_terminarzem(con):
+    dzis = date.today().isoformat()
+    term, _ = wlasne.parsuj_terminarz(f"data;gospodarz;gosc\n{dzis};Astoria;Enea\n", "Liga N", "koszykowka")
+    wlasne.zapisz_terminarz(con, "Liga N", term)
+    liga = [l for l in obliczenia.ligi() if l["liga"] == "Liga N"][0]
+    assert liga["wlasna"] and liga["dyscyplina"] == "koszykowka" and liga["mecze"] == 0
+    t = obliczenia.tabela("Liga N")
+    assert t["druzyny"] == [] and t["minuty"] == 40 and len(t["do_wpisania"]) == 1
+    obliczenia.wpisz_wynik(t["do_wpisania"][0]["id"], "77:70", None, None, None)
+    assert [d["druzyna"] for d in obliczenia.tabela("Liga N")["druzyny"]] == ["Astoria", "Enea"]

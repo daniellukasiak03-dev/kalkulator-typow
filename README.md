@@ -36,7 +36,7 @@ czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona dzia
 - **Kupon**: przycisk K przy typie dodaje go do kuponu; zakładka Kupon liczy szansę całości, wypłatę i cash-out.
 - **Rynki zawodników** (NBA): oczekiwane punkty, zbiórki, asysty i trójki oraz szansa dla wpisanej linii.
 - **Kursy ze zrzutu ekranu**: w sekcji Kursy; rozpoznane kursy zapisują się dopiero po zaznaczeniu.
-- **Tabele**: tabele lig piłkarskich; we własnej lidze także wpisywanie wyników.
+- **Tabele**: tabele lig piłkarskich i własnych lig koszykarskich; we własnej lidze także wpisywanie wyników.
 - **Własny mecz**: dowolna para drużyn z ligi, która jest w bazie.
 - **Dziennik**: twoje typy, trafność, bilans po podatku i kalibracja (opis niżej).
 - **Dane**: stan każdej ligi i przycisk odświeżania (to samo co `odswiez.ps1`).
@@ -279,7 +279,11 @@ samym wynikiem; różnice są w granicach przypadku. Co naprawdę się traci:
 - **rynków zawodników nie ma**;
 - sprawdzian zrobiono na ligach z ponad 1000 meczów historii. Liga z kilkudziesięcioma wpisanymi wynikami ma
   procenty mocno ściągnięte do średniej i szerokie: to nie jest zmierzone osobno;
-- wyniki koszykarskie wpisuje się na razie tylko z pliku (formularz wyniku na stronie jest dla piłki).
+- wyniki własnej ligi koszykarskiej wpisuje się też na stronie: zakładka **Tabele**, przełącznik „Koszykówka”. Mecz musi być
+  w terminarzu ligi (plik z `--terminarz`); pola to wynik końcowy, opcjonalnie kwarty, a po dogrywce bez kwart wynik
+  po 4 kwartach. Czas gry (40 albo 48 minut) bierze się z meczów ligi już zapisanych w bazie, a w lidze bez meczów to 40.
+  Tabela koszykarska liczy wynik końcowy z dogrywką, kolejność według odsetka zwycięstw i różnicy punktów
+  (bez meczów bezpośrednich i bez podziału na grupy). Lig hokejowych na stronie wpisywać się nie da (tylko plik).
 
 ## Liga bez źródeł: start z tabeli
 
@@ -510,7 +514,7 @@ w hokeju, statystyki live, linie na zawodników.
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), import własnej ligi ze strony, ściąganie prognozy do linii bukmachera,
-wpisywanie wyników koszykarskich na stronie, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+wpisywanie wyników hokejowych na stronie, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 
