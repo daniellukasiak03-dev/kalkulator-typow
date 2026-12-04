@@ -1,13 +1,14 @@
 """Odświeża wszystkie źródła po kolei. Gdy któreś padnie, pokazuje komunikat i zostawia stare dane.
 
     python -m zrodla.odswiez            (wszystko)
-    python -m zrodla.odswiez nhl        (wybrane: pilka / nhl / nba / euroliga / terminarz / braki)
+    python -m zrodla.odswiez nhl        (wybrane: pilka / nhl / nba / euroliga / terminarz / braki / prognozy)
 """
 from __future__ import annotations
 
 import sys
 
 from dane import baza
+from dziennik import archiwum
 from zrodla import euroliga, kontuzje_espn, nba_espn, nhl, pilka_csv, pilka_espn
 
 
@@ -25,7 +26,8 @@ def _terminarz() -> dict:
 
 # kolejność ma znaczenie: najpierw wyniki, potem terminarz (uczy się nazw drużyn z wyników) i braki
 ZRODLA = {"pilka": pilka_csv.odswiez, "nhl": nhl.odswiez, "nba": nba_espn.odswiez, "euroliga": euroliga.odswiez,
-          "terminarz": _terminarz, "braki": kontuzje_espn.odswiez}
+          "terminarz": _terminarz, "braki": kontuzje_espn.odswiez,
+          "prognozy": archiwum.odswiez}     # na końcu: rozlicza dziennik i zapisuje prognozy najbliższych meczów
 
 
 def main(argv: list[str]) -> int:

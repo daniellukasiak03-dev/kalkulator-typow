@@ -3,8 +3,8 @@
 Podajesz mecz, aplikacja liczy szansę każdego typu i pokazuje wszystkie od najwyższej.
 Niczego nie odsiewa i nie poleca. Dyscypliny: koszykówka, hokej, piłka nożna.
 
-**Stan: etap 3 z 5** (model, test na prawdziwych wynikach, pobieranie danych, strona w przeglądarce).
-Dziennik typów, kupon i tryb live powstaną w kolejnych etapach.
+**Stan: etap 4 z 5** (model, test na prawdziwych wynikach, pobieranie danych, strona w przeglądarce,
+dziennik typów z kalibracją i bilansem po podatku). Kupon i tryb live powstaną w ostatnim etapie.
 
 ## Start od zera
 
@@ -31,12 +31,33 @@ czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona dzia
 - **Ręczne wpisy**: brak zawodnika i kurs dodajesz w widoku meczu; ręczny wpis wygrywa z pobranym, usuwasz go
   w sekcji „Twoje ręczne wpisy". Kurs można zapisać tylko dla meczu z terminarza.
 - **Własny mecz**: dowolna para drużyn z ligi, która jest w bazie.
+- **Dziennik**: twoje typy, trafność, bilans po podatku i kalibracja (opis niżej).
 - **Dane**: stan każdej ligi i przycisk odświeżania (to samo co `odswiez.ps1`).
 
 Strona nie ma hasła i jest widoczna dla każdego urządzenia w sieci domowej. Żeby działała tylko na komputerze,
 ustaw w `config.toml` w sekcji `[serwer]` `adres = "127.0.0.1"`. Tam też zmienisz port.
 Strona nie korzysta z niczego z internetu, więc bez sieci działa na ostatnich danych i pokazuje ich datę.
 Ten sam mecz na tych samych danych daje zawsze te same procenty (stałe ziarno symulacji).
+
+## Dziennik typów i kalibracja
+
+- **Zapis**: przycisk + przy typie w widoku meczu (także przy własnej linii i przy kursie). Razem z typem zapisuje się
+  szansa modelu z tej chwili i już się nie zmienia. Kurs, stawka i bukmacher są nieobowiązkowe: bez kursu i stawki
+  typ liczy się do trafności i kalibracji, ale nie do bilansu.
+- **Rozliczenie**: samo, gdy wynik meczu trafi do bazy przy odświeżaniu. Rozlicza ten sam kod, który liczy szansę typu,
+  także typy na połowy, tercje i kwarty. Gdy źródło nie podało wyniku części gry (Ekstraklasa), typ czeka na wynik
+  wpisany ręcznie. Wynik ustawiony ręcznie zawsze wygrywa z automatycznym.
+- **Typ po fakcie**: gdy mecz ma już wynik w bazie, typu nie da się zapisać, bo szansa modelu byłaby policzona
+  ze znajomością wyniku.
+- **Bilans**: przy trafieniu wypłata to stawka x 0,88 x kurs (12% podatku od stawki), przy zwrocie wraca cała stawka.
+  Nie jest liczony podatek 10% od pojedynczej wygranej powyżej 2280 zł.
+- **Kalibracja twoich typów**: w koszykach co 10 punktów procentowych porównanie średniej szansy modelu z tym,
+  ile typów weszło; osobno podział na dyscypliny, ligi i rynki. To typy wybrane przez ciebie, więc przy małej liczbie
+  różnice mogą być przypadkiem.
+- **Kalibracja wszystkich prognoz modelu**: przy każdym odświeżaniu (krok `prognozy`) aplikacja zapisuje szanse
+  wszystkich typów dla meczów z terminarza zaczynających się w ciągu 36 godzin, a po meczu je rozlicza.
+  To sprawdzian na żywo niezależny od twoich wyborów. Typy z jednego meczu zależą od siebie, dlatego obok liczby typów
+  pokazana jest liczba meczów. Archiwum rośnie tylko wtedy, gdy dane są odświeżane codziennie.
 
 ## Wiersz poleceń
 
@@ -58,7 +79,7 @@ Pozostałe polecenia:
 | Co | Polecenie |
 |---|---|
 | Codzienne odświeżanie w Harmonogramie zadań | `.\skrypty\harmonogram.ps1 -Godzina 07:30` |
-| Odświeżenie jednego źródła | `.\skrypty\odswiez.ps1 nhl` (pilka / nhl / nba / euroliga / terminarz / braki) |
+| Odświeżenie jednego źródła | `.\skrypty\odswiez.ps1 nhl` (pilka / nhl / nba / euroliga / terminarz / braki / prognozy) |
 | Własna liga z pliku | `.\.venv\Scripts\python.exe -m zrodla.wlasne wyniki.csv --liga "III liga" --dyscyplina pilka` |
 | Własna liga wklejona | to samo z `--wklej` zamiast pliku (wklej wiersze, zakończ Ctrl+Z i Enter) |
 | Ręczna poprawka braku | `.\.venv\Scripts\python.exe -m dane.reczne brak NBA BOS "Jayson Tatum" "nie gra"` |
@@ -82,6 +103,7 @@ dane/         baza.py (SQLite, każda linia ma datę pobrania), reczne.py (ręcz
               plik bazy nie trafia do repozytorium
 sprawdzenie/  test_kroczacy.py, raport.py, czynniki.py, strojenie.py; wyniki: raport.md, czynniki.md
 tests/        pytest: model, parsery źródeł i serwer strony (bez internetu)
+dziennik/     wpisy.py (dziennik typów, rozliczanie, bilans, kalibracja), archiwum.py (prognozy przed meczem)
 aplikacja/    serwer.py (FastAPI), obliczenia.py (liczy mecz raz i pamięta), strona/ (HTML, CSS, JS bez bibliotek)
 skrypty/      PowerShell: start, instalacja, odświeżanie, harmonogram, testy, kopia
 config.toml   ustawienia; klucze API (gdy będą potrzebne) w pliku .env poza repozytorium
@@ -158,7 +180,7 @@ do terminarza, dopóki nie pojawi się wynik albo nie dopiszesz nazwy ręcznie
 kursy NHL i Euroligi, przewidywane składy piłkarskie i kontuzje w piłce i Eurolidze, potwierdzony bramkarz
 w hokeju, statystyki live, linie na zawodników.
 
-**Jeszcze nie ma (kolejne etapy):** dziennik typów i kupon, wpływ braków zawodników na procenty,
+**Jeszcze nie ma (kolejne etapy):** kupon z kilku typów, wpływ braków zawodników na procenty,
 pełne nazwy drużyn w NBA, NHL i Eurolidze (strona pokazuje skróty ze źródeł), import własnej ligi ze strony,
 ściąganie prognozy do linii bukmachera, własne ligi koszykarskie (potrzebne statystyki meczu), tryb live.
 

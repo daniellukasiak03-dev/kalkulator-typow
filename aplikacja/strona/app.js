@@ -92,11 +92,63 @@ const NAZWY_RYNKOW = { "1x2": "1X2 (czas regulaminowy)", zwyciezca: "Zwycięzca 
 const STRONY = { "1x2": [["1", "1"], ["X", "X"], ["2", "2"]], zwyciezca: [["1", "1 (gospodarz)"], ["2", "2 (gość)"]],
   handicap: [["1", "1 (gospodarz)"], ["2", "2 (gość)"]], suma: [["powyzej", "powyżej"], ["ponizej", "poniżej"]] };
 
+const przyciskZapisu = (t, kurs, buk) => t && t.p != null ? `<button class="plus" title="Zapisz typ w dzienniku" aria-label="Zapisz typ w dzienniku"
+  data-zapisz="${esc(t.kod)}" data-nazwa="${esc(t.nazwa)}" data-p="${t.p}" data-kurs="${kurs ?? ""}" data-buk="${esc(buk ?? "")}">+</button>` : "";
 function wierszTypu(t) {
   const zwrot = t.p_zwrot > 0.005 ? ` <span class="cicho male">(zwrot ${proc(t.p_zwrot, 0)})</span>` : "";
   return `<tr class="typ"><td class="p" style="--ile:${t.p == null ? 0 : (t.p * 100).toFixed(1)}%">${proc(t.p)}</td>
-    <td class="przedzial">${t.dol == null ? "" : `${liczba(t.dol * 100)}–${liczba(t.gora * 100)}`}</td><td>${esc(t.nazwa)}${zwrot}</td></tr>`;
+    <td class="przedzial">${t.dol == null ? "" : `${liczba(t.dol * 100)}–${liczba(t.gora * 100)}`}</td><td>${esc(t.nazwa)}${zwrot}</td>
+    <td class="plus">${przyciskZapisu(t)}</td></tr>`;
 }
+
+// ---------- okno zapisu typu w dzienniku ----------
+const okno = document.getElementById("okno"), oknoF = document.getElementById("okno-f");
+let oknoZapis = null;
+const zl = x => x == null ? "?" : liczba(x, 2) + " zł";
+function przeliczWyplate() {
+  const kurs = naLiczbe(oknoF.kurs.value), stawka = naLiczbe(oknoF.stawka.value), el = document.getElementById("okno-wyplata");
+  if (kurs > 1 && stawka > 0) {
+    const wyplata = stawka * (1 - PODATEK) * kurs;
+    el.textContent = `Przy trafieniu wypłata ${zl(wyplata)}, czyli ${wyplata >= stawka ? "zysk" : "strata"} ${zl(Math.abs(wyplata - stawka))} po 12% podatku od stawki.` +
+      (kurs < 1 / (1 - PODATEK) ? " Przy tym kursie trafiony typ i tak daje stratę." : "");
+  } else el.textContent = "Kurs i stawka nie są wymagane: bez nich typ liczy się do trafności i kalibracji, ale nie do bilansu.";
+}
+const PODATEK = 0.12;
+oknoF.kurs.oninput = oknoF.stawka.oninput = przeliczWyplate;
+document.getElementById("okno-anuluj").onclick = () => okno.close();
+function otworzOkno(tytul, opis, wartosci, zapisz) {
+  document.getElementById("okno-tytul").textContent = tytul;
+  document.getElementById("okno-opis").textContent = opis;
+  for (const k of ["kurs", "stawka", "bukmacher", "notatka"]) oknoF[k].value = wartosci[k] == null ? "" : String(wartosci[k]).replace(".", k === "kurs" || k === "stawka" ? "," : ".");
+  if (!wartosci.bukmacher && !wartosci.edycja) oknoF.bukmacher.value = localStorage.getItem("bukmacher") || "";
+  document.getElementById("okno-blad").hidden = true;
+  oknoZapis = zapisz; przeliczWyplate(); okno.showModal();
+}
+oknoF.onsubmit = async e => {
+  e.preventDefault();
+  const blad = document.getElementById("okno-blad");
+  const pole = n => oknoF[n].value.trim() === "" ? null : naLiczbe(oknoF[n].value);
+  if ((oknoF.kurs.value.trim() && pole("kurs") == null) || (oknoF.stawka.value.trim() && pole("stawka") == null)) {
+    blad.textContent = "Kurs i stawkę wpisz jako liczby, np. 1,85 i 20."; blad.hidden = false; return;
+  }
+  try {
+    await oknoZapis({ kurs: pole("kurs"), stawka: pole("stawka"), bukmacher: oknoF.bukmacher.value.trim() || null, notatka: oknoF.notatka.value.trim() || null });
+    if (oknoF.bukmacher.value.trim()) localStorage.setItem("bukmacher", oknoF.bukmacher.value.trim());
+    okno.close();
+  } catch (err) { blad.textContent = err.message; blad.hidden = false; }
+};
+let biezacyMecz = null;
+widok.addEventListener("click", e => {
+  const b = e.target.closest("[data-zapisz]");
+  if (!b || !biezacyMecz) return;
+  const m = biezacyMecz.m, q = Object.fromEntries(new URLSearchParams(biezacyMecz.parametry));
+  const obcy = b.dataset.buk && b.dataset.buk !== "ręcznie";
+  otworzOkno(b.dataset.nazwa, `${m.gospodarz} – ${m.gosc} · szansa modelu ${proc(+b.dataset.p)}` + (obcy ? ` · kurs z ${b.dataset.buk}: wpisz kurs swojego bukmachera` : ""),
+    { kurs: obcy ? null : (b.dataset.kurs || null) }, async dane => {
+      await api("/api/dziennik", { liga: q.liga, gosp: q.gosp, gosc: q.gosc, data: q.data || null, neutralny: !!q.neutralny, kod: b.dataset.zapisz, ...dane });
+      b.textContent = "✓"; b.disabled = true;
+    });
+});
 
 function opisKursu(k) {
   if (k.typ) return k.typ.nazwa;
@@ -108,13 +160,14 @@ function rysujTypy(m) {
   const typy = m.typy.filter(t => (!stanStrony.grupa || t.grupa === stanStrony.grupa) && (!stanStrony.okres || t.okres === stanStrony.okres) &&
     (!stanStrony.szukaj || t.nazwa.toLowerCase().includes(stanStrony.szukaj.toLowerCase())));
   document.getElementById("typy-ile").textContent = `Pokazane: ${typy.length} z ${m.typy.length} typów, od najwyższej szansy.`;
-  document.getElementById("typy-tabela").innerHTML = typy.map(wierszTypu).join("") || `<tr><td colspan="3" class="cicho">Żaden typ nie pasuje do wyboru.</td></tr>`;
+  document.getElementById("typy-tabela").innerHTML = typy.map(wierszTypu).join("") || `<tr><td colspan="4" class="cicho">Żaden typ nie pasuje do wyboru.</td></tr>`;
 }
 
 async function widokMecz(nr, parametry) {
   widok.innerHTML = `<p class="cicho">Liczę mecz…</p>`;
   const m = await api(`/api/mecz?${parametry}`);
   if (nr !== licznikWidokow) return;
+  biezacyMecz = { m, parametry };
   const przelicz = () => widokMecz(++licznikWidokow, parametry).catch(pokazBlad);
   const okresyWTypach = new Set(m.typy.map(t => t.okres));
   const nazwaOkresu = Object.fromEntries(m.okresy.map(o => [o.kod, o.nazwa]));
@@ -155,9 +208,10 @@ async function widokMecz(nr, parametry) {
   h += `<details class="karta" id="sek-kursy" ${m.kursy.length ? "open" : ""}><summary>Kursy (${m.kursy.length})</summary>`;
   if (m.kursy.length) {
     h += `<p class="cicho male">Obok kursu szansa modelu dla dokładnie tego typu. Kursy nie zmieniają procentów.</p><div class="przewin"><table>
-      <tr><th>Szansa</th><th>Kurs</th><th>Typ</th><th>Skąd</th></tr>` + m.kursy.map(k => `<tr>
+      <tr><th>Szansa</th><th>Kurs</th><th>Typ</th><th>Skąd</th><th></th></tr>` + m.kursy.map(k => `<tr>
         <td class="p">${k.typ ? proc(k.typ.p) : "?"}</td><td class="liczby"><b>${liczba(k.kurs, 2)}</b></td><td>${esc(opisKursu(k))}</td>
-        <td class="cicho male">${esc(k.bukmacher)}${k.pobrano ? "<br>" + esc(krotko(k.pobrano)) : ""}</td></tr>`).join("") + `</table></div>`;
+        <td class="cicho male">${esc(k.bukmacher)}${k.pobrano ? "<br>" + esc(krotko(k.pobrano)) : ""}</td>
+        <td class="plus">${przyciskZapisu(k.typ, k.kurs, k.bukmacher)}</td></tr>`).join("") + `</table></div>`;
   } else h += `<p class="cicho male">Dla tego meczu nie ma pobranych kursów.</p>`;
   if (m.mecz_id) {
     const rynki = RYNKI_KURSOW[m.dyscyplina];
@@ -191,7 +245,8 @@ async function widokMecz(nr, parametry) {
       ${[...m.okresy.map(o => o.kod).filter(o => okresyWTypach.has(o)), ...[...okresyWTypach].filter(o => !nazwaOkresu[o])].map(o => `<option value="${esc(o)}">${esc(nazwaOkresu[o] || o)}</option>`).join("")}</select></label>
       <label>Szukaj<input id="typy-szukaj" type="search" placeholder="np. powyżej" value="${esc(stanStrony.szukaj)}"></label></div>
     <p class="cicho male" id="typy-ile"></p>
-    <table><thead><tr><th>Szansa</th><th>Przedział 80%</th><th>Typ</th></tr></thead><tbody id="typy-tabela"></tbody></table></section>`;
+    <table><thead><tr><th>Szansa</th><th>Przedział 80%</th><th>Typ</th><th></th></tr></thead><tbody id="typy-tabela"></tbody></table>
+    <p class="cicho male">Przycisk + zapisuje typ w dzienniku razem z szansą modelu z tej chwili.</p></section>`;
   widok.innerHTML = h;
 
   // obsługa: typy
@@ -278,6 +333,76 @@ async function widokWlasny(nr) {
   };
 }
 
+// ---------- dziennik ----------
+const stanDziennika = { filtr: "" };
+const NAZWY_WYNIKOW = { wygrany: "wygrany", przegrany: "przegrany", zwrot: "zwrot" };
+const zeZnakiemZl = x => x == null ? "" : `<span class="${x > 0 ? "plusem" : x < 0 ? "minusem" : ""}">${zeZnakiem(x, 2)} zł</span>`;
+function tabelaKalibracji(kosze) {
+  return `<div class="przewin"><table><tr><th>Szansa modelu</th><th class="num">Typów</th><th class="num">Model średnio</th><th class="num">Weszło</th><th class="num">Różnica</th></tr>` +
+    kosze.map(k => `<tr><td>${Math.round(k.od * 100)}–${Math.round(k.do * 100)}%</td><td class="num">${k.n.toLocaleString("pl-PL")}</td><td class="num">${proc(k.model)}</td>
+      <td class="num">${proc(k.weszlo)}</td><td class="num">${zeZnakiem((k.weszlo - k.model) * 100)} pp</td></tr>`).join("") + `</table></div>`;
+}
+async function widokDziennik(nr) {
+  const d = await api("/api/dziennik");
+  if (nr !== licznikWidokow) return;
+  biezacyMecz = null;
+  const p = d.podsumowanie, przelicz = () => trasa();
+  document.getElementById("bukmacherzy").innerHTML = [...new Set(d.wpisy.map(w => w.bukmacher).filter(Boolean))].map(b => `<option value="${esc(b)}">`).join("");
+  let h = `<h1>Dziennik typów</h1>`;
+  if (!d.wpisy.length) h += `<p class="cicho">Dziennik jest pusty. Typ zapisujesz przyciskiem + w widoku meczu. Zapisuje się też szansa modelu z tej chwili, a po meczu typ rozlicza się sam z wyniku.</p>`;
+  else {
+    h += `<div class="kafle liczby">
+      <div><b>${p.wszystkie}</b><span>typów, w tym ${p.otwarte} czeka na wynik${p.zwroty ? `, ${p.zwroty} zwrotów` : ""}</span></div>
+      <div><b>${p.rozstrzygniete ? `${p.trafione} z ${p.rozstrzygniete}` : "–"}</b><span>trafione${p.rozstrzygniete ? ` (${proc(p.trafione / p.rozstrzygniete)})` : ""}</span></div>
+      <div><b>${p.rozstrzygniete ? liczba(p.oczekiwane_trafienia) : "–"}</b><span>tyle trafień zapowiadał model${p.rozstrzygniete ? ` (średnio ${proc(p.oczekiwane_trafienia / p.rozstrzygniete)})` : ""}</span></div>
+      <div><b>${p.z_kursem_i_stawka ? zeZnakiemZl(p.bilans) : "–"}</b><span>bilans po podatku${p.z_kursem_i_stawka ? `, obrót ${zl(p.obrot)}, zwrot z obrotu ${zeZnakiem(p.zwrot_z_obrotu * 100)}%` : " (brak rozliczonych typów z kursem i stawką)"}</span></div>
+    </div>
+    <div class="zetony">${[["", "Wszystkie"], ["otwarte", "Czekają na wynik"], ["rozliczone", "Rozliczone"]].map(([w, n]) =>
+      `<button class="zeton ${stanDziennika.filtr === w ? "tu" : ""}" data-filtr="${w}">${n}</button>`).join("")}</div><div class="karta">`;
+    const lista = d.wpisy.filter(w => !stanDziennika.filtr || (stanDziennika.filtr === "otwarte") === (w.wynik == null));
+    h += lista.map(w => `<div class="wpis">
+        <div class="rzad"><b>${esc(w.gospodarz)} – ${esc(w.gosc)}</b><span class="cicho male">${esc(w.liga)} · ${esc(w.start_utc ? dataCzas(w.start_utc) : w.data)}</span>
+          <span class="status w-prawo ${w.wynik || ""}">${w.wynik ? esc(NAZWY_WYNIKOW[w.wynik]) + (w.wynik_reczny ? ", ręcznie" : "") : "czeka na wynik"}</span></div>
+        <div>${esc(w.nazwa)}</div>
+        <div class="rzad cicho male liczby"><span>model: <b>${proc(w.p)}</b></span>${w.kurs ? `<span>kurs ${liczba(w.kurs, 2)}</span>` : ""}${w.stawka ? `<span>stawka ${zl(w.stawka)}</span>` : ""}
+          ${w.bukmacher ? `<span>${esc(w.bukmacher)}</span>` : ""}${w.wynik_meczu ? `<span>wynik ${esc(w.wynik_meczu)}</span>` : ""}${w.zysk != null ? `<span>${zeZnakiemZl(w.zysk)}</span>` : ""}</div>
+        ${w.notatka ? `<div class="cicho male">${esc(w.notatka)}</div>` : ""}
+        ${!w.wynik && w.wynik_meczu ? `<div class="uwaga">Mecz ma wynik, ale tego typu nie umiem rozliczyć sam (brak wyniku części gry w danych). Ustaw wynik ręcznie.</div>` : ""}
+        <div class="rzad"><select data-wynik="${w.id}" aria-label="Wynik typu">
+            <option value="">${w.wynik_reczny ? "rozlicz z wyniku meczu" : "wynik: automatycznie"}</option>
+            ${["wygrany", "przegrany", "zwrot"].map(x => `<option value="${x}" ${w.wynik_reczny && w.wynik === x ? "selected" : ""}>ręcznie: ${x}</option>`).join("")}</select>
+          <button class="drugi maly" data-zmien="${w.id}">Zmień kurs i stawkę</button><button class="drugi maly w-prawo" data-usun-wpis="${w.id}">Usuń</button></div>
+      </div>`).join("") || `<p class="cicho">Brak typów w tym widoku.</p>`;
+    h += `</div>`;
+    h += `<details class="karta" ${p.rozstrzygniete ? "open" : ""}><summary>Kalibracja twoich typów</summary>
+      <p class="cicho male">Czy typy, którym model dawał np. 70–80%, wchodzą tak często. Liczą się typy rozstrzygnięte, bez zwrotów.${p.rozstrzygniete < 50 ? " Przy tak małej liczbie typów różnice mogą być przypadkiem." : ""}</p>
+      ${d.kalibracja.length ? tabelaKalibracji(d.kalibracja) : `<p class="cicho">Jeszcze nie ma rozstrzygniętych typów.</p>`}
+      ${d.podzial.some(x => x.rozstrzygniete) ? `<h3>W podziale</h3><div class="przewin"><table><tr><th></th><th class="num">Trafione</th><th class="num">Weszło</th><th class="num">Model</th><th class="num">Bilans</th></tr>` +
+        d.podzial.filter(x => x.rozstrzygniete).map(x => `<tr><td>${esc(x.nazwa)} <span class="cicho male">${esc(x.wedlug)}</span></td><td class="num">${x.trafione} z ${x.rozstrzygniete}</td>
+          <td class="num">${proc(x.trafione / x.rozstrzygniete)}</td><td class="num">${proc(x.oczekiwane_trafienia / x.rozstrzygniete)}</td><td class="num">${x.z_kursem_i_stawka ? zeZnakiemZl(x.bilans) : "–"}</td></tr>`).join("") + `</table></div>` : ""}
+    </details>`;
+  }
+  const a = d.archiwum;
+  h += `<details class="karta" ${a.rozliczone ? "open" : ""}><summary>Kalibracja wszystkich prognoz modelu</summary>
+    <p class="cicho male">Przy każdym odświeżaniu danych zapisuję szanse wszystkich typów dla meczów z najbliższych 36 godzin, a po meczu je rozliczam.
+      To sprawdzian modelu niezależny od tego, co wybierasz. Typy z jednego meczu zależą od siebie, więc liczy się głównie liczba meczów.</p>
+    <p class="male">${a.zapisane ? `Zapisane prognozy: ${a.zapisane} meczów od ${esc(dataCzas(a.od))}, rozliczone: ${a.rozliczone}.` : "Archiwum jest puste: wypełni się przy najbliższym odświeżaniu danych."}</p>
+    ${a.tabele.map(t => `<h3>${esc(t.nazwa === "razem" ? "Razem" : NAZWY_DYSCYPLIN[t.nazwa] || t.nazwa)} <span class="cicho male">${t.mecze} meczów</span></h3>${tabelaKalibracji(t.kosze)}`).join("")}
+  </details>`;
+  widok.innerHTML = h;
+  widok.querySelectorAll("[data-filtr]").forEach(b => b.onclick = () => { stanDziennika.filtr = b.dataset.filtr; przelicz(); });
+  widok.querySelectorAll("[data-wynik]").forEach(s => s.onchange = async () => {
+    try { await api(`/api/dziennik/${s.dataset.wynik}/wynik`, { wynik: s.value || null }); } catch (e) { alert(e.message); } przelicz(); });
+  widok.querySelectorAll("[data-usun-wpis]").forEach(b => b.onclick = async () => {
+    if (!confirm("Usunąć ten typ z dziennika?")) return;
+    try { await api(`/api/dziennik/${b.dataset.usunWpis}/usun`, {}); } catch (e) { alert(e.message); } przelicz(); });
+  widok.querySelectorAll("[data-zmien]").forEach(b => b.onclick = () => {
+    const w = d.wpisy.find(x => x.id === +b.dataset.zmien);
+    otworzOkno(w.nazwa, `${w.gospodarz} – ${w.gosc} · szansa modelu ${proc(w.p)} (nie zmienia się)`, { ...w, edycja: true },
+      async dane => { await api(`/api/dziennik/${w.id}/zmien`, dane); przelicz(); });
+  });
+}
+
 // ---------- dane ----------
 const NAZWY_DYSCYPLIN = { pilka: "piłka nożna", hokej: "hokej", koszykowka: "koszykówka" };
 async function widokDane(nr) {
@@ -304,12 +429,13 @@ async function widokDane(nr) {
 function trasa() {
   const nr = ++licznikWidokow;
   const [sciezka, parametry = ""] = (location.hash.slice(1) || "/").split("?");
-  const nazwa = sciezka === "/mecz" ? "mecze" : sciezka === "/wlasny" ? "wlasny" : sciezka === "/dane" ? "dane" : "mecze";
+  const nazwa = sciezka === "/mecz" ? "mecze" : sciezka === "/wlasny" ? "wlasny" : sciezka === "/dane" ? "dane" : sciezka === "/dziennik" ? "dziennik" : "mecze";
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("tu", a.dataset.widok === nazwa));
   let p;
   if (sciezka === "/mecz") p = widokMecz(nr, parametry);
   else if (sciezka === "/wlasny") p = widokWlasny(nr);
   else if (sciezka === "/dane") p = widokDane(nr);
+  else if (sciezka === "/dziennik") p = widokDziennik(nr);
   else p = widokMecze(nr);
   p.catch(e => { if (nr === licznikWidokow) pokazBlad(e); });
   if (sciezka !== "/dane") odswiezPasek();

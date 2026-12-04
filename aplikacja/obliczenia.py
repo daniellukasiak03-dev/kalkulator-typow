@@ -141,6 +141,16 @@ def wlasna_linia(liga: str, gosp: str, gosc: str, data: str | None, neutralny: b
         return [_typ(sym, t) for t in typy]
 
 
+def typ(liga: str, gosp: str, gosc: str, data: str | None, neutralny: bool, kod: str) -> dict:
+    """Jeden typ po kodzie (także z własną linią), liczony na tej samej symulacji co tabela meczu."""
+    with _blokada:
+        sym = _policz(liga, gosp, gosc, data, neutralny)[0]
+        try:
+            return _typ(sym, rynki.typ_z_kodu(sym, kod))
+        except ValueError as e:
+            raise Blad(f"Nie umiem policzyć typu: {e}.") from None
+
+
 def najblizsze(dni: int = 7, teraz: datetime | None = None) -> list[dict]:
     """Mecze z terminarza: od tych, które zaczęły się najwyżej 3 godziny temu, na `dni` dni naprzód."""
     teraz = teraz or datetime.now(timezone.utc)

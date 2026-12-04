@@ -13,11 +13,26 @@
   <nav>
     <a href="#/" data-widok="mecze">Mecze</a>
     <a href="#/wlasny" data-widok="wlasny">Własny mecz</a>
+    <a href="#/dziennik" data-widok="dziennik">Dziennik</a>
     <a href="#/dane" data-widok="dane">Dane</a>
   </nav>
 </header>
 <div id="swiezosc" class="swiezosc"></div>
 <main id="widok"><p class="cicho">Wczytuję…</p></main>
+<dialog id="okno"><form method="dialog" id="okno-f">
+  <h2 id="okno-tytul"></h2><p class="cicho male" id="okno-opis"></p>
+  <div class="formularz">
+    <label class="waski">Kurs<input name="kurs" inputmode="decimal" placeholder="np. 1,85" autocomplete="off"></label>
+    <label class="waski">Stawka (zł)<input name="stawka" inputmode="decimal" placeholder="np. 20" autocomplete="off"></label>
+    <label>Bukmacher<input name="bukmacher" list="bukmacherzy" autocomplete="off"></label>
+    <label style="flex-basis:100%">Notatka<input name="notatka" autocomplete="off"></label>
+  </div>
+  <datalist id="bukmacherzy"></datalist>
+  <p class="cicho male" id="okno-wyplata">Kurs i stawka nie są wymagane: bez nich typ liczy się do trafności i kalibracji, ale nie do bilansu.</p>
+  <div class="blad" id="okno-blad" hidden></div>
+  <p style="display:flex;gap:8px;justify-content:flex-end;margin:12px 0 0">
+    <button type="button" class="drugi" id="okno-anuluj">Anuluj</button><button id="okno-zapisz" value="ok">Zapisz</button></p>
+</form></dialog>
 <footer class="stopka">Procenty to szacunek modelu, nie pewność. Aplikacja niczego nie poleca: pokazuje wszystkie typy od najwyższej szansy.</footer>
 <script src="app.js"></script>
 </body>

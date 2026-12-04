@@ -4,6 +4,7 @@ Kombinacja typów z jednego meczu to iloczyn masek, a nie iloczyn szans.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -210,3 +211,52 @@ def szansa_z_kursu(kurs: float) -> float:
 def kurs_bez_zysku() -> float:
     """Poniżej tego kursu trafiony typ i tak daje stratę."""
     return 1 / (1 - PODATEK)
+
+
+_WZORY_KODU = (
+    (re.compile(r"hcp([12])\(([+-][\d.]+)\)$"), lambda sym, o, m: handicap(sym, float(m[2]), int(m[1]), o)),
+    (re.compile(r"suma([<>])([\d.]+)$"), lambda sym, o, m: suma(sym, float(m[2]), m[1] == ">", o)),
+    (re.compile(r"suma([12])([<>])([\d.]+)$"), lambda sym, o, m: suma_druzyny(sym, float(m[3]), int(m[1]), m[2] == ">", o)),
+    (re.compile(r"roznica([12])\[(\d+)(?:-(\d+)|(\+))?\]$"),
+     lambda sym, o, m: przedzialy_roznicy(sym, [int(m[2])] + ([] if m[4] else [int(m[3] or m[2]) + 1]), o)[
+         0 if m[1] == "1" else (1 if m[4] else 2)]),
+)
+
+
+def typ_z_kodu(sym: Symulacja, kod: str) -> Typ:
+    """Odtwarza typ z jego kodu (np. 'reg:suma>2.5'). ValueError, gdy kodu nie znamy albo okresu nie ma w danych."""
+    okres, _, reszta = kod.partition(":")
+    if okres not in ("mecz", "reg") and okres not in OKRESY[sym.dyscyplina]:
+        raise ValueError(f"nieznany okres gry w typie: {kod}")
+    if not ma_okres(sym, okres):
+        raise ValueError(f"w danych nie ma wyniku okresu „{NAZWY_OKRESOW[okres]}”")
+    stale = wynik_1x2(sym, okres) + obie_strzela(sym, okres) + (zwyciezca(sym) if okres == "mecz" else [])
+    for t in stale:
+        if t.kod == kod:
+            return t
+    for wzor, buduj in _WZORY_KODU:
+        m = wzor.match(reszta)
+        if m:
+            t = buduj(sym, okres, m)
+            if t.kod != kod:
+                raise ValueError(f"niepoprawny zapis typu: {kod}")
+            return t
+    raise ValueError(f"nieznany typ: {kod}")
+
+
+def symulacja_z_wyniku(dyscyplina: str, pkt_g: int, pkt_a: int, reg_g: int, reg_a: int,
+                       okresy_g: list | None, okresy_a: list | None) -> Symulacja:
+    """Prawdziwy wynik zapisany jak jeden przebieg symulacji: ten sam kod rozlicza typ, który liczy jego szansę."""
+    og = np.array([okresy_g if okresy_g else [reg_g]], dtype=int)
+    oa = np.array([okresy_a if okresy_a else [reg_a]], dtype=int)
+    if og.sum() != reg_g or oa.sum() != reg_a:
+        raise ValueError("okresy gry nie sumują się do wyniku czasu regulaminowego")
+    return Symulacja(dyscyplina, og, oa, np.array([pkt_g - reg_g]), np.array([pkt_a - reg_a]), np.array([False]))
+
+
+def rozstrzygnij(sym_wyniku: Symulacja, kod: str) -> str:
+    """'wygrany', 'przegrany' albo 'zwrot' dla typu przy prawdziwym wyniku."""
+    t = typ_z_kodu(sym_wyniku, kod)
+    if t.zwrot is not None and bool(t.zwrot[0]):
+        return "zwrot"
+    return "wygrany" if bool(t.wygrana[0]) else "przegrany"

@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from aplikacja import obliczenia
 from dane import baza, reczne
+from dziennik import archiwum, wpisy
 
 STRONA = Path(__file__).resolve().parent / "strona"
 app = FastAPI(title="Kalkulator typów", docs_url=None, redoc_url=None)
@@ -127,6 +128,71 @@ def reczne_usun(k: Klucz):
     if k.rodzaj not in ("brak", "kurs"):
         raise obliczenia.Blad("Stąd można usuwać tylko ręczne braki i kursy.")
     return {"usunieto": reczne.usun(baza.polacz(), k.rodzaj, k.klucz)}
+
+
+class Wpis(BaseModel):
+    liga: str
+    gosp: str
+    gosc: str
+    data: str | None = None
+    neutralny: bool = False
+    kod: str
+    kurs: float | None = None
+    stawka: float | None = None
+    bukmacher: str | None = None
+    notatka: str | None = None
+
+
+class Zmiana(BaseModel):
+    kurs: float | None = None
+    stawka: float | None = None
+    bukmacher: str | None = None
+    notatka: str | None = None
+
+
+class Wynik(BaseModel):
+    wynik: str | None = None
+
+
+def _dziennik(f, *a, **k):
+    try:
+        return f(*a, **k)
+    except ValueError as e:
+        raise obliczenia.Blad(str(e)) from None
+
+
+@app.get("/api/dziennik")
+def dziennik():
+    con = archiwum.polacz()
+    wpisy.rozlicz(con)
+    return {**wpisy.wszystko(con), "archiwum": archiwum.kalibracja(con)}
+
+
+@app.post("/api/dziennik")
+def dziennik_dodaj(w: Wpis):
+    con = archiwum.polacz()
+    m = obliczenia.mecz(w.liga, w.gosp, w.gosc, _data(w.data), w.neutralny)
+    if wpisy.znajdz_wynik(con, m["mecz_id"], m["liga"], m["gospodarz"], m["gosc"], m["data"]) is not None:
+        raise obliczenia.Blad("Ten mecz ma już wynik w bazie. Szansa modelu byłaby policzona po fakcie, więc typu nie zapisuję.")
+    typ = obliczenia.typ(w.liga, w.gosp, w.gosc, _data(w.data), w.neutralny, w.kod)
+    return {"id": _dziennik(wpisy.dodaj, con, m, typ, w.kurs, w.stawka, w.bukmacher, w.notatka)}
+
+
+@app.post("/api/dziennik/{wpis_id}/zmien")
+def dziennik_zmien(wpis_id: int, z: Zmiana):
+    _dziennik(wpisy.zmien, archiwum.polacz(), wpis_id, **z.model_dump())
+    return {"ok": True}
+
+
+@app.post("/api/dziennik/{wpis_id}/wynik")
+def dziennik_wynik(wpis_id: int, w: Wynik):
+    _dziennik(wpisy.ustaw_wynik, archiwum.polacz(), wpis_id, w.wynik)
+    return {"ok": True}
+
+
+@app.post("/api/dziennik/{wpis_id}/usun")
+def dziennik_usun(wpis_id: int):
+    return {"usunieto": wpisy.usun(archiwum.polacz(), wpis_id)}
 
 
 def _odswiez_w_tle() -> None:
