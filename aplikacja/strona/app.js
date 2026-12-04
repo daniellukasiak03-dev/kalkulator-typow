@@ -391,8 +391,8 @@ async function widokMecz(nr, parametry) {
       const j = await odp.json();
       if (!odp.ok) throw new Error(j.blad || `Błąd serwera (${odp.status})`);
       const P = j.propozycje;
-      cel.innerHTML = (P.length ? `<table>` + P.map((k, i) => `<tr><td style="width:30px"><input type="checkbox" data-prop="${i}" checked></td><td class="liczby"><b>${liczba(k.kurs, 2)}</b></td>
-          <td>${esc(opisKursu(k))}<br><span class="cicho male">odczytane z: ${esc(k.zrodlo)}</span></td><td class="p">${k.typ ? proc(k.typ.p) : "?"}</td></tr>`).join("") + `</table>
+      cel.innerHTML = (P.length ? `<table>` + P.map((k, i) => `<tr><td style="width:30px"><input type="checkbox" data-prop="${i}" ${k.niepewny ? "" : "checked"}></td><td class="liczby"><b>${liczba(k.kurs, 2)}</b></td>
+          <td>${esc(opisKursu(k))}<br><span class="cicho male">odczytane z: ${esc(k.zrodlo)}</span>${k.niepewny ? ` <span class="status niepewny">odczyt niepewny: brakowało przecinków, sprawdź kurs</span>` : ""}</td><td class="p">${k.typ ? proc(k.typ.p) : "?"}</td></tr>`).join("") + `</table>
           <p><button type="button" id="zrzut-zapisz">Zapisz zaznaczone kursy</button> <span class="cicho male">Sprawdź każdy wiersz z oryginałem: odczyt bywa błędny.</span></p>`
         : `<div class="uwaga">Nie rozpoznałem żadnego kursu. Wpisz kursy ręcznie formularzem wyżej.</div>`) +
         `<details><summary class="male cicho">Odczytany tekst</summary><pre>${esc(j.tekst)}</pre></details>`;

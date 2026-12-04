@@ -65,11 +65,12 @@ def rozpoznaj(tekst: str, dyscyplina: str) -> list[dict]:
     wiersze = [w for w in wiersze if w]
     wynik, byly = [], set()
 
-    def dodaj(rynek, strona, linia, kurs, zrodlo):
+    def dodaj(rynek, strona, linia, kurs, zrodlo, niepewny=False):
         klucz = (rynek, strona, linia)
         if _kurs_ok(kurs) and klucz not in byly:
             byly.add(klucz)
-            wynik.append({"rynek": rynek, "strona": strona, "linia": linia, "kurs": kurs, "zrodlo": zrodlo})
+            wynik.append({"rynek": rynek, "strona": strona, "linia": linia, "kurs": kurs, "zrodlo": zrodlo,
+                          "niepewny": niepewny})
 
     w_handicapie = False
     for i, w in enumerate(wiersze):
@@ -92,6 +93,13 @@ def rozpoznaj(tekst: str, dyscyplina: str) -> list[dict]:
                 dodaj("handicap", m.group(1), _f(m.group(2).replace(" ", "")), _f(m.group(3)), w)
             continue
         # 1X2 / zwycięzca: wiersz z samymi kursami (ewentualnie z oznaczeniami 1 X 2) albo po nagłówku rynku
+        # Tesseract potrafi zgubić przecinek i skleić oznaczenie z kursem („1 1,65 X 4,10" -> „1165 X 410").
+        # Taki wiersz odtwarzamy tylko jako propozycję NIEPEWNĄ: użytkownik musi ją sam zaznaczyć.
+        sklejony = re.fullmatch(r"1\s*(\d{1,2})[.,]?(\d{2})\s+x\s*(\d{1,2})[.,]?(\d{2})\s+2\s*(\d{1,2})[.,]?(\d{2})", male)
+        if sklejony and dyscyplina in ("pilka", "hokej") and len(re.findall(_KURS, w)) < 3:
+            for nr, strona in enumerate(("1", "X", "2")):
+                dodaj("1x2", strona, None, float(f"{sklejony.group(2 * nr + 1)}.{sklejony.group(2 * nr + 2)}"), w, niepewny=True)
+            continue
         kursy = [_f(x) for x in re.findall(r"(?<![\d.,:])" + _KURS + r"(?![\d.,:])", w)]
         reszta = re.sub(_KURS, " ", male)
         sam_rynek = re.fullmatch(r"[\s12x|:/\-–]*", reszta) is not None

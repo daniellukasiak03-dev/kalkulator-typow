@@ -126,15 +126,19 @@ W sekcji Kursy wybierasz obraz albo wklejasz tekst skopiowany ze strony bukmache
 kursy z szansą modelu i wierszem, z którego je odczytała; zapisuje tylko zaznaczone, jako twoje ręczne kursy.
 Rozpoznaje proste zapisy: 1X2, zwycięzca, suma (powyżej / poniżej z linią) i handicap.
 
-Obraz czyta **Tesseract**, osobny darmowy program. Instalacja raz (z polskim językiem):
+Obraz czyta **Tesseract**, osobny darmowy program. Instalacja raz:
 
 ```powershell
 winget install UB-Mannheim.TesseractOCR
 ```
 
 Gdy `tesseract.exe` jest w nietypowym miejscu, wpisz ścieżkę w `config.toml`, sekcja `[ocr]`. Bez Tesseracta działa
-wklejanie tekstu. **Odczyt obrazów nie był sprawdzony na prawdziwych zrzutach** (na komputerze, na którym powstała
-aplikacja, Tesseracta nie było): rozpoznawanie tekstu przetestowane jest tylko na przykładowych zapisach.
+wklejanie tekstu. Instalacja z winget ma tylko język angielski: polskie litery wychodzą bez ogonków („Powyzej"),
+co rozpoznawaniu kursów nie przeszkadza.
+
+**Odczyt sprawdzony tylko na obrazie testowym** (tekst narysowany na jasnym i ciemnym tle), nie na prawdziwym zrzucie
+od bukmachera. Sumy i handicapy odczytały się poprawnie. W wierszu „1 1,65 X 4,10 2 5,25" Tesseract zgubił
+przecinki („1165 X 410"): taki wiersz aplikacja odtwarza jako propozycję niepewną, domyślnie niezaznaczoną.
 Układy stron bukmacherów różnią się, więc część kursów trzeba będzie wpisać ręcznie.
 
 ## Wiersz poleceń
@@ -314,6 +318,6 @@ własne ligi koszykarskie (potrzebne statystyki meczu), linie ćwiartkowe, rynki
   w trybie live w 3. tercji daje błąd 4-6 pp na sumach nad obecnym wynikiem.
 - Tryb live w środku części gry (poza NHL) nie ma sprawdzianu na danych i nie zna zdarzeń meczu (kartki, kary, faule).
 - Rynki zawodników zakładają zwykłe minuty; największy błąd bierze się z minut, których przed meczem nie znamy.
-- Odczyt zrzutów ekranu nie był sprawdzony na prawdziwych zrzutach.
+- Odczyt zrzutów ekranu sprawdzony tylko na obrazie testowym, nie na prawdziwych zrzutach od bukmachera.
 - Strzały w NHL: w sezonie 2024/25 nie pomagały, w późniejszych tak. Nierozstrzygnięte, więc nie są wliczone.
 - Rożne i kartki: nie ma takich rynków.

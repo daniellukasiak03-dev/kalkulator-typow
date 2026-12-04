@@ -35,6 +35,13 @@ def test_koszykowka_i_smieci():
     assert zrzut.rozpoznaj("Powyżej 2.25 1,90", "pilka") == []             # linie ćwiartkowe nie są obsługiwane
 
 
+def test_sklejony_wiersz_to_propozycja_niepewna():
+    w = zrzut.rozpoznaj("1X2" + chr(10) + "1165 X 410 2 5,25", "pilka")              # tak Tesseract odczytał „1 1,65 X 4,10 2 5,25"
+    assert _k(w) == [("1x2", "1", None, 1.65), ("1x2", "X", None, 4.10), ("1x2", "2", None, 5.25)]
+    assert all(x["niepewny"] for x in w)
+    assert not any(x["niepewny"] for x in zrzut.rozpoznaj("1 1,65 X 4,10 2 5,25", "pilka"))
+
+
 def test_strona_tekst_i_brak_tesseracta(klient, monkeypatch):
     odp = klient.post("/api/zrzut", params=Q, json={"tekst": "1 1,65 X 4,10 2 5,25\nPowyżej 2.5 1,80"})
     j = odp.json()
