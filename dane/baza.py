@@ -81,7 +81,10 @@ def konfiguracja() -> dict:
 def parametry_modelu(cfg: dict, dyscyplina: str, liga: str) -> dict:
     """Ustawienia modelu dla ligi: wspólne dla dyscypliny, nadpisane przez [model.liga."nazwa ligi"]."""
     par = dict(cfg["model"][dyscyplina])
-    par.update(cfg["model"].get("liga", {}).get(liga, {}))
+    wlasne = cfg["model"].get("liga", {}).get(liga, {})
+    par.update(wlasne)
+    if liga not in ("NBA", "NHL") and "poprawki" not in wlasne:
+        par["poprawki"] = []      # czynniki mierzone tylko w NBA i NHL; inna liga musi je włączyć jawnie
     return par
 
 

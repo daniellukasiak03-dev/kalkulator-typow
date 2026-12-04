@@ -7,9 +7,51 @@ pierwszy_sezon = 2023          # sezon 2023/24 i nowsze
 
 [pilka]
 # kody lig z football-data.co.uk
-ligi = { E0 = "Premier League", E1 = "Championship", SP1 = "La Liga", D1 = "Bundesliga", I1 = "Serie A", F1 = "Ligue 1", N1 = "Eredivisie" }
-dodatkowe = { POL = "Ekstraklasa" }
-kraje = { Poland = "POL" }     # nazwa kraju w pliku terminarza football-data -> kod ligi dodatkowej
+# ligi grane od wiosny do jesieni: sezon = rok kalendarzowy
+kalendarzowe = ["Norwegia Eliteserien", "Szwecja Allsvenskan", "Finlandia Veikkausliiga", "Irlandia Premier Division",
+                "Argentyna Liga Profesional", "Brazylia Serie A", "Chiny Super League", "MLS"]
+# pogodę (miejsce meczu, archiwum, prognoza) aplikacja pobiera tylko dla tych lig
+pogoda = ["Premier League", "Championship", "La Liga", "Bundesliga", "Serie A", "Ligue 1", "Eredivisie"]
+
+[pilka.ligi]                   # pliki główne: wynik, połowy, strzały, rożne, kartki, kursy
+E0 = "Premier League"
+E1 = "Championship"
+SP1 = "La Liga"
+D1 = "Bundesliga"
+I1 = "Serie A"
+F1 = "Ligue 1"
+N1 = "Eredivisie"
+D2 = "2. Bundesliga"
+I2 = "Serie B"
+SP2 = "La Liga 2"
+F2 = "Ligue 2"
+B1 = "Belgia Pro League"
+P1 = "Portugalia Primeira Liga"
+SC0 = "Szkocja Premiership"
+T1 = "Turcja Süper Lig"
+G1 = "Grecja Super League"
+
+[pilka.dodatkowe]              # pliki „nowych lig": tylko wynik końcowy i kursy
+POL = "Ekstraklasa"
+AUT = "Austria Bundesliga"
+DNK = "Dania Superliga"
+NOR = "Norwegia Eliteserien"
+SWE = "Szwecja Allsvenskan"
+FIN = "Finlandia Veikkausliiga"
+IRL = "Irlandia Premier Division"
+ROU = "Rumunia Superliga"
+ARG = "Argentyna Liga Profesional"
+BRA = "Brazylia Serie A"
+MEX = "Meksyk Liga MX"
+JPN = "Japonia J1 League"
+CHN = "Chiny Super League"
+USA = "MLS"
+
+[pilka.kraje]                  # nazwa kraju w pliku terminarza football-data -> kod ligi dodatkowej (ligi bez ESPN)
+Poland = "POL"
+Finland = "FIN"
+Ireland = "IRL"
+Romania = "ROU"
 
 [pilka.espn]                   # terminarz i kursy przyszłych meczów: liga -> kod ligi w ESPN
 "Premier League" = "eng.1"
@@ -19,6 +61,25 @@ kraje = { Poland = "POL" }     # nazwa kraju w pliku terminarza football-data ->
 "Ligue 1" = "fra.1"
 "Championship" = "eng.2"
 "Eredivisie" = "ned.1"
+"2. Bundesliga" = "ger.2"
+"Serie B" = "ita.2"
+"La Liga 2" = "esp.2"
+"Ligue 2" = "fra.2"
+"Belgia Pro League" = "bel.1"
+"Portugalia Primeira Liga" = "por.1"
+"Szkocja Premiership" = "sco.1"
+"Turcja Süper Lig" = "tur.1"
+"Grecja Super League" = "gre.1"
+"Austria Bundesliga" = "aut.1"
+"Dania Superliga" = "den.1"
+"Norwegia Eliteserien" = "nor.1"
+"Szwecja Allsvenskan" = "swe.1"
+"Argentyna Liga Profesional" = "arg.1"
+"Brazylia Serie A" = "bra.1"
+"Meksyk Liga MX" = "mex.1"
+"Japonia J1 League" = "jpn.1"
+"Chiny Super League" = "chn.1"
+"MLS" = "usa.1"
 
 # Ustawienia tylko dla jednej ligi nadpisują ustawienia dyscypliny.
 [model.liga."Euroliga"]

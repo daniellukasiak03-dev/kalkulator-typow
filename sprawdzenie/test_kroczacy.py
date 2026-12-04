@@ -64,6 +64,8 @@ def specyfikacje(sym: Symulacja, sa_okresy: bool) -> list[tuple]:
                                         ("1p", (-8, -4, 0, 4, 8), (-12, -6, 0, 6, 12), "połowa: "),
                                         ("k1", (-5, 0, 5), (-8, 0, 8), "kwarty: "),
                                         ("k3", (-5, 0, 5), (-8, 0, 8), "kwarty: ")):
+            if not rynki.ma_okres(sym, o):
+                continue
             g, a = rynki.punkty(sym, o)
             sr_r, sr_s = rynki._srodek(a - g), rynki._srodek(g + a)
             for dl in przes_h:

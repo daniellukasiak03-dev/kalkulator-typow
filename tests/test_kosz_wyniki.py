@@ -1,0 +1,101 @@
+"""Koszykówka z samych wyników i nowe ligi piłkarskie (sezon z kolumny Season). Bez internetu."""
+from datetime import date, timedelta
+
+import numpy as np
+import pytest
+
+import licz
+from aplikacja import obliczenia
+from dane import baza
+from model import rynki
+from model.sila import dopasuj_kosz
+from model.symulacja import symuluj_kosz
+from sprawdzenie import dane_testowe
+from zrodla import pilka_csv, wlasne
+
+
+def _csv(n=260, kwarty=False, ziarno=5):
+    rng = np.random.default_rng(ziarno)
+    sila = {"Astoria": 8.0, "Bryza": 3.0, "Czarni": 0.0, "Dziki": -3.0, "Enea": -8.0}
+    wiersze, dzien = ["data;gospodarz;gosc;wynik;kwarty;po4"], date.today() - timedelta(days=n + 5)
+    for i in range(n):
+        g, a = rng.choice(list(sila), 2, replace=False)
+        kg = rng.poisson(20 + (sila[g] + 3) / 8, 4)
+        ka = rng.poisson(20 + sila[a] / 8, 4)
+        kg[0] += kg.sum() == ka.sum()                       # bez remisów po 4 kwartach
+        wiersze.append(f"{dzien + timedelta(days=i)};{g};{a};{kg.sum()}:{ka.sum()};"
+                       f"{' '.join(f'{x}:{y}' for x, y in zip(kg, ka)) if kwarty else ''};")
+    return "\n".join(wiersze)
+
+
+@pytest.fixture
+def con(tmp_path, monkeypatch):
+    sciezka = tmp_path / "test.sqlite"
+    prawdziwe = baza.polacz
+    monkeypatch.setattr(baza, "polacz", lambda s=None: prawdziwe(s or sciezka))
+    obliczenia._pamiec.clear()
+    return baza.polacz()
+
+
+def test_wiersz_koszykarski_kwarty_dogrywka_i_bledy():
+    n = "data;gospodarz;gosc;wynik;kwarty;po4;zakonczenie\n"
+    mecze, bledy = wlasne.parsuj(
+        n + "2026-11-01;A;B;88:81;20:18 25:22 19:24 24:17;;\n"
+            "2026-11-02;A;B;95:90;20:20 20:20 20:20 22:22 13:8;;\n"
+            "2026-11-03;B;A;90:86;;80:80;OT\n"
+            "2026-11-04;A;B;80:80;;;\n"                           # remis
+            "2026-11-05;A;B;88:81;20:18 25:22 19:24 20:17;;\n"    # kwarty nie sumują się do wyniku
+            "2026-11-06;A;B;90:86;;;OT\n",                        # dogrywka bez wyniku po 4 kwartach
+        "Liga K", "koszykowka", 40)
+    assert len(mecze) == 3 and len(bledy) == 3
+    a, b, c = mecze
+    assert (a["reg_g"], a["reg_a"], a["zakonczenie"], a["okresy_g"], a["staty"]) == (88, 81, "REG", [20, 25, 19, 24], {"dogrywki": 0, "minuty": 40})
+    assert (b["reg_g"], b["reg_a"], b["pkt_g"], b["zakonczenie"], b["staty"]["dogrywki"]) == (82, 82, 95, "OT", 1)
+    assert (c["reg_g"], c["reg_a"], c["okresy_g"], c["zakonczenie"]) == (80, 80, None, "OT")
+
+
+def test_liga_z_samych_wynikow_liczy_caly_mecz_bez_kwart(con):
+    mecze, bledy = wlasne.parsuj(_csv(), "Liga K", "koszykowka", 40)
+    assert not bledy
+    baza.zapisz_mecze(con, mecze)
+    df = dane_testowe.wczytaj("Liga K")
+    assert df["pos"].notna().all() and df["tempo48"].nunique() == 1 and df["minuty"].iloc[0] == 40
+    sila = dopasuj_kosz(df, date.today().isoformat(), 120, 3.0)
+    assert not sila.kwarty
+    assert sila.atak[sila.indeks["Astoria"]] - sila.obrona[sila.indeks["Astoria"]] > \
+        sila.atak[sila.indeks["Enea"]] - sila.obrona[sila.indeks["Enea"]]
+    p = sila.prognoza("Astoria", "Enea")
+    sym = symuluj_kosz(p, 4000, np.random.default_rng(1))
+    assert sym.okresy_g.shape == (4000, 1) and not rynki.ma_okres(sym, "k1") and rynki.ma_okres(sym, "mecz")
+    assert 150 < (sym.okresy_g + sym.okresy_a).mean() < 175 and (sym.okresy_g > sym.okresy_a).mean() > 0.6
+    wynik = licz.policz("Liga K", "Astoria", "Enea", n=3000, ziarno=1)
+    assert wynik[0].okresy_g.shape[1] == 1 and wynik[1].poprawki == {}
+
+
+def test_liga_z_kwartami_ma_rynki_kwart(con):
+    baza.zapisz_mecze(con, wlasne.parsuj(_csv(kwarty=True), "Liga K", "koszykowka", 40)[0])
+    sila = dopasuj_kosz(dane_testowe.wczytaj("Liga K"), date.today().isoformat(), 120, 3.0)
+    assert sila.kwarty and abs(sila.profil_kwart.sum() - 1) < 1e-9
+    sym = symuluj_kosz(sila.prognoza("Bryza", "Dziki"), 2000, np.random.default_rng(1))
+    assert sym.okresy_g.shape == (2000, 4) and rynki.ma_okres(sym, "k1")
+
+
+def test_czynniki_tylko_w_nba_i_nhl_chyba_ze_liga_wlaczy_je_sama():
+    cfg = {"model": {"koszykowka": {"poprawki": ["b2b", "forma"], "grzbiet": 3.0},
+                     "liga": {"Liga Z": {"poprawki": ["b2b"]}}}}
+    assert baza.parametry_modelu(cfg, "koszykowka", "NBA")["poprawki"] == ["b2b", "forma"]
+    assert baza.parametry_modelu(cfg, "koszykowka", "Liga K")["poprawki"] == []
+    assert baza.parametry_modelu(cfg, "koszykowka", "Liga Z")["poprawki"] == ["b2b"]
+
+
+def test_nowa_liga_pilkarska_sezon_z_kolumny_season():
+    tresc = ("Country,League,Season,Date,Time,Home,Away,HG,AG,Res\n"
+             "Norway,Eliteserien,2026,14/03/2026,17:00,Brann,Molde,2,1,H\n"
+             "Norway,Eliteserien,2026,30/11/2026,17:00,Molde,Brann,0,0,D\n"
+             "Poland,Ekstraklasa,2025/2026,10/03/2026,18:00,Lech,Legia,1,1,D\n"
+             "Norway,Eliteserien,2022,10/04/2022,17:00,Brann,Molde,1,0,H\n").encode()
+    mecze = pilka_csv.parsuj_dodatkowa(tresc, "NOR", "Norwegia Eliteserien", 2023)
+    assert [(m["data"], m["sezon"]) for m in mecze] == [("2026-03-14", 2026), ("2026-11-30", 2026), ("2026-03-10", 2025)]
+    cfg = {"pilka": {"kalendarzowe": ["Norwegia Eliteserien"]}}
+    assert pilka_csv.sezon_meczu("Norwegia Eliteserien", "2027-04-01", cfg) == 2027
+    assert pilka_csv.sezon_meczu("Ekstraklasa", "2027-04-01", cfg) == 2026

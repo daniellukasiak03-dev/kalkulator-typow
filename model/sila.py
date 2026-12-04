@@ -308,6 +308,7 @@ class PrognozaKosz:
     mnoznik_remisow: float = 1.0
     poprawki: dict = field(default_factory=dict)   # w punktach różnicy; już wliczone w eff_g / eff_a
     minuty: float = 48.0                           # czas regulaminowy (dogrywka zawsze 5 minut)
+    kwarty: bool = True                            # False: liga bez wyników kwart, liczymy tylko cały mecz
 
     def roznica(self) -> float:
         """Oczekiwana różnica punktów (gospodarz minus gość) w czasie regulaminowym."""
@@ -343,6 +344,7 @@ class SilaKosz:
     mnoznik_remisow: float = 1.0
     wsp_poprawek: dict = field(default_factory=dict)
     minuty: float = 48.0
+    kwarty: bool = True
 
     def _skala(self) -> float:
         q3 = float(self.q3.mean()) if len(self.q3) else 0.13
@@ -384,7 +386,7 @@ class SilaKosz:
         return PrognozaKosz(
             eff_g=self.mu_eff + dom + wart(self.atak, i) + wart(self.obrona, j) + d,
             eff_a=self.mu_eff - dom + wart(self.atak, j) + wart(self.obrona, i) - d,
-            tempo=tempo, poprawki=skl, minuty=self.minuty,
+            tempo=tempo, poprawki=skl, minuty=self.minuty, kwarty=self.kwarty,
             se_eff_g=float(np.sqrt(xg @ self.kow @ xg + dod)),
             se_eff_a=float(np.sqrt(xa @ self.kow @ xa + dod)),
             se_tempo=float(np.sqrt(xt @ self.kow_tempo @ xt + brak * 4.0)),
@@ -486,4 +488,25 @@ def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: fl
             nn = float(ww.sum())
             f = (ww * dogr).sum() / (ww * p_remis).sum()
             sila.mnoznik_remisow = float(np.clip((nn * f + 100.0) / (nn + 100.0), 1.0, 3.0))
+    else:
+        # Liga bez wyników kwart: rozrzut bierzemy z całych meczów. Punkty drużyny w meczu mają wariancję
+        # 4 * war_kwarty + 12 * war_wspolna, a kowariancja punktów obu drużyn to 16 * war_wspolna.
+        sila.kwarty = False
+        reg = (m["zakonczenie"] == "REG").to_numpy() if "zakonczenie" in m else np.ones(G, dtype=bool)
+        if reg.sum() >= 100:
+            wr = w[reg]
+            Eg = (m["pkt_g"].to_numpy(dtype=float) - X[:G] @ beta * pos)[reg]
+            Ea = (m["pkt_a"].to_numpy(dtype=float) - X[G:] @ beta * pos)[reg]
+            sr = lambda x: float((wr * x).sum() / wr.sum())
+            war = sr(0.5 * (Eg ** 2 + Ea ** 2))
+            wspolna = float(np.clip(sr(Eg * Ea) / 16.0, 0.05, war / 8.0))
+            sila.war_wspolna, sila.war_kwarty = wspolna, (war - 12.0 * wspolna) / 4.0
+            sigma_m = np.sqrt(sr((Eg - Ea) ** 2))
+            m_fit = (X[:G] @ beta - X[G:] @ beta) * pos
+            p_remis = np.exp(-0.5 * (m_fit / sigma_m) ** 2) / (sigma_m * np.sqrt(2 * np.pi))
+            nn = float(w.sum())
+            f = (w * (~reg)).sum() / (w * p_remis).sum()
+            sila.mnoznik_remisow = float(np.clip((nn * f + 100.0) / (nn + 100.0), 1.0, 3.0))
+        else:   # za mało meczów: wartości typowe, przeskalowane z 12-minutowej kwarty
+            sila.war_kwarty, sila.war_wspolna = 35.0 * sila.minuty / 48.0, 0.6 * sila.minuty / 48.0
     return sila

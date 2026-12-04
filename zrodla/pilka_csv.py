@@ -44,6 +44,18 @@ def _sezon_z_daty(d: str) -> int:
     return r if m >= 7 else r - 1
 
 
+def sezon_meczu(liga: str, d: str, cfg: dict | None = None) -> int:
+    """Sezon meczu o dacie d: rok kalendarzowy w ligach wiosna-jesień, inaczej podział w lipcu."""
+    cfg = cfg or baza.konfiguracja()
+    return int(d[:4]) if liga in cfg["pilka"].get("kalendarzowe", []) else _sezon_z_daty(d)
+
+
+def _sezon_z_kolumny(w: dict, d: str) -> int:
+    """Kolumna Season w plikach „nowych lig": „2026" albo „2026/2027". Gdy jej brak, z daty."""
+    s = str(w.get("Season") or "").strip()
+    return int(s[:4]) if s[:4].isdigit() else _sezon_z_daty(d)
+
+
 def parsuj_glowna(tresc: bytes, kod: str, liga: str, sezon: int) -> list[dict]:
     df = _wczytaj(tresc)
     wynik = []
@@ -77,7 +89,7 @@ def parsuj_dodatkowa(tresc: bytes, kod: str, liga: str, pierwszy_sezon: int) -> 
         if _liczba(w.get("HG")) is None or not isinstance(w.get("Home"), str):
             continue
         d = _data(str(w["Date"]))
-        sezon = _sezon_z_daty(d)
+        sezon = _sezon_z_kolumny(w, d)
         if sezon < pierwszy_sezon:
             continue
         g, a = int(w["HG"]), int(w["AG"])
@@ -137,7 +149,7 @@ def parsuj_terminarz(tresc: bytes, ligi: dict, dodatkowe: bool = False) -> tuple
         d = _data(str(w["Date"]))
         mid = f"fd:{kod}:{d}:{gosp}:{gosc}"
         godz = str(w.get("Time") or "").strip()
-        mecze.append(dict(id=mid, dyscyplina="pilka", liga=liga, sezon=_sezon_z_daty(d), data=d,
+        mecze.append(dict(id=mid, dyscyplina="pilka", liga=liga, sezon=_sezon_z_kolumny(w, d), data=d,
                           start_utc=f"{d}T{godz}:00Z" if len(godz) == 5 else None,   # football-data podaje czas UK
                           gospodarz=gosp.strip(), gosc=gosc.strip(), neutralny=0, zrodlo=ZRODLO))
 

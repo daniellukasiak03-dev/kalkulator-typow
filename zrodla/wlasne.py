@@ -1,4 +1,4 @@
-"""Własne ligi: wyniki, tabela startowa i terminarz z pliku CSV albo wklejone w terminalu. Piłka i hokej.
+"""Własne ligi: wyniki, tabela startowa i terminarz z pliku CSV albo wklejone w terminalu. Piłka, hokej, koszykówka.
 
     python -m zrodla.wlasne tabela.csv --liga "IV liga" --dyscyplina pilka --tabela 2026-12-01      (start ligi z tabeli)
     python -m zrodla.wlasne terminarz.csv --liga "IV liga" --dyscyplina pilka --terminarz
@@ -12,13 +12,20 @@ Kolumny (nagłówek obowiązkowy; przecinek, średnik albo tabulator):
     zakonczenie (opcjonalnie, hokej)        REG / OT / SO; wynik to wtedy wynik końcowy
 Zamiast „wynik" mogą być dwie kolumny: gole_g, gole_a. Data: RRRR-MM-DD albo DD.MM.RRRR.
 
-Koszykówka wymaga statystyk meczu (rzuty, zbiórki, straty), których w takim pliku nie ma, więc nie jest obsługiwana.
+Koszykówka (liczona z samych wyników, bez statystyk meczu):
+    python -m zrodla.wlasne wyniki.csv --liga "I liga kosz" --dyscyplina koszykowka --minuty 40
+    wynik                                   wynik końcowy, z dogrywką, np. 88:81
+    kwarty (opcjonalnie)                    np. 20:18 25:22 19:24 21:20 (kolejne dogrywki dopisz na końcu)
+    po4 (wymagane po dogrywce bez kwart)    wynik po 4 kwartach, np. 80:80
+    zakonczenie (opcjonalnie)               REG / OT
+Typy na połowy i kwarty pojawią się, gdy liga ma co najmniej 100 meczów z kwartami.
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import io
+import re
 import sys
 from datetime import datetime
 
@@ -41,10 +48,42 @@ def _para(t: str) -> tuple[int, int]:
     return int(a), int(b)
 
 
-def parsuj(tekst: str, liga: str, dyscyplina: str) -> tuple[list[dict], list[str]]:
-    """Zwraca (mecze, błędy z numerem wiersza). Wiersz z błędem jest pomijany, reszta wchodzi."""
-    if dyscyplina not in ("pilka", "hokej"):
-        raise ValueError("obsługiwane dyscypliny: pilka, hokej")
+def _kosz(w: dict, g: int, a: int, minuty: int) -> dict:
+    """Pola meczu koszykarskiego z wiersza: wynik po 4 kwartach, kwarty, liczba dogrywek."""
+    if g == a:
+        raise ValueError("w koszykówce nie ma remisu: podaj wynik końcowy, po dogrywce")
+    pary = [(int(x), int(y)) for x, y in re.findall(r"(\d+)\s*[:\-]\s*(\d+)", w.get("kwarty") or "")]
+    koniec = (w.get("zakonczenie") or "").upper()
+    if koniec not in ("", "REG", "OT"):
+        raise ValueError(f"nieznane zakończenie „{koniec}\"")
+    okr_g = okr_a = None
+    if pary:
+        if len(pary) < 4:
+            raise ValueError("kwarty: potrzebne 4 wyniki (i ewentualne dogrywki)")
+        if (sum(x for x, _ in pary), sum(y for _, y in pary)) != (g, a):
+            raise ValueError("suma kwart nie zgadza się z wynikiem końcowym")
+        okr_g, okr_a = [x for x, _ in pary[:4]], [y for _, y in pary[:4]]
+        rg, ra, dogr = sum(okr_g), sum(okr_a), len(pary) - 4
+        if (rg == ra) != (dogr > 0) or (koniec == "REG" and dogr) or (koniec == "OT" and not dogr):
+            raise ValueError("kwarty nie zgadzają się z zakończeniem (remis po 4 kwartach oznacza dogrywkę)")
+    elif koniec == "OT" or w.get("po4"):
+        if not w.get("po4"):
+            raise ValueError("mecz z dogrywką: podaj kwarty albo kolumnę po4 (wynik po 4 kwartach)")
+        rg, ra = _para(w["po4"])
+        if rg != ra or rg > min(g, a):
+            raise ValueError("po4: wynik po 4 kwartach meczu z dogrywką musi być remisem, nie wyższym od końcowego")
+        dogr = int(w["dogrywki"]) if w.get("dogrywki") else 1
+    else:
+        rg, ra, dogr = g, a, 0
+    return dict(reg_g=rg, reg_a=ra, okresy_g=okr_g, okresy_a=okr_a, zakonczenie="OT" if dogr else "REG",
+                staty={"dogrywki": dogr, "minuty": minuty})
+
+
+def parsuj(tekst: str, liga: str, dyscyplina: str, minuty: int = 40) -> tuple[list[dict], list[str]]:
+    """Zwraca (mecze, błędy z numerem wiersza). Wiersz z błędem jest pomijany, reszta wchodzi.
+    `minuty`: czas gry w koszykówce (40 w Europie, 48 w NBA)."""
+    if dyscyplina not in ("pilka", "hokej", "koszykowka"):
+        raise ValueError("obsługiwane dyscypliny: pilka, hokej, koszykowka")
     tekst = tekst.lstrip("\ufeff")
     pierwszy = tekst.splitlines()[0] if tekst.strip() else ""
     sep = max(";\t,", key=pierwszy.count)
@@ -57,6 +96,12 @@ def parsuj(tekst: str, liga: str, dyscyplina: str) -> tuple[list[dict], list[str
             if not gosp or not gosc or gosp == gosc:
                 raise ValueError("brak nazwy drużyny albo ta sama drużyna dwa razy")
             g, a = _para(w["wynik"]) if w.get("wynik") else (int(w["gole_g"]), int(w["gole_a"]))
+            if dyscyplina == "koszykowka":
+                mecze.append(dict(
+                    id=f"wlasne:{liga}:{d}:{gosp}:{gosc}", dyscyplina=dyscyplina, liga=liga, sezon=_sezon(d), data=d,
+                    gospodarz=gosp, gosc=gosc, pkt_g=g, pkt_a=a, typ="zasadniczy", neutralny=0, zrodlo=ZRODLO,
+                    **_kosz(w, g, a, minuty)))
+                continue
             koniec = (w.get("zakonczenie") or "REG").upper()
             if koniec not in ("REG", "OT", "SO") or (koniec != "REG" and dyscyplina != "hokej"):
                 raise ValueError(f"nieznane zakończenie „{koniec}\"")
@@ -253,7 +298,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("plik", nargs="?")
     ap.add_argument("--wklej", action="store_true")
     ap.add_argument("--liga", required=True)
-    ap.add_argument("--dyscyplina", required=True, choices=["pilka", "hokej"])
+    ap.add_argument("--dyscyplina", required=True, choices=["pilka", "hokej", "koszykowka"])
+    ap.add_argument("--minuty", type=int, default=40, choices=[40, 48], help="koszykówka: czas gry (domyślnie 40)")
     ap.add_argument("--tabela", metavar="DZIEN", help="plik to tabela u siebie / na wyjeździe ze stanem na ten dzień (RRRR-MM-DD)")
     ap.add_argument("--terminarz", action="store_true", help="plik to terminarz (data, godzina, gospodarz, gosc)")
     a = ap.parse_args(argv)
@@ -290,7 +336,7 @@ def main(argv: list[str]) -> int:
             return 1
         print(f"Zapisano terminarz: {zapisz_terminarz(con, a.liga, mecze)} meczów.")
         return 0
-    mecze, bledy = parsuj(tekst, a.liga, a.dyscyplina)
+    mecze, bledy = parsuj(tekst, a.liga, a.dyscyplina, a.minuty)
     n = baza.zapisz_mecze(con, mecze)
     print(f"Zapisano meczów: {n}. Pominięto wierszy: {len(bledy)}.")
     for b in bledy:

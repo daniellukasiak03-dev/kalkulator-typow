@@ -3,11 +3,34 @@ from __future__ import annotations
 
 import json
 
+import numpy as np
 import pandas as pd
 
 from dane import baza
 from model.sila import posiadania
 from model.terminarz import dzien_po_dniu
+
+
+# Koszykówka z samych wyników (liga bez statystyk meczowych). Liczby posiadań nie znamy, więc przyjmujemy stałą:
+# średnia punktów drużyny w lidze podzielona przez EFF0. Udziały trójek i wolnych w punktach służą tylko do kształtu
+# rozrzutu w symulacji. Wartości to średnie z lig, które statystyki mają (NBA, Euroliga, EuroCup, WNBA).
+EFF0, UDZIAL_3, UDZIAL_1 = 1.12, 0.33, 0.16
+SAME_WYNIKI: set = set()    # ligi liczone tym wariantem mimo statystyk w bazie (tylko do sprawdzianu)
+BEZ_KWART: set = set()      # jak wyżej: dodatkowo bez wyników kwart
+
+
+def z_samych_wynikow(df: pd.DataFrame) -> pd.DataFrame:
+    """Uzupełnia kolumny pos, tempo48, t3m, ftm z samego wyniku. Tempo wszystkich drużyn jest wtedy równe."""
+    minuty = df["minuty"].to_numpy(dtype=float)
+    dogr = np.array([int(s.get("dogrywki") or 0) for s in df["staty_d"]])
+    dogr = np.where((dogr == 0) & (df["zakonczenie"] != "REG").to_numpy(), 1, dogr)
+    t0 = float((df["reg_g"] + df["reg_a"]).mean()) / 2.0 / EFF0
+    df["pos"] = t0 * (minuty + 5.0 * dogr) / minuty
+    df["tempo48"] = t0
+    for s in "ga":
+        df[f"t3m_{s}"] = UDZIAL_3 * df[f"pkt_{s}"] / 3.0
+        df[f"ftm_{s}"] = UDZIAL_1 * df[f"pkt_{s}"]
+    return df
 
 
 def tabela_startowa(liga: str, con=None):
@@ -42,4 +65,8 @@ def wczytaj(liga: str, con=None, tylko_zasadniczy: bool = True) -> pd.DataFrame:
         for k in ("t3m", "t3a", "ftm", "fta"):
             for s in "ga":
                 df[f"{k}_{s}"] = [d.get(f"{k}_{s}") for d in df["staty_d"]]
+        if liga in BEZ_KWART:
+            df["kw_g"] = df["kw_a"] = None
+        if liga in SAME_WYNIKI or liga in BEZ_KWART or df["pos"].notna().sum() == 0:
+            df = z_samych_wynikow(df)
     return df

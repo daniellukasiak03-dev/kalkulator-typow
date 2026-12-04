@@ -75,6 +75,8 @@ def pobierz_miejsca(con, postep=None) -> dict:
     cfg = baza.konfiguracja()
     raport = {}
     for liga, slug in cfg["pilka"].get("espn", {}).items():
+        if liga not in cfg["pilka"].get("pogoda", cfg["pilka"]["espn"]):
+            continue
         gotowe = baza.pobrane_klucze(con, ZRODLO)
         braki = [r[0] for r in con.execute(
             "SELECT DISTINCT data FROM mecze WHERE liga=? AND id NOT IN (SELECT mecz_id FROM miejsca_meczow) ORDER BY data",

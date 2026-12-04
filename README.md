@@ -149,10 +149,59 @@ pobrania. To tylko informacja: zmierzony wpływ na wyniki jest w granicach przyp
 więc procentów nie zmienia. Pierwsze pobranie historii trwa kilkadziesiąt minut (`.\skrypty\odswiez.ps1 pogoda`),
 potem codzienne odświeżanie dociąga tylko nowe mecze i prognozy.
 
-**Nowa liga piłkarska z football-data.co.uk**: dopisz jej kod w `config.toml` w `[pilka] ligi` (np. `E1`
-Championship, `N1` Eredivisie, `D2`, `I2`, `SP2`, `F2`, `B1`, `P1`, `SC0`, `T1`, `G1`) i kod ESPN w `[pilka.espn]`
-(terminarz, kursy, miejsca meczów), potem uruchom odświeżanie i `python -m sprawdzenie.test_kroczacy "Nazwa ligi"`.
-Championship i Eredivisie są dodane; błąd kalibracji w teście: 0,6-1,0 pp i 0,6-2,0 pp, jak w pozostałych ligach.
+**Ligi piłkarskie z football-data.co.uk.** Dodane są wszystkie, które źródło ma i które umiałem sprawdzić: 30 lig.
+
+- **Pliki główne** (wynik, połowy, strzały, rożne, kartki, kursy): Premier League, Championship, La Liga, La Liga 2,
+  Bundesliga, 2. Bundesliga, Serie A, Serie B, Ligue 1, Ligue 2, Eredivisie, Belgia, Portugalia, Szkocja, Turcja, Grecja.
+- **Pliki „nowych lig"** (tylko wynik końcowy i kursy, **bez połów i statystyk**, więc bez typów na połowy):
+  Ekstraklasa, Austria, Dania, Norwegia, Szwecja, Finlandia, Irlandia, Rumunia, Argentyna, Brazylia, Meksyk, Japonia,
+  Chiny, MLS. Ligi grane wiosna-jesień mają sezon równy rokowi kalendarzowemu (`[pilka] kalendarzowe`).
+- **Terminarz** na 14 dni z ESPN; Finlandia, Irlandia, Rumunia i Ekstraklasa (nie ma ich w ESPN) mają tylko
+  najbliższą kolejkę z football-data.
+- **Ligi szwajcarskiej źródło nie ma** (plik nie istnieje), więc jej nie dodałem.
+- **Pogoda** pobierana jest tylko dla 7 lig z listy `[pilka] pogoda`; w pozostałych jej nie ma.
+
+Model i ustawienia te same co w głównych ligach (dobrane na sezonie 2024/25 pięciu lig). Test kroczący nowych lig,
+błąd kalibracji w pp (sezony 2024/25, 2025/26, bieżący; w ligach wiosna-jesień lata 2024, 2025, 2026):
+
+| Liga | Meczów w teście | Trafność faworyta | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|
+| 2. Bundesliga | 729 | 44,6% | 1,3 | 0,9 | 1,3 |
+| Serie B | 900 | 41,2% | 1,8 | 1,0 | 2,1 |
+| La Liga 2 | 1097 | 48,5% | 0,7 | 1,0 | 1,1 |
+| Ligue 2 | 728 | 45,9% | 0,8 | 1,6 | 1,6 |
+| Belgia Pro League | 740 | 50,4% | 1,1 | 0,8 | 1,9 |
+| Portugalia Primeira Liga | 719 | 55,4% | 1,1 | 0,7 | 1,3 |
+| Szkocja Premiership | 551 | 53,7% | 1,1 | 1,0 | 2,5 |
+| Turcja Süper Lig | 765 | 53,7% | 1,3 | 1,3 | 1,7 |
+| Grecja Super League | 552 | 53,8% | 1,0 | 1,9 | 1,7 |
+| Austria Bundesliga | 468 | 46,8% | 1,4 | 2,6 | 2,7 |
+| Dania Superliga | 480 | 51,7% | 2,1 | 1,0 | 0,8 |
+| Norwegia Eliteserien | 706 | 54,0% | 1,0 | 1,1 | 1,7 |
+| Szwecja Allsvenskan | 722 | 47,9% | 1,9 | 1,8 | 1,7 |
+| Finlandia Veikkausliiga | 525 | 50,1% | 2,2 | 1,3 | 1,1 |
+| Irlandia Premier Division | 542 | 43,4% | 1,9 | 1,0 | 0,9 |
+| Rumunia Superliga | 772 | 47,3% | 1,5 | 0,3 | 1,8 |
+| Argentyna Liga Profesional | 1597 | 44,2% | 1,3 | 1,0 | 0,6 |
+| Brazylia Serie A | 1140 | 51,1% | 1,4 | 1,0 | 1,4 |
+| Meksyk Liga MX | 839 | 50,3% | 1,5 | 1,2 | 5,6 |
+| Japonia J1 League | 927 | 45,7% | 1,1 | 1,2 | 2,1 |
+| Chiny Super League | 720 | 53,2% | 1,0 | 1,7 | 0,9 |
+| MLS | 1593 | 47,1% | 1,6 | 0,7 | 1,3 |
+
+Dla porównania pięć głównych lig: 0,4-1,7 pp w pełnych sezonach. Uwagi:
+
+- **Meksyk, sezon bieżący: 5,6 pp** na 163 meczach. To mała próba, ale wynik jest wyraźnie gorszy od reszty:
+  do procentów Ligi MX w tym sezonie podchodź ostrożnie.
+- **Austria**: 2,6-2,7 pp w dwóch ostatnich sezonach (liga 12 drużyn, po 22 kolejkach dzielona na dwie grupy).
+- **Serie B, Argentyna, Irlandia, 2. Bundesliga**: faworyt modelu wygrywa w 41-45% meczów. To ligi wyrównane;
+  procenty są skalibrowane, ale rzadko wysokie.
+- Ligi z play-off albo podziałem na grupy (MLS, Meksyk, Argentyna, Belgia, Szkocja, Austria, Dania, Rumunia):
+  źródło podaje wszystkie mecze jednym ciągiem i model liczy je jednakowo.
+- W ligach obu Ameryk mecz rozegrany późnym wieczorem bywa w ESPN i w football-data pod sąsiednimi datami.
+
+Kolejną ligę ze źródła dopisuje się w `config.toml`: kod w `[pilka.ligi]` albo `[pilka.dodatkowe]`, kod ESPN
+w `[pilka.espn]` (albo kraj w `[pilka.kraje]`), potem odświeżanie i `python -m sprawdzenie.test_kroczacy "Nazwa ligi"`.
 
 ## Ligi hokejowe i koszykarskie poza NHL, NBA i Euroligą
 
@@ -192,8 +241,45 @@ Czego w tych ligach nie ma:
 
 **Czego nie udało się dodać** (brak darmowego źródła z historią, które umiałbym sprawdzić): KHL, czeska Extraliga,
 DEL, liga szwajcarska, polska PHL; w koszykówce ACB, BBL, liga włoska, polska PLK, australijska NBL, NCAA
-(ESPN ma NCAA, ale to ponad 350 drużyn i mecze na dwie połowy: wymaga osobnej pracy). Takie ligi hokejowe można
-prowadzić ręcznie z listy wyników (`python -m zrodla.wlasne`).
+(ESPN ma NCAA, ale to ponad 350 drużyn i mecze na dwie połowy: wymaga osobnej pracy). Takie ligi hokejowe
+i koszykarskie można prowadzić ręcznie z listy wyników (`python -m zrodla.wlasne`).
+
+### Koszykówka z samych wyników
+
+Liga koszykarska bez statystyk meczowych (rzuty, zbiórki, straty) jest liczona z samych wyników. Liczby posiadań
+wtedy nie znamy, więc model przyjmuje jedno tempo dla całej ligi, a siłę ataku i obrony liczy w punktach.
+Udział trójek i wolnych (potrzebny tylko do kształtu rozrzutu) to wartości typowe: 33% i 16% punktów.
+
+```
+.\.venv\Scripts\python.exe -m zrodla.wlasne wyniki.csv --liga "I liga kosz" --dyscyplina koszykowka --minuty 40
+.\.venv\Scripts\python.exe -m zrodla.wlasne terminarz.csv --liga "I liga kosz" --dyscyplina koszykowka --terminarz
+```
+
+Kolumny pliku wyników: `data;gospodarz;gosc;wynik` (wynik końcowy, z dogrywką) i opcjonalnie `kwarty`
+(np. `20:18 25:22 19:24 21:20`, dogrywki dopisane na końcu). Mecz z dogrywką bez kwart wymaga kolumny `po4`
+(wynik po 4 kwartach, np. `80:80`). Wiersz, w którym kwarty nie sumują się do wyniku, jest odrzucany.
+
+Ile się traci, zmierzone na NBA i Eurolidze (te same mecze, test kroczący, czynniki wyłączone;
+`python -m sprawdzenie.kosz_wyniki`):
+
+| Liga | Dane | Trafność zwycięzcy | Logloss | Błąd sumy | Błąd różnicy | Kalibracja 2024/25 | 2025/26 | 2026/27 |
+|---|---|---|---|---|---|---|---|---|
+| NBA (2787 meczów) | pełne statystyki | 66,7% | 0,6096 | 14,90 | 11,26 | 0,7 | 0,4 | 1,6 |
+| NBA | wyniki z kwartami | 67,0% | 0,6100 | 14,91 | 11,25 | 0,7 | 0,6 | 1,6 |
+| NBA | same wyniki końcowe | 67,0% | 0,6101 | 14,91 | 11,25 | 1,0 | 0,6 | 1,4 |
+| Euroliga (833 mecze) | pełne statystyki | 62,8% | 0,6299 | 13,63 | 9,25 | 1,9 | 0,6 | 1,8 |
+| Euroliga | wyniki z kwartami | 62,7% | 0,6297 | 13,63 | 9,25 | 2,3 | 0,7 | 1,7 |
+| Euroliga | same wyniki końcowe | 62,9% | 0,6297 | 13,63 | 9,25 | 1,9 | 0,9 | 1,7 |
+
+Wniosek: na rynkach całego meczu (zwycięzca, handicap, suma) statystyki meczowe nie dają mierzalnej przewagi nad
+samym wynikiem; różnice są w granicach przypadku. Co naprawdę się traci:
+
+- **bez kwart nie ma typów na połowy i kwarty** (pojawią się, gdy liga ma co najmniej 100 meczów z kwartami);
+- **czynniki** (mecz dzień po dniu, forma, braki zawodników) są wyłączone, jak we wszystkich ligach poza NBA i NHL;
+- **rynków zawodników nie ma**;
+- sprawdzian zrobiono na ligach z ponad 1000 meczów historii. Liga z kilkudziesięcioma wpisanymi wynikami ma
+  procenty mocno ściągnięte do średniej i szerokie: to nie jest zmierzone osobno;
+- wyniki koszykarskie wpisuje się na razie tylko z pliku (formularz wyniku na stronie jest dla piłki).
 
 ## Liga bez źródeł: start z tabeli
 
@@ -384,9 +470,9 @@ Ustawienia modelu dobrane są tylko na sezonie 2024/25. Sezony 2025/26 i 2026/27
 
 | Źródło | Ligi | Co | Ograniczenia |
 |---|---|---|---|
-| football-data.co.uk (CSV) | Premier League, Championship, La Liga, Bundesliga, Serie A, Ligue 1, Eredivisie | wyniki, połowy, strzały, rożne, kartki, sędzia, kursy z zamknięciem | aktualizowane 2 razy w tygodniu |
-| football-data.co.uk (CSV) | Ekstraklasa | wynik końcowy i kursy zamknięcia; terminarz tylko najbliższej kolejki, gdy jest w pliku | bez połów i statystyk |
-| ESPN (nieoficjalne JSON) | ligi piłkarskie poza Ekstraklasą | terminarz na 14 dni, kursy 1X2 i sumy (DraftKings); miasto stadionu każdego meczu | nazwy drużyn dopasowywane z rozegranych meczów (patrz niżej) |
+| football-data.co.uk (CSV) | 16 lig z plików głównych (Premier League, Championship, La Liga i La Liga 2, Bundesliga i 2. Bundesliga, Serie A i B, Ligue 1 i 2, Eredivisie, Belgia, Portugalia, Szkocja, Turcja, Grecja) | wyniki, połowy, strzały, rożne, kartki, sędzia, kursy z zamknięciem | aktualizowane 2 razy w tygodniu |
+| football-data.co.uk (CSV) | Ekstraklasa i 13 lig „nowych" (Austria, Dania, Norwegia, Szwecja, Finlandia, Irlandia, Rumunia, Argentyna, Brazylia, Meksyk, Japonia, Chiny, MLS) | wynik końcowy i kursy zamknięcia; terminarz tylko najbliższej kolejki, gdy jest w pliku | bez połów i statystyk |
+| ESPN (nieoficjalne JSON) | ligi piłkarskie poza Ekstraklasą, Finlandią, Irlandią i Rumunią | terminarz na 14 dni, kursy 1X2 i sumy (DraftKings); miasto stadionu każdego meczu | nazwy drużyn dopasowywane z rozegranych meczów (patrz niżej) |
 | Open-Meteo (bez klucza) | ligi piłkarskie poza Ekstraklasą | pogoda w czasie meczu: archiwum dla rozegranych, prognoza na 14 dni dla nadchodzących (w mieście, w którym gospodarz zwykle gra) | archiwum ma ok. 6 dni opóźnienia; przy dużym pobraniu serwer zrywa połączenia i reszta dociąga się przy następnym odświeżaniu |
 | api-web.nhle.com | NHL | wyniki z tercjami, dogrywki i karne, strzały, każdy gol; terminarz na 2 tygodnie | kursów brak |
 | ESPN (nieoficjalne JSON) | NBA | wyniki z kwartami, statystyki drużyn i zawodników; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings) | kursy pojawiają się 1-2 dni przed meczem |
@@ -415,7 +501,7 @@ do terminarza, dopóki nie pojawi się wynik albo nie dopiszesz nazwy ręcznie
 
 - braki zawodników (także w ligach bez pobieranej listy) i kursy: `python -m dane.reczne ...`;
   ręczny wpis zawsze wygrywa z pobranym i zostaje do usunięcia,
-- własne ligi piłkarskie i hokejowe z pliku CSV albo wklejone: `python -m zrodla.wlasne ...`.
+- własne ligi piłkarskie, hokejowe i koszykarskie z pliku CSV albo wklejone: `python -m zrodla.wlasne ...`.
 
 **Nie ma i za darmo, legalnie nie będzie (zostaje wpisywanie ręczne):** kursy polskich bukmacherów,
 kursy NHL i Euroligi, przewidywane składy piłkarskie i kontuzje w piłce i Eurolidze, potwierdzony bramkarz
@@ -424,7 +510,7 @@ w hokeju, statystyki live, linie na zawodników.
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), import własnej ligi ze strony, ściąganie prognozy do linii bukmachera,
-własne ligi koszykarskie (potrzebne statystyki meczu), linie ćwiartkowe, rynki rożnych i kartek.
+wpisywanie wyników koszykarskich na stronie, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 

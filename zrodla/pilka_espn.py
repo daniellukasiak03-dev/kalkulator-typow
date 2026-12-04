@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 from dane import baza, reczne
+from zrodla import pilka_csv
 from zrodla.nba_espn import kurs_dziesietny
 from zrodla.wspolne import BladZrodla, dni, pobierz
 
@@ -100,7 +101,7 @@ def odswiez(con=None, dzis: date | None = None, wstecz: int = 45, naprzod: int =
     con = con or baza.polacz()
     con.execute(SCHEMAT)
     dzis = dzis or date.today()
-    kody = {liga: kod for kod, liga in cfg["pilka"]["ligi"].items()}
+    kody = {liga: kod for kod, liga in {**cfg["pilka"]["ligi"], **cfg["pilka"].get("dodatkowe", {})}.items()}
     raport = {}
     for liga, slug in cfg["pilka"].get("espn", {}).items():
         gotowe = baza.pobrane_klucze(con, ZRODLO)
@@ -138,7 +139,7 @@ def odswiez(con=None, dzis: date | None = None, wstecz: int = 45, naprzod: int =
                     nieznane |= {n for n, s in ((m["gospodarz"], g), (m["gosc"], a)) if not s}
                     continue
                 mid = f"fd:{kody[liga]}:{d}:{g}:{a}"       # ten sam identyfikator co późniejszy wynik
-                sezon = int(d[:4]) if int(d[5:7]) >= 7 else int(d[:4]) - 1
+                sezon = pilka_csv.sezon_meczu(liga, d, cfg)
                 mecze.append(dict(id=mid, dyscyplina="pilka", liga=liga, sezon=sezon, data=d,
                                   start_utc=m["start_utc"], gospodarz=g, gosc=a, neutralny=m["neutralny"],
                                   zrodlo=ZRODLO))

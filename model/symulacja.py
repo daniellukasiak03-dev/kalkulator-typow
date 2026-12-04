@@ -175,4 +175,6 @@ def symuluj_kosz(p: PrognozaKosz, n: int = 20000, rng: np.random.Generator | Non
             pa = p.tempo * da + p.eff_a * dt
             d = np.array([pg - pa, pg + pa])
             wagi[j] = np.exp((x - sr) @ odw @ d - 0.5 * d @ odw @ d)   # iloraz gęstości
+    if not p.kwarty:    # liga bez wyników kwart: podział na kwarty nie był mierzony, zostaje sam cały mecz
+        okr_g, okr_a = okr_g.sum(axis=1, keepdims=True), okr_a.sum(axis=1, keepdims=True)
     return Symulacja("koszykowka", okr_g, okr_a, dogr_g, dogr_a, np.zeros(n, dtype=bool), wagi)
