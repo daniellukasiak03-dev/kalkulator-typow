@@ -3,8 +3,8 @@
 Podajesz mecz, aplikacja liczy szansę każdego typu i pokazuje wszystkie od najwyższej.
 Niczego nie odsiewa i nie poleca. Dyscypliny: koszykówka, hokej, piłka nożna.
 
-**Stan: etap 2 z 5** (model, test na prawdziwych wynikach, pobieranie danych). Interfejs w przeglądarce,
-tryb live, dziennik i kupon powstaną w kolejnych etapach. Na razie mecz liczysz z wiersza poleceń.
+**Stan: etap 3 z 5** (model, test na prawdziwych wynikach, pobieranie danych, strona w przeglądarce).
+Dziennik typów, kupon i tryb live powstaną w kolejnych etapach.
 
 ## Start od zera
 
@@ -14,7 +14,31 @@ Wymagania: Windows, Python 3.11 lub nowszy, PowerShell, git.
 .\skrypty\instaluj.ps1      # środowisko i zależności
 .\skrypty\odswiez.ps1       # pobranie danych (pierwszy raz ok. 40 minut, z czego Euroliga ok. 25)
 .\skrypty\test.ps1          # testy + test na prawdziwych wynikach + tabela czynników
+.\skrypty\start.ps1         # uruchamia aplikację i otwiera ją w przeglądarce
 ```
+
+## Aplikacja w przeglądarce
+
+`.\skrypty\start.ps1` uruchamia serwer i otwiera stronę `http://localhost:8000`. Okno PowerShella zostaw otwarte;
+zatrzymanie: Ctrl+C. Po starcie skrypt wypisuje też adres dla telefonu (np. `http://192.168.1.20:8000`):
+telefon musi być w tej samej sieci Wi-Fi co komputer. Przy pierwszym uruchomieniu Windows zapyta,
+czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona działa tylko na komputerze.
+
+- **Mecze**: terminarz na najbliższe dni, godziny w czasie lokalnym. Kliknięcie meczu liczy go.
+- **Widok meczu**: prognoza wyniku, ostrzeżenia, braki zawodników, kursy z szansą modelu dla tego samego typu,
+  własna linia (wpisujesz linię bukmachera, dostajesz szansę obu stron) i wszystkie typy od najwyższej szansy
+  z przedziałem niepewności. Wybór rynku, okresu gry i wyszukiwanie tylko zawężają widok, niczego nie odrzucają.
+- **Ręczne wpisy**: brak zawodnika i kurs dodajesz w widoku meczu; ręczny wpis wygrywa z pobranym, usuwasz go
+  w sekcji „Twoje ręczne wpisy". Kurs można zapisać tylko dla meczu z terminarza.
+- **Własny mecz**: dowolna para drużyn z ligi, która jest w bazie.
+- **Dane**: stan każdej ligi i przycisk odświeżania (to samo co `odswiez.ps1`).
+
+Strona nie ma hasła i jest widoczna dla każdego urządzenia w sieci domowej. Żeby działała tylko na komputerze,
+ustaw w `config.toml` w sekcji `[serwer]` `adres = "127.0.0.1"`. Tam też zmienisz port.
+Strona nie korzysta z niczego z internetu, więc bez sieci działa na ostatnich danych i pokazuje ich datę.
+Ten sam mecz na tych samych danych daje zawsze te same procenty (stałe ziarno symulacji).
+
+## Wiersz poleceń
 
 Liczenie meczu (gospodarz pierwszy; wystarczy fragment nazwy):
 
@@ -57,8 +81,9 @@ zrodla/       jedno źródło = jeden plik: pilka_csv.py, pilka_espn.py, nhl.py,
 dane/         baza.py (SQLite, każda linia ma datę pobrania), reczne.py (ręczne poprawki), kopia.py;
               plik bazy nie trafia do repozytorium
 sprawdzenie/  test_kroczacy.py, raport.py, czynniki.py, strojenie.py; wyniki: raport.md, czynniki.md
-tests/        pytest: model i parsery źródeł (bez internetu)
-skrypty/      PowerShell: instalacja, odświeżanie, harmonogram, testy, kopia
+tests/        pytest: model, parsery źródeł i serwer strony (bez internetu)
+aplikacja/    serwer.py (FastAPI), obliczenia.py (liczy mecz raz i pamięta), strona/ (HTML, CSS, JS bez bibliotek)
+skrypty/      PowerShell: start, instalacja, odświeżanie, harmonogram, testy, kopia
 config.toml   ustawienia; klucze API (gdy będą potrzebne) w pliku .env poza repozytorium
 licz.py       szanse wszystkich typów dla jednego meczu
 ```
@@ -133,7 +158,8 @@ do terminarza, dopóki nie pojawi się wynik albo nie dopiszesz nazwy ręcznie
 kursy NHL i Euroligi, przewidywane składy piłkarskie i kontuzje w piłce i Eurolidze, potwierdzony bramkarz
 w hokeju, statystyki live, linie na zawodników.
 
-**Jeszcze nie ma (kolejne etapy):** interfejs w przeglądarce, wpływ braków zawodników na procenty,
+**Jeszcze nie ma (kolejne etapy):** dziennik typów i kupon, wpływ braków zawodników na procenty,
+pełne nazwy drużyn w NBA, NHL i Eurolidze (strona pokazuje skróty ze źródeł), import własnej ligi ze strony,
 ściąganie prognozy do linii bukmachera, własne ligi koszykarskie (potrzebne statystyki meczu), tryb live.
 
 ## Gdzie model jest najsłabszy

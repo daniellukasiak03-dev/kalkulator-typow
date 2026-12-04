@@ -38,6 +38,12 @@ def punkty(sym: Symulacja, okres: str = "mecz") -> tuple[np.ndarray, np.ndarray]
     return sym.okresy_g[:, kol].sum(axis=1), sym.okresy_a[:, kol].sum(axis=1)
 
 
+def ma_okres(sym: Symulacja, okres: str) -> bool:
+    """Czy symulacja ma ten okres gry (liga bez wyników połów w danych ma tylko cały mecz)."""
+    pelny_podzial = 1 + max(k for kol in OKRESY[sym.dyscyplina].values() for k in kol)
+    return okres in ("mecz", "reg") or sym.okresy_g.shape[1] >= pelny_podzial
+
+
 def _linia(x: float) -> str:
     return f"{x:+g}".replace(".", ",")
 
@@ -120,6 +126,8 @@ def wszystkie_rynki(sym: Symulacja) -> list[Typ]:
             for l in (0.5, 1.5, 2.5):
                 t += [suma_druzyny(sym, l, s, True, "reg"), suma_druzyny(sym, l, s, False, "reg")]
         for o in ("1p", "2p"):
+            if not ma_okres(sym, o):
+                continue
             t += wynik_1x2(sym, o)
             for l in (0.5, 1.5, 2.5):
                 t += [suma(sym, l, True, o), suma(sym, l, False, o)]
@@ -135,6 +143,8 @@ def wszystkie_rynki(sym: Symulacja) -> list[Typ]:
             for l in (1.5, 2.5, 3.5):
                 t += [suma_druzyny(sym, l, s, True, "reg"), suma_druzyny(sym, l, s, False, "reg")]
         for o in ("t1", "t2", "t3"):
+            if not ma_okres(sym, o):
+                continue
             t += wynik_1x2(sym, o)
             for l in (0.5, 1.5, 2.5):
                 t += [suma(sym, l, True, o), suma(sym, l, False, o)]

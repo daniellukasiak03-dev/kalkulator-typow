@@ -43,3 +43,7 @@ polowiczny_czas_dni = 120
 grzbiet = 3.0
 poprawki = ["b2b", "forma"]   # b2b = mecz dzień po dniu; forma = 5 ostatnich meczów ponad prognozę
 kara_poprawek = 300
+
+[serwer]
+adres = "0.0.0.0"              # 0.0.0.0 = strona dostępna też z telefonu w sieci domowej; 127.0.0.1 = tylko ten komputer
+port = 8000

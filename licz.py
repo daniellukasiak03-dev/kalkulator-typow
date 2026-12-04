@@ -53,7 +53,7 @@ def _forma_na_dzis(df, par: dict, od_sezonu: int):
 
 def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | None = None, ziarno: int | None = None,
            data_meczu: str | None = None):
-    """Zwraca (symulacja, prognoza, ostrzeżenia, data ostatniego meczu w danych, gospodarz, gość)."""
+    """Zwraca (symulacja, prognoza, ostrzeżenia, data ostatniego meczu w danych, gospodarz, gość, informacje o meczu)."""
     cfg = baza.konfiguracja()
     wszystkie = wczytaj(liga, tylko_zasadniczy=False)
     df = wszystkie[wszystkie["typ"] == "zasadniczy"].reset_index(drop=True)
@@ -114,6 +114,8 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
         if ile < 8:
             ostrz.append(f"Mało danych o drużynie {nazwa} (ważona liczba meczów {ile:.1f}): "
                          "prognoza opiera się głównie na średniej ligi.")
+    if sym.dyscyplina != "koszykowka" and not rynki.ma_okres(sym, "1p" if dysc == "pilka" else "t1"):
+        ostrz.append("W danych tej ligi nie ma wyników części gry: typów na połowy lub tercje nie liczę.")
     ostrz.append("Braki zawodników i kursy są pokazane niżej, ale nie zmieniają jeszcze procentów.")
     info["braki"] = {d: reczne.braki_druzyny(con, liga, d) for d in (gosp, gosc)}
     info["kursy"] = reczne.kursy_meczu(con, info["mecz_id"]) if info["mecz_id"] else []

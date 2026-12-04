@@ -1,0 +1,91 @@
+:root {
+  --tlo: #f4f5f2; --karta: #ffffff; --tekst: #1b1f1c; --cichy: #5d665f; --linia: #dfe3dc;
+  --akcent: #14532d; --akcent-tekst: #ffffff; --pasek: #cfe8d6; --uwaga-tlo: #fff4d6; --uwaga: #7a5200;
+  --blad-tlo: #fde4e1; --blad: #8f1d14; --znacznik: #e8ece6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tlo: #121512; --karta: #1b201c; --tekst: #e7ebe6; --cichy: #9aa49c; --linia: #2d342e;
+    --akcent: #2f8f55; --akcent-tekst: #ffffff; --pasek: #244a31; --uwaga-tlo: #3a2f10; --uwaga: #f1cf7a;
+    --blad-tlo: #43201c; --blad: #ffb4a9; --znacznik: #262d27;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+a { color: inherit; }
+main { max-width: 860px; margin: 0 auto; padding: 12px; }
+h1 { font-size: 1.35rem; margin: 4px 0 2px; line-height: 1.25; }
+h2 { font-size: 1.05rem; margin: 0; }
+.cicho { color: var(--cichy); }
+.male { font-size: .85rem; }
+.liczby { font-variant-numeric: tabular-nums; }
+
+.gora { background: var(--akcent); color: var(--akcent-tekst); display: flex; flex-wrap: wrap; align-items: center;
+  gap: 4px 16px; padding: 8px 12px; position: sticky; top: 0; z-index: 5; }
+.gora .tytul { font-weight: 700; text-decoration: none; margin-right: auto; }
+.gora nav { display: flex; gap: 4px; }
+.gora nav a { text-decoration: none; padding: 6px 10px; border-radius: 8px; opacity: .85; }
+.gora nav a.tu { background: rgba(255,255,255,.18); opacity: 1; font-weight: 600; }
+.swiezosc { max-width: 860px; margin: 0 auto; padding: 6px 12px 0; font-size: .85rem; color: var(--cichy); }
+.swiezosc.stare { color: var(--uwaga); font-weight: 600; }
+.stopka { max-width: 860px; margin: 16px auto 32px; padding: 0 12px; font-size: .8rem; color: var(--cichy); }
+
+.karta { background: var(--karta); border: 1px solid var(--linia); border-radius: 12px; padding: 12px; margin: 10px 0; }
+details.karta > summary { cursor: pointer; font-weight: 650; font-size: 1.05rem; list-style-position: inside; }
+details.karta[open] > summary { margin-bottom: 10px; }
+.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: .92rem; }
+.blad { background: var(--blad-tlo); color: var(--blad); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+
+.zetony { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: thin; }
+.zeton { flex: none; border: 1px solid var(--linia); background: var(--karta); color: var(--tekst); border-radius: 999px;
+  padding: 7px 13px; font: inherit; font-size: .92rem; cursor: pointer; }
+.zeton.tu { background: var(--akcent); color: var(--akcent-tekst); border-color: var(--akcent); }
+
+.dzien { margin: 16px 0 6px; font-size: .95rem; color: var(--cichy); font-weight: 650; }
+.lista { background: var(--karta); border: 1px solid var(--linia); border-radius: 12px; overflow: hidden; }
+.pozycja { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; padding: 11px 12px;
+  text-decoration: none; border-top: 1px solid var(--linia); }
+.pozycja:first-child { border-top: 0; }
+.pozycja:active, .pozycja:hover { background: var(--znacznik); }
+.pozycja .godz { color: var(--cichy); font-variant-numeric: tabular-nums; }
+.pozycja .kto { font-weight: 600; overflow-wrap: anywhere; }
+.znaczek { background: var(--znacznik); color: var(--cichy); border-radius: 6px; padding: 2px 7px; font-size: .78rem; white-space: nowrap; }
+
+button, .przycisk { font: inherit; border: 0; border-radius: 9px; padding: 9px 14px; background: var(--akcent);
+  color: var(--akcent-tekst); cursor: pointer; }
+button.drugi { background: var(--znacznik); color: var(--tekst); border: 1px solid var(--linia); }
+button.maly { padding: 4px 9px; font-size: .85rem; }
+button:disabled { opacity: .55; cursor: default; }
+input, select { font: inherit; padding: 8px 9px; border: 1px solid var(--linia); border-radius: 9px; background: var(--karta);
+  color: var(--tekst); min-width: 0; max-width: 100%; }
+label { font-size: .85rem; color: var(--cichy); display: grid; gap: 3px; }
+.formularz { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 8px; }
+.formularz label { flex: 1 1 130px; }
+.formularz label.waski { flex: 0 1 100px; }
+
+.prognoza { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.prognoza div { background: var(--znacznik); border-radius: 10px; padding: 8px; text-align: center; }
+.prognoza b { display: block; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.prognoza span { font-size: .78rem; color: var(--cichy); }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: .78rem; color: var(--cichy); font-weight: 600; padding: 4px 6px; }
+td { padding: 7px 6px; border-top: 1px solid var(--linia); vertical-align: middle; }
+td.p { width: 74px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; position: relative; }
+td.przedzial { width: 96px; color: var(--cichy); font-size: .82rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.typ td.p { background: linear-gradient(90deg, var(--pasek) var(--ile), transparent var(--ile)); border-radius: 0; }
+.status { border-radius: 6px; padding: 1px 7px; font-size: .8rem; background: var(--znacznik); white-space: nowrap; }
+.status.niegra { background: var(--blad-tlo); color: var(--blad); }
+.status.niepewny { background: var(--uwaga-tlo); color: var(--uwaga); }
+.wiersz-braku { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--linia); }
+.wiersz-braku:first-of-type { border-top: 0; }
+.wiersz-braku .kto { font-weight: 600; margin-right: auto; }
+.wiersz-braku select { padding: 3px 6px; font-size: .85rem; }
+h3 { font-size: .95rem; margin: 12px 0 4px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--znacznik); border-radius: 10px; padding: 10px; font-size: .8rem; max-height: 320px; overflow: auto; }
+.przewin { overflow-x: auto; }
+@media (max-width: 480px) {
+  td.przedzial { width: 82px; font-size: .76rem; }
+  td.p { width: 64px; }
+}
