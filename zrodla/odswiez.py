@@ -9,7 +9,7 @@ import sys
 
 from dane import baza
 from dziennik import archiwum
-from zrodla import euroliga, kontuzje_espn, nba_espn, nhl, pilka_csv, pilka_espn
+from zrodla import euroliga, kontuzje_espn, nba_espn, nhl, pilka_csv, pilka_espn, pogoda
 
 
 def _terminarz() -> dict:
@@ -27,6 +27,7 @@ def _terminarz() -> dict:
 # kolejność ma znaczenie: najpierw wyniki, potem terminarz (uczy się nazw drużyn z wyników) i braki
 ZRODLA = {"pilka": pilka_csv.odswiez, "nhl": nhl.odswiez, "nba": nba_espn.odswiez, "euroliga": euroliga.odswiez,
           "terminarz": _terminarz, "braki": kontuzje_espn.odswiez,
+          "pogoda": pogoda.odswiez,         # po terminarzu: miejsca meczów, archiwum i prognoza dla najbliższych
           "prognozy": archiwum.odswiez}     # na końcu: rozlicza dziennik i zapisuje prognozy najbliższych meczów
 
 

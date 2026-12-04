@@ -7,7 +7,7 @@ pierwszy_sezon = 2023          # sezon 2023/24 i nowsze
 
 [pilka]
 # kody lig z football-data.co.uk
-ligi = { E0 = "Premier League", SP1 = "La Liga", D1 = "Bundesliga", I1 = "Serie A", F1 = "Ligue 1" }
+ligi = { E0 = "Premier League", E1 = "Championship", SP1 = "La Liga", D1 = "Bundesliga", I1 = "Serie A", F1 = "Ligue 1", N1 = "Eredivisie" }
 dodatkowe = { POL = "Ekstraklasa" }
 kraje = { Poland = "POL" }     # nazwa kraju w pliku terminarza football-data -> kod ligi dodatkowej
 
@@ -17,6 +17,8 @@ kraje = { Poland = "POL" }     # nazwa kraju w pliku terminarza football-data ->
 "Bundesliga" = "ger.1"
 "Serie A" = "ita.1"
 "Ligue 1" = "fra.1"
+"Championship" = "eng.2"
+"Eredivisie" = "ned.1"
 
 # Ustawienia tylko dla jednej ligi nadpisują ustawienia dyscypliny.
 [model.liga."Euroliga"]

@@ -25,6 +25,20 @@ WYSOKOSC = {"NBA": {"DEN", "UTAH"}, "NHL": {"COL", "UTA"}}
 PILKA = "piłka (wszystkie ligi)"
 
 
+PUSTA_POGODA = {"temp": np.nan, "opad": np.nan, "wiatr": np.nan, "opad_przed": np.nan}
+
+
+def pogoda_z_bazy() -> dict:
+    """Pogoda w czasie meczu z archiwum (zrodla/pogoda.py). Pogoda nie zależy od wyniku, więc nie ma tu podglądania."""
+    try:
+        wiersze = baza.polacz().execute("SELECT mecz_id, temperatura, opad, wiatr, opad_przed FROM pogoda "
+                                        "WHERE rodzaj='archiwum'").fetchall()
+    except Exception:         # baza bez pobranej pogody
+        return {}
+    return {r[0]: {"temp": r[1], "opad": r[2], "wiatr": r[3], "opad_przed": np.nan if r[4] is None else r[4]}
+            for r in wiersze}
+
+
 def _dni(a: str, b: str) -> int:
     return (date.fromisoformat(b) - date.fromisoformat(a)).days
 
@@ -44,9 +58,10 @@ def cechy_terminarza(liga: str, mecze_testu: pd.DataFrame) -> pd.DataFrame:
     miasta = MIASTA.get(liga, {})
     gdzie = {}                        # drużyna -> [(data, miasto ostatniego meczu albo None)]
     sedziowie = defaultdict(list)     # sędzia -> niespodzianki sumy goli w jego dotychczasowych meczach
+    pogoda = pogoda_z_bazy()          # mecz -> pogoda z archiwum (tylko piłka, pięć lig z ESPN)
     wiersze = []
     for w in wszystkie.itertuples():
-        c = {"id": w.id}
+        c = {"id": w.id, **pogoda.get(w.id, PUSTA_POGODA)}
         # podróże (NBA, NHL): skąd drużyna przyjeżdża i ile stref czasowych dzieli ją od własnego miasta
         tu = miasta.get(w.gospodarz) if not w.neutralny else None
         for strona, dr in (("g", w.gospodarz), ("a", w.gosc)):
@@ -154,8 +169,8 @@ def zmierz(m: pd.DataFrame) -> list[dict]:
         maska = np.asarray(maska, dtype=bool)
         wyniki.append(dict(czynnik=nazwa, jak=opis, roznica=_srednia(rr[maska]), suma=_srednia(rs[maska])))
 
-    def liniowy(nazwa, x, opis):
-        x = np.asarray(x, dtype=float)
+    def liniowy(nazwa, x, opis, skala=1.0):
+        x = np.asarray(x, dtype=float) / skala
         wyniki.append(dict(czynnik=nazwa, jak=opis, roznica=_nachylenie(x, rr), suma=_nachylenie(x, rs)))
 
     if dysc in ("koszykowka", "hokej"):
@@ -182,6 +197,16 @@ def zmierz(m: pd.DataFrame) -> list[dict]:
         if m.sedzia_suma.notna().any():
             liniowy("Sędzia: średnia niespodzianka sumy goli w jego wcześniejszych meczach (tylko Premier League)",
                     m.sedzia_suma, "na 1 gol średniej z co najmniej 15 meczów sędziego")
+        if m.temp.notna().any():
+            gdzie_ = "(ligi z ESPN, bez Ekstraklasy; pogoda miasta w godzinie meczu i 2 następnych)"
+            grupa(f"Pogoda: deszcz w czasie meczu, 1 mm lub więcej {gdzie_}", m.opad >= 1.0)
+            grupa("Pogoda: ulewa w czasie meczu, 5 mm lub więcej", m.opad >= 5.0)
+            grupa("Pogoda: mokro przed meczem (3 mm lub więcej w 6 godzin przed)", m.opad_przed >= 3.0)
+            liniowy("Pogoda: wiatr", m.wiatr, "na 10 km/h średniego wiatru", skala=10.0)
+            grupa("Pogoda: mocny wiatr (średnio 30 km/h lub więcej)", m.wiatr >= 30.0)
+            liniowy("Pogoda: temperatura", m.temp, "na 10 stopni", skala=10.0)
+            grupa("Pogoda: zimno (3 stopnie lub mniej)", m.temp <= 3.0)
+            grupa("Pogoda: upał (27 stopni lub więcej)", m.temp >= 27.0)
     if dysc == "koszykowka" and m.braki_r.notna().any():
         liniowy("Braki zawodników rotacji (gospodarz minus gość)", m.braki_r,
                 "na 1 pkt średniej zdobyczy zawodników, którzy grają ponad to, co model już zna")

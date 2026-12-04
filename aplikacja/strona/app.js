@@ -199,6 +199,10 @@ async function widokMecz(nr, parametry) {
     </div>
     <p class="cicho male">Wyniki w bazie do ${esc(m.dane_do)} · ${m.symulacji.toLocaleString("pl-PL")} symulacji${m.poprawki.map(p => ` · wliczone: ${esc(p.nazwa)} ${zeZnakiem(p.wartosc, 2)}`).join("")}</p>`;
   const L = m.live, zap = L ? L.zapis.split(",") : [];
+  if (m.pogoda) {
+    const pg = m.pogoda;
+    h += `<p class="cicho male">Pogoda${pg.miasto ? ` (${esc(pg.miasto)})` : ""}, ${pg.rodzaj === "prognoza" ? "prognoza" : "pomiar"} na czas meczu: ${liczba(pg.temperatura)}°C · opad ${liczba(pg.opad)} mm${pg.opad_przed != null ? ` (w 6 godzin przed meczem ${liczba(pg.opad_przed)} mm)` : ""} · wiatr ${liczba(pg.wiatr, 0)} km/h. Tylko informacja, nie zmienia procentów (zmierzony wpływ: README). Pobrano ${esc(dataCzas(pg.pobrano))}.</p>`;
+  }
   if (L) h += `<div class="live"><b>Mecz trwa: ${esc(L.opis)}.</b> Prognoza i wszystkie procenty niżej dotyczą końcowego wyniku przy tym stanie.
       <span class="cicho male">Przed meczem prognoza była ${liczba(L.przed_meczem.gospodarz)} : ${liczba(L.przed_meczem.gosc)}.</span></div>
     <div class="uwaga">${esc(L.uwaga)}${L.bez_podzialu ? " Nie podano wyniku z początku tej części gry, więc typów na samą bieżącą część nie liczę." : ""}</div>`;

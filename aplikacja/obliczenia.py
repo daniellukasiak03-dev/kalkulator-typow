@@ -18,6 +18,7 @@ from dane import baza, reczne
 from model import live as mlive
 from model import rynki
 from model import zawodnicy as mz
+from zrodla import pogoda as zpogoda
 
 ROZMIAR_PAMIECI = 12          # tyle ostatnio liczonych meczów trzymamy (symulacja koszykówki to kilka MB)
 OKRESY = {"pilka": ["reg", "1p", "2p"], "hokej": ["reg", "mecz", "t1", "t2", "t3"],
@@ -215,6 +216,7 @@ def mecz(liga: str, gosp: str, gosc: str, data: str | None = None, neutralny: bo
             "typy": typy,
             "podatek": rynki.PODATEK,
             "live": None,
+            "pogoda": zpogoda.pogoda_meczu(con, info["mecz_id"], liga, gosp) if sym.dyscyplina == "pilka" and not neutralny else None,
             "czesci": list(NAZWY_CZESCI[sym.dyscyplina]),
             "minut_czesci": p.minuty / 4.0 if sym.dyscyplina == "koszykowka" else mlive.MINUTY_CZESCI[sym.dyscyplina],
         }

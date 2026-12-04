@@ -5,7 +5,7 @@ Niczego nie odsiewa i nie poleca. Dyscypliny: koszykówka, hokej, piłka nożna.
 
 **Stan: etap 5 z 5** (model, test na prawdziwych wynikach, pobieranie danych, strona w przeglądarce,
 dziennik typów z kalibracją i bilansem po podatku, tryb live, kupon z cash-outem, rynki zawodników NBA,
-kursy ze zrzutu ekranu). Z etapu 5 nie ma jeszcze pogody (brak danych w bazie, patrz „Czego nie ma").
+kursy ze zrzutu ekranu, pogoda w meczach piłkarskich jako informacja).
 
 ## Start od zera
 
@@ -141,6 +141,18 @@ od bukmachera. Sumy i handicapy odczytały się poprawnie. W wierszu „1 1,65 X
 przecinki („1165 X 410"): taki wiersz aplikacja odtwarza jako propozycję niepewną, domyślnie niezaznaczoną.
 Układy stron bukmacherów różnią się, więc część kursów trzeba będzie wpisać ręcznie.
 
+## Pogoda i dodawanie lig piłkarskich
+
+**Pogoda** pokazuje się w widoku meczu piłkarskiego pod prognozą: temperatura, opad i wiatr na czas meczu, z datą
+pobrania. To tylko informacja: zmierzony wpływ na wyniki jest w granicach przypadku (liczby w części o czynnikach),
+więc procentów nie zmienia. Pierwsze pobranie historii trwa kilkadziesiąt minut (`.\skrypty\odswiez.ps1 pogoda`),
+potem codzienne odświeżanie dociąga tylko nowe mecze i prognozy.
+
+**Nowa liga piłkarska z football-data.co.uk**: dopisz jej kod w `config.toml` w `[pilka] ligi` (np. `E1`
+Championship, `N1` Eredivisie, `D2`, `I2`, `SP2`, `F2`, `B1`, `P1`, `SC0`, `T1`, `G1`) i kod ESPN w `[pilka.espn]`
+(terminarz, kursy, miejsca meczów), potem uruchom odświeżanie i `python -m sprawdzenie.test_kroczacy "Nazwa ligi"`.
+Championship i Eredivisie są dodane; błąd kalibracji w teście: 0,6-1,0 pp i 0,6-2,0 pp, jak w pozostałych ligach.
+
 ## Wiersz poleceń
 
 Liczenie meczu (gospodarz pierwszy; wystarczy fragment nazwy):
@@ -161,7 +173,7 @@ Pozostałe polecenia:
 | Co | Polecenie |
 |---|---|
 | Codzienne odświeżanie w Harmonogramie zadań | `.\skrypty\harmonogram.ps1 -Godzina 07:30` |
-| Odświeżenie jednego źródła | `.\skrypty\odswiez.ps1 nhl` (pilka / nhl / nba / euroliga / terminarz / braki / prognozy) |
+| Odświeżenie jednego źródła | `.\skrypty\odswiez.ps1 nhl` (pilka / nhl / nba / euroliga / terminarz / braki / pogoda / prognozy) |
 | Własna liga z pliku | `.\.venv\Scripts\python.exe -m zrodla.wlasne wyniki.csv --liga "III liga" --dyscyplina pilka` |
 | Własna liga wklejona | to samo z `--wklej` zamiast pliku (wklej wiersze, zakończ Ctrl+Z i Enter) |
 | Ręczna poprawka braku | `.\.venv\Scripts\python.exe -m dane.reczne brak NBA BOS "Jayson Tatum" "nie gra"` |
@@ -257,7 +269,13 @@ Osobno uruchamiane (trwają kilkanaście minut): `python -m sprawdzenie.live` i 
 - *Zmęczenie* poza meczem dzień po dniu (dni odpoczynku, mecze w 4 i 7 dni, długi wyjazd): bez efektu, zmierzone wcześniej.
 - *Sędzia* (tylko Premier League, bo tylko tam jest w danych): sędzia, u którego dotąd padało więcej goli, niż liczył
   model, nie zapowiada kolejnych (+0,17 ± 0,20, 550 meczów).
-- *Pogoda*: nie zmierzona, bo w bazie nie ma ani pogody, ani położenia stadionów.
+- *Pogoda* (piłka, ligi z ESPN; pogoda miasta w godzinie meczu i dwóch następnych; 5528 meczów, z tego 2609
+  z sezonu decyzji 2024/25): nic się nie obroniło. W sezonie 2024/25 najbliżej progu było „mokro przed meczem"
+  (3 mm lub więcej w 6 godzin): -0,25 ± 0,13 gola dla gospodarza, ale w późniejszych sezonach efektu nie ma
+  (-0,03 ± 0,12). Deszcz w czasie meczu (1 mm lub więcej) to więcej goli o +0,18 ± 0,11 w 2024/25 i +0,15 ± 0,10
+  później, razem +0,17 ± 0,07 na 492 meczach: kierunek się powtarza, ale to nadal poniżej progu 2,5 błędu,
+  więc sumy nie zmienia. Wiatr, zimno i upał: bez mierzalnego wpływu.
+  Aplikacja nie wie, czy stadion ma zamykany dach, a pogoda jest dla miasta, nie dla stadionu.
 
 Ustawienia modelu dobrane są tylko na sezonie 2024/25. Sezony 2025/26 i 2026/27 służą do oceny.
 
@@ -267,9 +285,10 @@ Ustawienia modelu dobrane są tylko na sezonie 2024/25. Sezony 2025/26 i 2026/27
 
 | Źródło | Ligi | Co | Ograniczenia |
 |---|---|---|---|
-| football-data.co.uk (CSV) | Premier League, La Liga, Bundesliga, Serie A, Ligue 1 | wyniki, połowy, strzały, rożne, kartki, sędzia, kursy z zamknięciem | aktualizowane 2 razy w tygodniu |
+| football-data.co.uk (CSV) | Premier League, Championship, La Liga, Bundesliga, Serie A, Ligue 1, Eredivisie | wyniki, połowy, strzały, rożne, kartki, sędzia, kursy z zamknięciem | aktualizowane 2 razy w tygodniu |
 | football-data.co.uk (CSV) | Ekstraklasa | wynik końcowy i kursy zamknięcia; terminarz tylko najbliższej kolejki, gdy jest w pliku | bez połów i statystyk |
-| ESPN (nieoficjalne JSON) | pięć głównych lig piłkarskich | terminarz na 14 dni, kursy 1X2 i sumy (DraftKings) | nazwy drużyn dopasowywane z rozegranych meczów (patrz niżej) |
+| ESPN (nieoficjalne JSON) | ligi piłkarskie poza Ekstraklasą | terminarz na 14 dni, kursy 1X2 i sumy (DraftKings); miasto stadionu każdego meczu | nazwy drużyn dopasowywane z rozegranych meczów (patrz niżej) |
+| Open-Meteo (bez klucza) | ligi piłkarskie poza Ekstraklasą | pogoda w czasie meczu: archiwum dla rozegranych, prognoza na 14 dni dla nadchodzących (w mieście, w którym gospodarz zwykle gra) | archiwum ma ok. 6 dni opóźnienia; przy dużym pobraniu serwer zrywa połączenia i reszta dociąga się przy następnym odświeżaniu |
 | api-web.nhle.com | NHL | wyniki z tercjami, dogrywki i karne, strzały, każdy gol; terminarz na 2 tygodnie | kursów brak |
 | ESPN (nieoficjalne JSON) | NBA | wyniki z kwartami, statystyki drużyn i zawodników; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings) | kursy pojawiają się 1-2 dni przed meczem |
 | ESPN (nieoficjalne JSON) | NBA, NHL | lista kontuzji i zawieszeń: status, uraz, przewidywany powrót | to ogłoszone braki, nie potwierdzony skład |
@@ -298,7 +317,7 @@ do terminarza, dopóki nie pojawi się wynik albo nie dopiszesz nazwy ręcznie
 kursy NHL i Euroligi, przewidywane składy piłkarskie i kontuzje w piłce i Eurolidze, potwierdzony bramkarz
 w hokeju, statystyki live, linie na zawodników.
 
-**Jeszcze nie ma:** pogoda (trzeba by pobrać położenie stadionów i archiwum pogody), kupon i typy zawodników
+**Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), import własnej ligi ze strony, ściąganie prognozy do linii bukmachera,
 własne ligi koszykarskie (potrzebne statystyki meczu), linie ćwiartkowe, rynki rożnych i kartek.
