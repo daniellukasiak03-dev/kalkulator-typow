@@ -152,7 +152,7 @@ def symuluj_kosz(p: PrognozaKosz, n: int = 20000, rng: np.random.Generator | Non
     for _ in range(6):   # kolejne dogrywki po 5 minut
         if not remis.any():
             break
-        pd_ = np.maximum(np.rint(pos[remis] * 5.0 / 48.0), 6).astype(int)
+        pd_ = np.maximum(np.rint(pos[remis] * 5.0 / p.minuty), 6).astype(int)
         dogr_g[remis] += _punkty(rng, pd_, eff_g[remis], *p.trojki_g, sk)
         dogr_a[remis] += _punkty(rng, pd_, eff_a[remis], *p.trojki_a, sk)
         remis = (okr_g.sum(axis=1) + dogr_g) == (okr_a.sum(axis=1) + dogr_a)

@@ -19,7 +19,7 @@ from sprawdzenie.dane_testowe import wczytaj
 
 PROG_T = 2.5
 WYSOKOSC = {"NBA": {"DEN", "UTAH"}, "NHL": {"COL", "UTA"}}
-ETYKIETY = {"pilka": "piłka (wszystkie ligi)", "hokej": "NHL", "koszykowka": "NBA"}
+PILKA = "piłka (wszystkie ligi)"
 
 
 def _dni(a: str, b: str) -> int:
@@ -167,11 +167,13 @@ def _t(w) -> float:
 def tabela(m: pd.DataFrame) -> str:
     wiersze = ["| Dyscyplina | Czynnik | Miara | Wpływ na różnicę (gosp.) | Wpływ na sumę | Meczów | Werdykt |",
                "|---|---|---|---|---|---|---|"]
-    for dysc in sorted(m["dyscyplina"].unique()):
-        md = z_cechami(m[m["dyscyplina"] == dysc])
+    # piłka: wszystkie ligi razem (ten sam sport, więcej meczów); pozostałe ligi osobno
+    m = m.assign(grupa=[PILKA if d == "pilka" else l for d, l in zip(m["dyscyplina"], m["liga"])])
+    for grupa in sorted(m["grupa"].unique()):
+        md = z_cechami(m[m["grupa"] == grupa])
         for w in zmierz(md):
             werdykt = "BRONI SIĘ" if max(_t(w["roznica"]), _t(w["suma"])) >= PROG_T else "tylko informacja"
-            wiersze.append(f"| {ETYKIETY.get(dysc, dysc)} | {w['czynnik']} | {w['jak']} | {_kom(w['roznica'])} "
+            wiersze.append(f"| {grupa} | {w['czynnik']} | {w['jak']} | {_kom(w['roznica'])} "
                            f"| {_kom(w['suma'])} | {w['roznica'][2]} | {werdykt} |")
     return "\n".join(wiersze)
 
@@ -179,11 +181,13 @@ def tabela(m: pd.DataFrame) -> str:
 def wliczone() -> str:
     """Które czynniki już zmieniają procenty (z config.toml). Dla nich tabela pokazuje to, co zostało."""
     nazwy = {"b2b": "mecz dzień po dniu", "forma": "forma z 5 meczów"}
-    model = baza.konfiguracja()["model"]
+    cfg = baza.konfiguracja()
+    ligi = [(PILKA, "pilka", "")] + [(r[0], r[1], r[0]) for r in baza.polacz().execute(
+        "SELECT DISTINCT liga, dyscyplina FROM mecze WHERE dyscyplina != 'pilka' ORDER BY liga")]
     linie = ["Już wliczone do procentów (w tabeli widać dla nich tylko to, co zostało po wliczeniu, "
              "więc wynik bliski zera jest poprawny):", ""]
-    for dysc, etykieta in ETYKIETY.items():
-        par = model.get(dysc, {})
+    for etykieta, dysc, liga in ligi:
+        par = baza.parametry_modelu(cfg, dysc, liga)
         co = [nazwy.get(x, x) for x in par.get("poprawki", ())]
         if par.get("waga_strzalow", 0) > 0:
             co.append(f"strzały w ocenie siły (waga {par['waga_strzalow']})".replace(".", ","))

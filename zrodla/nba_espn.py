@@ -133,5 +133,72 @@ def odswiez(con=None, dzis: date | None = None, watki: int = 3) -> dict:
     return {"NBA": n, "boxy": boxy, "bledy": bledy[:20], "liczba_bledow": len(bledy)}
 
 
+def kurs_dziesietny(amerykanski) -> float | None:
+    """+124 -> 2.24, -148 -> 1.68. Zwraca None, gdy zapis jest nieczytelny."""
+    try:
+        a = float(str(amerykanski).replace("EVEN", "100"))
+    except (TypeError, ValueError):
+        return None
+    if a == 0:
+        return None
+    return round(1 + (a / 100 if a > 0 else 100 / -a), 3)
+
+
+def parsuj_terminarz(j: dict, dzien: str) -> tuple[list[dict], list[dict]]:
+    """Zwraca (mecze nierozegrane, kursy podane przez ESPN: zwycięzca, handicap, suma)."""
+    mecze, kursy = [], []
+    for e in j.get("events", []):
+        c = e["competitions"][0]
+        typ = e.get("season", {}).get("type")
+        if typ not in (2, 3, 5) or c["status"]["type"]["name"] != "STATUS_SCHEDULED":
+            continue
+        dr = {t["homeAway"]: t for t in c["competitors"]}
+        try:
+            if int(dr["home"]["team"]["id"]) > 30 or int(dr["away"]["team"]["id"]) > 30:
+                continue
+        except (ValueError, KeyError):
+            continue
+        mid = f"espn-nba:{e['id']}"
+        mecze.append(dict(id=mid, dyscyplina="koszykowka", liga="NBA", sezon=int(e["season"]["year"]) - 1,
+                          data=dzien, start_utc=e.get("date"), gospodarz=dr["home"]["team"]["abbreviation"],
+                          gosc=dr["away"]["team"]["abbreviation"], neutralny=int(bool(c.get("neutralSite"))),
+                          zrodlo=ZRODLO))
+        for o in [x for x in (c.get("odds") or []) if x]:
+            buk = (o.get("provider") or {}).get("name") or "ESPN"
+
+            def dodaj(rynek, strona, wezel, linia=None):
+                kurs = kurs_dziesietny(((wezel or {}).get("close") or {}).get("odds"))
+                if kurs:
+                    kursy.append(dict(mecz_id=mid, bukmacher=buk, rynek=rynek, strona=strona, linia=linia,
+                                      kurs=kurs, zrodlo=ZRODLO))
+
+            ml, hcp, suma = o.get("moneyline") or {}, o.get("pointSpread") or {}, o.get("total") or {}
+            dodaj("zwyciezca", "1", ml.get("home"))
+            dodaj("zwyciezca", "2", ml.get("away"))
+            try:
+                linia = float(hcp["home"]["close"]["line"])
+                dodaj("handicap", "1", hcp.get("home"), linia)
+                dodaj("handicap", "2", hcp.get("away"), -linia)
+            except (KeyError, TypeError, ValueError):
+                pass
+            if o.get("overUnder") is not None:
+                dodaj("suma", "powyzej", suma.get("over"), float(o["overUnder"]))
+                dodaj("suma", "ponizej", suma.get("under"), float(o["overUnder"]))
+            break       # tylko pierwszy (główny) dostawca
+    return mecze, kursy
+
+
+def odswiez_terminarz(con=None, dzis: date | None = None, dni_naprzod: int = 10) -> dict:
+    con = con or baza.polacz()
+    dzis = dzis or date.today()
+    mecze, kursy = [], []
+    for d in dni(dzis, dzis + timedelta(days=dni_naprzod)):
+        m, k = parsuj_terminarz(pobierz(f"{ADRES}/scoreboard?dates={d:%Y%m%d}").json(), d.isoformat())
+        mecze += m
+        kursy += k
+    return {"NBA terminarz": baza.zapisz_terminarz(con, "NBA", mecze, dzis.isoformat()),
+            "NBA kursy": baza.zapisz_kursy(con, kursy)}
+
+
 if __name__ == "__main__":
     print(odswiez())

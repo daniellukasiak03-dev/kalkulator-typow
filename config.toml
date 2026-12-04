@@ -9,6 +9,21 @@ pierwszy_sezon = 2023          # sezon 2023/24 i nowsze
 # kody lig z football-data.co.uk
 ligi = { E0 = "Premier League", SP1 = "La Liga", D1 = "Bundesliga", I1 = "Serie A", F1 = "Ligue 1" }
 dodatkowe = { POL = "Ekstraklasa" }
+kraje = { Poland = "POL" }     # nazwa kraju w pliku terminarza football-data -> kod ligi dodatkowej
+
+[pilka.espn]                   # terminarz i kursy przyszłych meczów: liga -> kod ligi w ESPN
+"Premier League" = "eng.1"
+"La Liga" = "esp.1"
+"Bundesliga" = "ger.1"
+"Serie A" = "ita.1"
+"Ligue 1" = "fra.1"
+
+# Ustawienia tylko dla jednej ligi nadpisują ustawienia dyscypliny.
+[model.liga."Euroliga"]
+poprawki = []                 # w Eurolidze czynniki nie były jeszcze sprawdzone na danych
+
+[euroliga]
+kod = "E"                      # E = Euroliga, U = EuroCup
 
 # Ustawienia dobrane na sezonie 2024/25 (python -m sprawdzenie.strojenie); ocena na późniejszych sezonach.
 [model.pilka]

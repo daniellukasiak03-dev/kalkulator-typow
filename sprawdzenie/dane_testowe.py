@@ -27,6 +27,7 @@ def wczytaj(liga: str, con=None, tylko_zasadniczy: bool = True) -> pd.DataFrame:
             df[f"strz_{s}"] = pd.to_numeric(pd.Series([d.get(f"{klucz}_{s}") for d in df["staty_d"]]), errors="coerce")
     if len(df) and df["dyscyplina"].iloc[0] == "koszykowka":
         pos = [posiadania(s, s.get("dogrywki", 0)) for s in df["staty_d"]]
+        df["minuty"] = [float(s.get("minuty", 48)) for s in df["staty_d"]]
         df["pos"] = [p[0] if p else None for p in pos]
         df["tempo48"] = [p[1] if p else None for p in pos]
         df["kw_g"] = [json.loads(x) if isinstance(x, str) else None for x in df["okresy_g"]]

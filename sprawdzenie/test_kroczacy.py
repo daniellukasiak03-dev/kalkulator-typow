@@ -107,7 +107,7 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
     if df.empty:
         return pd.DataFrame(), pd.DataFrame()
     dysc = df["dyscyplina"].iloc[0]
-    par = dict(cfg["model"][dysc])
+    par = baza.parametry_modelu(cfg, dysc, liga)
     par.update(parametry or {})
     od_sezonu = od_sezonu or cfg["ogolne"]["pierwszy_sezon"] + 1
     wlaczone = tuple(par.get("poprawki", ()))

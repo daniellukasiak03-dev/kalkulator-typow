@@ -34,6 +34,28 @@ CREATE INDEX IF NOT EXISTS mecze_liga_data ON mecze (liga, data);
 CREATE TABLE IF NOT EXISTS boxy (
     mecz_id TEXT PRIMARY KEY, json TEXT NOT NULL, pobrano TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS terminarz (      -- mecze jeszcze nierozegrane
+    id TEXT PRIMARY KEY, dyscyplina TEXT NOT NULL, liga TEXT NOT NULL, sezon INTEGER NOT NULL,
+    data TEXT NOT NULL, start_utc TEXT, gospodarz TEXT NOT NULL, gosc TEXT NOT NULL,
+    neutralny INTEGER DEFAULT 0, zrodlo TEXT NOT NULL, pobrano TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS terminarz_liga_data ON terminarz (liga, data);
+CREATE TABLE IF NOT EXISTS braki (          -- kontuzje i zawieszenia; każdy dzień pobrania zostaje w historii
+    liga TEXT NOT NULL, dzien TEXT NOT NULL, druzyna TEXT NOT NULL, zawodnik_id TEXT NOT NULL,
+    zawodnik TEXT NOT NULL, pozycja TEXT, status TEXT NOT NULL, uraz TEXT, powrot TEXT, opis TEXT,
+    zgloszono TEXT, zrodlo TEXT NOT NULL, pobrano TEXT NOT NULL,
+    PRIMARY KEY (liga, dzien, zawodnik_id)
+);
+CREATE TABLE IF NOT EXISTS kursy (          -- każde pobranie to nowy wiersz: ostatni przed meczem = zamknięcie
+    mecz_id TEXT NOT NULL, bukmacher TEXT NOT NULL, rynek TEXT NOT NULL,   -- 1x2 / zwyciezca / handicap / suma
+    strona TEXT NOT NULL,                   -- 1 / X / 2 / powyzej / ponizej
+    linia REAL, kurs REAL NOT NULL, zrodlo TEXT NOT NULL, pobrano TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS kursy_mecz ON kursy (mecz_id, pobrano);
+CREATE TABLE IF NOT EXISTS reczne (         -- ręczne poprawki: zawsze wygrywają z wartością pobraną
+    rodzaj TEXT NOT NULL, klucz TEXT NOT NULL, wartosc TEXT NOT NULL, zapisano TEXT NOT NULL,
+    PRIMARY KEY (rodzaj, klucz)
+);
 CREATE TABLE IF NOT EXISTS pobrania (
     zrodlo TEXT NOT NULL, klucz TEXT NOT NULL, pobrano TEXT NOT NULL, status TEXT NOT NULL,
     PRIMARY KEY (zrodlo, klucz)
@@ -48,6 +70,13 @@ KOLUMNY = ["id", "dyscyplina", "liga", "sezon", "data", "start_utc", "gospodarz"
 def konfiguracja() -> dict:
     with open(KATALOG / "config.toml", "rb") as f:
         return tomllib.load(f)
+
+
+def parametry_modelu(cfg: dict, dyscyplina: str, liga: str) -> dict:
+    """Ustawienia modelu dla ligi: wspólne dla dyscypliny, nadpisane przez [model.liga."nazwa ligi"]."""
+    par = dict(cfg["model"][dyscyplina])
+    par.update(cfg["model"].get("liga", {}).get(liga, {}))
+    return par
 
 
 def teraz() -> str:
@@ -90,3 +119,33 @@ def oznacz_pobranie(con, zrodlo: str, klucz: str, status: str = "ok") -> None:
 def pobrane_klucze(con, zrodlo: str) -> set[str]:
     return {r[0] for r in con.execute(
         "SELECT klucz FROM pobrania WHERE zrodlo=? AND status='ok'", (zrodlo,))}
+
+
+KOL_TERMINARZ = ["id", "dyscyplina", "liga", "sezon", "data", "start_utc", "gospodarz", "gosc",
+                 "neutralny", "zrodlo", "pobrano"]
+
+
+def zapisz_terminarz(con: sqlite3.Connection, liga: str, mecze: list[dict], od_dnia: str) -> int:
+    """Zastępuje terminarz ligi od dnia `od_dnia` (przełożone mecze znikają, zamiast zostać z błędną datą)."""
+    con.execute("DELETE FROM terminarz WHERE liga=? AND data>=?", (liga, od_dnia))
+    con.execute("DELETE FROM terminarz WHERE liga=? AND id IN (SELECT id FROM mecze)", (liga,))
+    wiersze = [[{"neutralny": 0, "pobrano": teraz(), **m}.get(k) for k in KOL_TERMINARZ] for m in mecze]
+    con.executemany(f"INSERT OR REPLACE INTO terminarz VALUES ({','.join('?' * len(KOL_TERMINARZ))})", wiersze)
+    con.commit()
+    return len(wiersze)
+
+
+def zapisz_kursy(con: sqlite3.Connection, kursy: list[dict]) -> int:
+    """Dopisuje kursy tylko wtedy, gdy różnią się od ostatnio zapisanych (historia zmian bez powtórek)."""
+    n, t = 0, teraz()
+    for k in kursy:
+        ost = con.execute("SELECT kurs, linia FROM kursy WHERE mecz_id=? AND bukmacher=? AND rynek=? AND strona=? "
+                          "ORDER BY pobrano DESC LIMIT 1",
+                          (k["mecz_id"], k["bukmacher"], k["rynek"], k["strona"])).fetchone()
+        if ost and ost["kurs"] == k["kurs"] and ost["linia"] == k.get("linia"):
+            continue
+        con.execute("INSERT INTO kursy VALUES (?,?,?,?,?,?,?,?)",
+                    (k["mecz_id"], k["bukmacher"], k["rynek"], k["strona"], k.get("linia"), k["kurs"], k["zrodlo"], t))
+        n += 1
+    con.commit()
+    return n

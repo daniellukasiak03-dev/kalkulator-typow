@@ -121,6 +121,65 @@ def odswiez(con=None, dzis: date | None = None) -> dict:
     return raport
 
 
+def parsuj_terminarz(tresc: bytes, ligi: dict, dodatkowe: bool = False) -> tuple[list[dict], list[dict]]:
+    """Plik fixtures.csv (ligi główne, klucz = kod Div) albo new_league_fixtures.csv (klucz = kraj).
+
+    Zwraca (mecze, kursy). Kursy to średnia rynku podawana przez football-data, nie polski bukmacher.
+    """
+    df = _wczytaj(tresc)
+    mecze, kursy = [], []
+    for w in df.to_dict("records"):
+        klucz = w.get("Country" if dodatkowe else "Div")
+        gosp, gosc = w.get("Home" if dodatkowe else "HomeTeam"), w.get("Away" if dodatkowe else "AwayTeam")
+        if klucz not in ligi or not isinstance(gosp, str) or not isinstance(gosc, str):
+            continue
+        kod, liga = ligi[klucz]
+        d = _data(str(w["Date"]))
+        mid = f"fd:{kod}:{d}:{gosp}:{gosc}"
+        godz = str(w.get("Time") or "").strip()
+        mecze.append(dict(id=mid, dyscyplina="pilka", liga=liga, sezon=_sezon_z_daty(d), data=d,
+                          start_utc=f"{d}T{godz}:00Z" if len(godz) == 5 else None,   # football-data podaje czas UK
+                          gospodarz=gosp.strip(), gosc=gosc.strip(), neutralny=0, zrodlo=ZRODLO))
+
+        def dodaj(rynek, strona, kolumna, linia=None):
+            kurs = _liczba(w.get(kolumna))
+            if kurs and kurs > 1:
+                kursy.append(dict(mecz_id=mid, bukmacher="średnia rynku", rynek=rynek, strona=strona, linia=linia,
+                                  kurs=kurs, zrodlo=ZRODLO))
+
+        for strona, kol in (("1", "AvgH"), ("X", "AvgD"), ("2", "AvgA")):
+            dodaj("1x2", strona, kol)
+        dodaj("suma", "powyzej", "Avg>2.5", 2.5)
+        dodaj("suma", "ponizej", "Avg<2.5", 2.5)
+        ah = _liczba(w.get("AHh"))
+        if ah is not None:
+            dodaj("handicap", "1", "AvgAHH", ah)
+            dodaj("handicap", "2", "AvgAHA", -ah)
+    return mecze, kursy
+
+
+def odswiez_terminarz(con=None, dzis: date | None = None) -> dict:
+    """Najbliższa kolejka lig głównych i dodatkowych. Dalszych kolejek football-data nie podaje."""
+    cfg = baza.konfiguracja()
+    con = con or baza.polacz()
+    dzis = (dzis or date.today()).isoformat()
+    glowne = {kod: (kod, liga) for kod, liga in cfg["pilka"]["ligi"].items()}
+    kraje = cfg["pilka"].get("kraje", {})
+    dod = {kraj: (kod, cfg["pilka"]["dodatkowe"][kod]) for kraj, kod in kraje.items()
+           if kod in cfg["pilka"].get("dodatkowe", {})}
+    m1, k1 = parsuj_terminarz(pobierz("https://www.football-data.co.uk/fixtures.csv").content, glowne)
+    m2, k2 = parsuj_terminarz(pobierz("https://www.football-data.co.uk/new_league_fixtures.csv").content, dod, True)
+    raport = {}
+    z_espn = set(cfg["pilka"].get("espn", {}))      # te ligi mają pełniejszy terminarz z ESPN
+    for _, liga in list(glowne.values()) + list(dod.values()):
+        if liga in z_espn:
+            continue
+        raport[f"{liga} terminarz"] = baza.zapisz_terminarz(
+            con, liga, [m for m in m1 + m2 if m["liga"] == liga and m["data"] >= dzis], dzis)
+    raport["piłka kursy"] = baza.zapisz_kursy(con, [k for k in k1 + k2 if k["mecz_id"].split(":")[2] >= dzis])
+    return raport
+
+
 if __name__ == "__main__":
     for k, v in odswiez().items():
         print(f"{k}: {v}")

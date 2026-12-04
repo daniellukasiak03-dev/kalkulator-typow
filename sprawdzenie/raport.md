@@ -2,7 +2,7 @@
 
 Każdy mecz liczony wyłącznie z meczów rozegranych przed jego dniem. Bez kursów, braków i składów:
 to test samego silnika (siła drużyn + symulacja).
-Okres: 2024-07-19 do 2026-12-02. Meczów: 10712, typów: 651209.
+Okres: 2024-07-19 do 2026-12-03. Meczów: 11545, typów: 730344.
 
 ## Ligi: skuteczność zwycięzców, błąd sumy i różnicy
 
@@ -12,6 +12,7 @@ Błąd = średni błąd bezwzględny (MAE); przesunięcie = prognoza minus wynik
 | dyscyplina | liga | meczow | trafnosc | blad_sumy | przes_sumy | blad_roznicy | przes_roznicy | remisy_prognoza | remisy_fakt |
 |---|---|---|---|---|---|---|---|---|---|
 | hokej | NHL | 3063 | 56,4% | 1,87 | -0,06 | 2,01 | +0,03 | 21,2% | 22,6% |
+| koszykowka | Euroliga | 833 | 62,8% | 13,63 | -1,73 | 9,25 | +0,14 | 3,3% | 4,1% |
 | koszykowka | NBA | 2784 | 67,0% | 14,91 | -0,12 | 11,18 | +0,15 | 4,4% | 4,6% |
 | pilka | Bundesliga | 711 | 52,3% | 1,44 | -0,02 | 1,42 | -0,04 | 24,2% | 24,6% |
 | pilka | Ekstraklasa | 754 | 46,3% | 1,32 | -0,09 | 1,24 | +0,00 | 26,6% | 25,5% |
@@ -59,39 +60,42 @@ Według ligi i sezonu:
 | NHL | 2025 | 82656 | 0,4 |
 | NHL | 2026 | 27657 | 1,0 |
 
-### koszykowka (wszystkie rynki, błąd kalibracji 0,1 pp)
+### koszykowka (wszystkie rynki, błąd kalibracji 0,3 pp)
 
 | p | typow | prognoza | weszlo | roznica_pp |
 |---|---|---|---|---|
-| 0-10% | 2816 | 4,4% | 4,6% | +0,2 |
-| 10-20% | 31550 | 16,7% | 16,8% | +0,1 |
-| 20-30% | 35032 | 24,4% | 24,6% | +0,2 |
-| 30-40% | 33584 | 33,9% | 33,9% | -0,1 |
-| 40-50% | 30551 | 47,6% | 47,7% | +0,1 |
-| 50-60% | 30749 | 52,4% | 52,3% | -0,1 |
-| 60-70% | 33632 | 66,1% | 66,1% | +0,1 |
-| 70-80% | 34932 | 75,6% | 75,4% | -0,2 |
-| 80-90% | 31602 | 83,3% | 83,2% | -0,1 |
-| 90-100% | 32 | 92,1% | 93,8% | +1,6 |
+| 0-10% | 4329 | 4,9% | 5,4% | +0,4 |
+| 10-20% | 45175 | 16,1% | 16,3% | +0,1 |
+| 20-30% | 44247 | 24,6% | 25,0% | +0,4 |
+| 30-40% | 40472 | 33,8% | 33,8% | -0,1 |
+| 40-50% | 39277 | 47,6% | 48,0% | +0,5 |
+| 50-60% | 39509 | 52,4% | 52,0% | -0,5 |
+| 60-70% | 40529 | 66,2% | 66,2% | +0,1 |
+| 70-80% | 44127 | 75,4% | 75,0% | -0,4 |
+| 80-90% | 45236 | 83,8% | 83,7% | -0,1 |
+| 90-100% | 714 | 90,8% | 90,1% | -0,7 |
 
 Według rynku (ostatnie kolumny: typy z szansą 80% i więcej):
 
 | grupa | typow | blad_kalibracji_pp | typy_80plus | prognoza_80plus | weszlo_80plus |
 |---|---|---|---|---|---|
-| handicap | 38976 | 1,0 | 2564 | 81,2% | 81,4% |
-| kwarty: handicap | 33408 | 0,9 | 0 | nan% | nan% |
-| kwarty: suma | 33408 | 0,3 | 10896 | 83,2% | 83,1% |
-| połowa: handicap | 27840 | 0,4 | 57 | 80,3% | 84,2% |
-| połowa: suma | 27840 | 0,4 | 5568 | 83,9% | 84,2% |
-| remis po 4 kwartach | 2784 | 0,2 | 0 | nan% | nan% |
-| suma | 38976 | 0,4 | 5597 | 86,2% | 85,8% |
-| suma drużyny | 55680 | 0,2 | 6630 | 81,2% | 80,9% |
-| zwycięzca | 5568 | 1,2 | 322 | 85,0% | 86,3% |
+| handicap | 50638 | 0,9 | 4242 | 82,6% | 82,9% |
+| kwarty: handicap | 43404 | 0,9 | 283 | 80,6% | 77,7% |
+| kwarty: suma | 43404 | 0,4 | 14228 | 84,0% | 84,1% |
+| połowa: handicap | 36170 | 0,5 | 1021 | 81,6% | 81,4% |
+| połowa: suma | 36170 | 0,6 | 7234 | 84,8% | 84,9% |
+| remis po 4 kwartach | 3617 | 0,4 | 0 | nan% | nan% |
+| suma | 50638 | 0,6 | 8591 | 86,1% | 85,5% |
+| suma drużyny | 72340 | 0,5 | 9957 | 82,3% | 82,0% |
+| zwycięzca | 7234 | 1,0 | 394 | 84,9% | 86,8% |
 
 Według ligi i sezonu:
 
 | liga | sezon | typow | blad_kalibracji_pp |
 |---|---|---|---|
+| Euroliga | 2024 | 29070 | 1,4 |
+| Euroliga | 2025 | 36100 | 0,7 |
+| Euroliga | 2026 | 13965 | 1,0 |
 | NBA | 2024 | 116945 | 0,3 |
 | NBA | 2025 | 116945 | 0,3 |
 | NBA | 2026 | 30590 | 1,5 |

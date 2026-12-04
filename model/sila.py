@@ -237,13 +237,17 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
 # ---------------------------------------------------------------- koszykówka
 
 def posiadania(st: dict, dogrywki: int = 0) -> tuple[float, float] | None:
-    """(posiadania w całym meczu, tempo przeliczone na 48 minut) ze statystyk meczu."""
+    """(posiadania w całym meczu, tempo przeliczone na czas regulaminowy) ze statystyk meczu.
+
+    Czas regulaminowy to 48 minut (NBA), chyba że statystyki podają inaczej (`minuty`, np. 40 w Eurolidze).
+    """
     try:
         p = 0.5 * sum(st[f"fga_{s}"] + 0.44 * st[f"fta_{s}"] - st[f"oreb_{s}"] + st[f"straty_{s}"]
                       for s in "ga")
     except (KeyError, TypeError):
         return None
-    return p, p * 48.0 / (48.0 + 5.0 * dogrywki)
+    minuty = float(st.get("minuty", 48))
+    return p, p * minuty / (minuty + 5.0 * dogrywki)
 
 
 def wariancja_posiadania(eff: float, q3: float, q1: float) -> float:
@@ -270,6 +274,7 @@ class PrognozaKosz:
     oddawanie: np.ndarray = field(default_factory=lambda: np.zeros(3))  # ile przewagi wraca w kwartach 2-4
     mnoznik_remisow: float = 1.0
     poprawki: dict = field(default_factory=dict)   # w punktach różnicy; już wliczone w eff_g / eff_a
+    minuty: float = 48.0                           # czas regulaminowy (dogrywka zawsze 5 minut)
 
     def roznica(self) -> float:
         """Oczekiwana różnica punktów (gospodarz minus gość) w czasie regulaminowym."""
@@ -304,6 +309,7 @@ class SilaKosz:
     oddawanie: np.ndarray = field(default_factory=lambda: np.zeros(3))
     mnoznik_remisow: float = 1.0
     wsp_poprawek: dict = field(default_factory=dict)
+    minuty: float = 48.0
 
     def _skala(self) -> float:
         q3 = float(self.q3.mean()) if len(self.q3) else 0.13
@@ -345,7 +351,7 @@ class SilaKosz:
         return PrognozaKosz(
             eff_g=self.mu_eff + dom + wart(self.atak, i) + wart(self.obrona, j) + d,
             eff_a=self.mu_eff - dom + wart(self.atak, j) + wart(self.obrona, i) - d,
-            tempo=tempo, poprawki=skl,
+            tempo=tempo, poprawki=skl, minuty=self.minuty,
             se_eff_g=float(np.sqrt(xg @ self.kow @ xg + dod)),
             se_eff_a=float(np.sqrt(xa @ self.kow @ xa + dod)),
             se_tempo=float(np.sqrt(xt @ self.kow_tempo @ xt + brak * 4.0)),
@@ -413,6 +419,8 @@ def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: fl
     sila = SilaKosz(druzyny, beta[2:2 + n], beta[2 + n:], bt[1:], float(beta[0]), float(beta[1]),
                     float(bt[0]), kow, kow_t, float(np.sqrt(sigma2)), stawka("t3m"), stawka("ftm"),
                     np.bincount(ig, w, n) + np.bincount(ia, w, n), idx)
+    if "minuty" in m:
+        sila.minuty = float(m["minuty"].iloc[-1])
     if poprawki:
         reszta = (m["pkt_g"].to_numpy(dtype=float) - m["pkt_a"].to_numpy(dtype=float)) - (X[:G] @ beta - X[G:] @ beta) * pos
         _ucz_poprawki(sila, m, reszta, tuple(poprawki), kara_poprawek)

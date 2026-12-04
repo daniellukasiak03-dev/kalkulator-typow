@@ -1,0 +1,20 @@
+﻿=== 2026-12-04 08:47 ===
+[pilka] {'Premier League': 129, 'La Liga': 141, 'Bundesliga': 99, 'Serie A': 130, 'Ligue 1': 108, 'Ekstraklasa': 1060}
+[nhl] {'NHL': 24, 'bledy': []}
+[nba] {'NBA': 22, 'boxy': 3, 'bledy': [], 'liczba_bledow': 0}
+[euroliga] {'Euroliga': 147, 'Euroliga terminarz': 233, 'statystyki': 0, 'bledy': [], 'liczba_bledow': 0}
+[terminarz] {'NHL terminarz': 99, 'NBA terminarz': 54, 'NBA kursy': 2, 'Premier League terminarz': 20, 'Premier League kursy': 0, 'La Liga terminarz': 21, 'La Liga kursy': 0, 'Bundesliga terminarz': 19, 'Bundesliga kursy': 2, 'Serie A terminarz': 22, 'Serie A kursy': 0, 'Ligue 1 terminarz': 18, 'Ligue 1 kursy': 0, 'Ekstraklasa terminarz': 0, 'pi┼éka kursy': 0}
+[braki] {'NBA braki': 101, 'NHL braki': 121}
+
+Stan bazy (liga: mecze, ostatni mecz, ostatnie pobranie | mecze w terminarzu):
+  Bundesliga: 1017, 2026-11-29, 2026-12-04T07:47:34Z | 19
+  Ekstraklasa: 1060, 2026-11-30, 2026-12-04T07:47:35Z | 0
+  Euroliga: 1210, 2026-12-03, 2026-12-04T07:47:38Z | 233
+  La Liga: 1281, 2026-12-02, 2026-12-04T07:47:34Z | 21
+  Ligue 1: 1026, 2026-11-29, 2026-12-04T07:47:35Z | 18
+  NBA: 4287, 2026-12-03, 2026-12-04T07:47:37Z | 54
+  NHL: 4643, 2026-12-03, 2026-12-04T07:47:36Z | 99
+  Premier League: 1269, 2026-12-02, 2026-12-04T07:47:33Z | 20
+  Serie A: 1270, 2026-11-30, 2026-12-04T07:47:34Z | 22
+  braki NBA: 101 zawodnik├│w, stan z 2026-12-04
+  braki NHL: 121 zawodnik├│w, stan z 2026-12-04

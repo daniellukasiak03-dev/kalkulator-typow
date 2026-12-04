@@ -69,5 +69,34 @@ def odswiez(con=None, dzis: date | None = None, przerwa: float = 0.12) -> dict:
     return {"NHL": n, "bledy": bledy}
 
 
+def parsuj_terminarz(j: dict, od_dnia: str) -> list[dict]:
+    wynik = []
+    for d in j.get("gameWeek", []):
+        for g in d.get("games", []):
+            if g.get("gameType") not in (2, 3) or g.get("gameState") not in ("FUT", "PRE"):
+                continue
+            if g.get("gameScheduleState", "OK") != "OK" or d["date"] < od_dnia:
+                continue      # przełożone / odwołane: nie udajemy, że się odbędą
+            wynik.append(dict(
+                id=f"nhl:{g['id']}", dyscyplina="hokej", liga="NHL", sezon=int(str(g["season"])[:4]),
+                data=d["date"], start_utc=g.get("startTimeUTC"), gospodarz=g["homeTeam"]["abbrev"],
+                gosc=g["awayTeam"]["abbrev"], neutralny=int(bool(g.get("neutralSite"))), zrodlo=ZRODLO))
+    return wynik
+
+
+def odswiez_terminarz(con=None, dzis: date | None = None, tygodnie: int = 2) -> dict:
+    """Terminarz na najbliższe tygodnie (jedno zapytanie = tydzień)."""
+    con = con or baza.polacz()
+    dzis = dzis or date.today()
+    mecze, start = [], dzis.isoformat()
+    for _ in range(tygodnie):
+        j = pobierz(f"https://api-web.nhle.com/v1/schedule/{start}").json()
+        mecze += parsuj_terminarz(j, dzis.isoformat())
+        start = j.get("nextStartDate")
+        if not start:
+            break
+    return {"NHL terminarz": baza.zapisz_terminarz(con, "NHL", mecze, dzis.isoformat())}
+
+
 if __name__ == "__main__":
     print(odswiez())

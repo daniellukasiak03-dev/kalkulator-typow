@@ -21,6 +21,13 @@ def pobierz(url: str, proby: int = 4, przerwa: float = 1.5, **kw) -> requests.Re
             if r.status_code == 200:
                 return r
             ostatni = f"HTTP {r.status_code}"
+            if r.status_code == 429:    # limit zapytań: czekamy tyle, ile każe serwer (najwyżej minutę)
+                try:
+                    czekaj = min(float(r.headers.get("Retry-After", 15)), 60.0)
+                except ValueError:
+                    czekaj = 15.0
+                time.sleep(czekaj + 1)
+                continue
             if r.status_code in (400, 404):
                 break
         except requests.RequestException as e:  # brak sieci, timeout
