@@ -10,12 +10,12 @@ import sys
 import threading
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from aplikacja import obliczenia
+from aplikacja import obliczenia, zrzut
 from dane import baza, reczne
 from dziennik import archiwum, wpisy
 
@@ -41,7 +41,7 @@ async def _bez_pamieci_przegladarki(request, call_next):
 @app.get("/api/stan")
 def stan():
     con = baza.polacz()
-    return {"ligi": obliczenia.ligi(),
+    return {"ligi": obliczenia.ligi(), "tesseract": zrzut.znajdz_tesseract(baza.konfiguracja()) is not None,
             "ostatnie_pobranie": con.execute("SELECT MAX(pobrano) FROM pobrania").fetchone()[0],
             "odswiezanie": dict(_odsw)}
 
@@ -132,6 +132,26 @@ def reczny_kurs(k: Kurs):
     linia = str(float(k.linia)) if z_linia else "-"
     reczne.ustaw(con, "kurs", f"{k.mecz_id}|{k.rynek}|{k.strona}|{linia}", {"kurs": k.kurs, "zapisano": baza.teraz()})
     return {"ok": True}
+
+
+@app.post("/api/zrzut")
+async def kursy_ze_zrzutu(request: Request, liga: str, gosp: str, gosc: str, data: str | None = None, neutralny: bool = False):
+    """Propozycje kursów z obrazu (treść żądania = plik) albo z tekstu ({"tekst": ...}). Niczego nie zapisuje."""
+    tresc = await request.body()
+    if request.headers.get("content-type", "").startswith("application/json"):
+        import json
+        try:
+            tekst = str(json.loads(tresc).get("tekst") or "")
+        except (ValueError, AttributeError):
+            tekst = ""
+        if not tekst.strip():
+            raise obliczenia.Blad("Wklej tekst z kursami.")
+    else:
+        try:
+            tekst = zrzut.odczytaj(tresc, baza.konfiguracja())
+        except (zrzut.BrakTesseracta, ValueError) as e:
+            raise obliczenia.Blad(str(e)) from None
+    return obliczenia.propozycje_kursow(liga, gosp, gosc, _data(data), neutralny, tekst[:20000])
 
 
 @app.post("/api/reczne/usun")

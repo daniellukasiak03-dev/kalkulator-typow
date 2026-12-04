@@ -49,6 +49,9 @@ kara_poprawek = 300
 # w różnicy nic się nie obroniło, w sumie tak (po 3 kwartach ok. 0,14 niespodzianki zostaje).
 live_przeniesienie = [0.0, 0.25]
 
+[ocr]
+tesseract = ""                 # pełna ścieżka do tesseract.exe; puste = szukaj w zwykłych miejscach
+
 [serwer]
 adres = "0.0.0.0"              # 0.0.0.0 = strona dostępna też z telefonu w sieci domowej; 127.0.0.1 = tylko ten komputer
 port = 8000

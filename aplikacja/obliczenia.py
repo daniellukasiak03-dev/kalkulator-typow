@@ -346,6 +346,18 @@ def linia_zawodnika(liga: str, gosp: str, gosc: str, data: str | None, neutralny
     raise Blad("Nie ma takiego zawodnika w składach tego meczu.")
 
 
+def propozycje_kursow(liga: str, gosp: str, gosc: str, data: str | None, neutralny: bool, tekst: str) -> dict:
+    """Kursy rozpoznane w tekście, każdy z szansą modelu dla dokładnie tego typu. Zapis dopiero po potwierdzeniu."""
+    from aplikacja import zrzut
+    with _blokada:
+        sym = _policz(liga, gosp, gosc, data, neutralny)[0]
+        propozycje = zrzut.rozpoznaj(tekst, sym.dyscyplina)
+        for k in propozycje:
+            t = licz.typ_z_kursu(sym, k)
+            k["typ"] = _typ(sym, t) if t is not None else None
+        return {"tekst": tekst, "propozycje": propozycje}
+
+
 STANY_POZYCJI = ("model", "weszlo", "nie_weszlo", "zwrot")
 
 

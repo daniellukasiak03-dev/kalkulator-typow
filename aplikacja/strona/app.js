@@ -254,6 +254,11 @@ async function widokMecz(nr, parametry) {
       <label class="waski" id="l-linia">Linia<input name="linia" inputmode="decimal" placeholder="np. 2,5"></label>
       <label class="waski">Kurs<input name="kurs" inputmode="decimal" required placeholder="np. 1,85"></label>
       <button>Zapisz kurs</button></form>`;
+    h += `<details style="margin-top:10px" id="sek-zrzut"><summary class="male">Wczytaj kursy ze zrzutu ekranu albo z wklejonego tekstu</summary>
+      <p class="cicho male">Wybierz zrzut ekranu z kursami tego meczu albo wklej tekst skopiowany ze strony bukmachera. Pokażę, co rozpoznałem, a zapiszę tylko to, co zaznaczysz. Rozpoznaję proste zapisy: 1X2, zwycięzcę, sumy i handicapy.</p>
+      <div class="formularz"><label>Zrzut ekranu<input type="file" id="zrzut-plik" accept="image/*"></label>
+        <label style="flex-basis:100%">albo tekst<textarea id="zrzut-tekst" rows="3" style="font:inherit;padding:8px;border:1px solid var(--linia);border-radius:9px;background:var(--karta);color:var(--tekst)"></textarea></label>
+        <button type="button" id="zrzut-czytaj">Rozpoznaj kursy</button></div><div id="zrzut-wynik"></div></details>`;
   } else h += `<p class="cicho male">Kurs można zapisać tylko dla meczu z terminarza.</p>`;
   h += `</details>`;
 
@@ -375,6 +380,31 @@ async function widokMecz(nr, parametry) {
       catch (err) { alert(err.message); }
     };
   }
+  const zc = document.getElementById("zrzut-czytaj");
+  if (zc) zc.onclick = async () => {
+    const cel = document.getElementById("zrzut-wynik"), plik = document.getElementById("zrzut-plik").files[0], tekst = document.getElementById("zrzut-tekst").value;
+    if (!plik && !tekst.trim()) { cel.innerHTML = `<div class="blad">Wybierz plik ze zrzutem albo wklej tekst.</div>`; return; }
+    cel.innerHTML = `<p class="cicho">Czytam…</p>`;
+    try {
+      const odp = await fetch(`/api/zrzut?${parametry}`, tekst.trim() ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tekst }) }
+        : { method: "POST", headers: { "Content-Type": plik.type || "application/octet-stream" }, body: plik });
+      const j = await odp.json();
+      if (!odp.ok) throw new Error(j.blad || `Błąd serwera (${odp.status})`);
+      const P = j.propozycje;
+      cel.innerHTML = (P.length ? `<table>` + P.map((k, i) => `<tr><td style="width:30px"><input type="checkbox" data-prop="${i}" checked></td><td class="liczby"><b>${liczba(k.kurs, 2)}</b></td>
+          <td>${esc(opisKursu(k))}<br><span class="cicho male">odczytane z: ${esc(k.zrodlo)}</span></td><td class="p">${k.typ ? proc(k.typ.p) : "?"}</td></tr>`).join("") + `</table>
+          <p><button type="button" id="zrzut-zapisz">Zapisz zaznaczone kursy</button> <span class="cicho male">Sprawdź każdy wiersz z oryginałem: odczyt bywa błędny.</span></p>`
+        : `<div class="uwaga">Nie rozpoznałem żadnego kursu. Wpisz kursy ręcznie formularzem wyżej.</div>`) +
+        `<details><summary class="male cicho">Odczytany tekst</summary><pre>${esc(j.tekst)}</pre></details>`;
+      const zz = document.getElementById("zrzut-zapisz");
+      if (zz) zz.onclick = async () => {
+        try {
+          for (const el of cel.querySelectorAll("[data-prop]:checked")) { const k = P[+el.dataset.prop]; await api("/api/reczne/kurs", { mecz_id: m.mecz_id, rynek: k.rynek, strona: k.strona, linia: k.linia, kurs: k.kurs }); }
+          sessionStorage.setItem("otwarte", "sek-kursy"); przelicz();
+        } catch (err) { alert(err.message); }
+      };
+    } catch (err) { cel.innerHTML = `<div class="blad">${esc(err.message)}</div>`; }
+  };
   widok.querySelectorAll("[data-usun]").forEach(b => b.onclick = async () => {
     const r = m.reczne[+b.dataset.usun];
     try { await api("/api/reczne/usun", { rodzaj: r.rodzaj, klucz: r.klucz }); przelicz(); } catch (e) { alert(e.message); }

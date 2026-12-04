@@ -3,8 +3,9 @@
 Podajesz mecz, aplikacja liczy szansę każdego typu i pokazuje wszystkie od najwyższej.
 Niczego nie odsiewa i nie poleca. Dyscypliny: koszykówka, hokej, piłka nożna.
 
-**Stan: etap 4 z 5** (model, test na prawdziwych wynikach, pobieranie danych, strona w przeglądarce,
-dziennik typów z kalibracją i bilansem po podatku). Kupon i tryb live powstaną w ostatnim etapie.
+**Stan: etap 5 z 5** (model, test na prawdziwych wynikach, pobieranie danych, strona w przeglądarce,
+dziennik typów z kalibracją i bilansem po podatku, tryb live, kupon z cash-outem, rynki zawodników NBA,
+kursy ze zrzutu ekranu). Z etapu 5 nie ma jeszcze pogody (brak danych w bazie, patrz „Czego nie ma").
 
 ## Start od zera
 
@@ -30,6 +31,11 @@ czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona dzia
   z przedziałem niepewności. Wybór rynku, okresu gry i wyszukiwanie tylko zawężają widok, niczego nie odrzucają.
 - **Ręczne wpisy**: brak zawodnika i kurs dodajesz w widoku meczu; ręczny wpis wygrywa z pobranym, usuwasz go
   w sekcji „Twoje ręczne wpisy". Kurs można zapisać tylko dla meczu z terminarza.
+- **Mecz trwa (tryb live)**: w widoku meczu podajesz część gry, czas i wynik, a wszystkie typy przeliczają się
+  na resztę meczu (opis niżej).
+- **Kupon**: przycisk K przy typie dodaje go do kuponu; zakładka Kupon liczy szansę całości, wypłatę i cash-out.
+- **Rynki zawodników** (NBA): oczekiwane punkty, zbiórki, asysty i trójki oraz szansa dla wpisanej linii.
+- **Kursy ze zrzutu ekranu**: w sekcji Kursy; rozpoznane kursy zapisują się dopiero po zaznaczeniu.
 - **Własny mecz**: dowolna para drużyn z ligi, która jest w bazie.
 - **Dziennik**: twoje typy, trafność, bilans po podatku i kalibracja (opis niżej).
 - **Dane**: stan każdej ligi i przycisk odświeżania (to samo co `odswiez.ps1`).
@@ -58,6 +64,78 @@ Ten sam mecz na tych samych danych daje zawsze te same procenty (stałe ziarno s
   wszystkich typów dla meczów z terminarza zaczynających się w ciągu 36 godzin, a po meczu je rozlicza.
   To sprawdzian na żywo niezależny od twoich wyborów. Typy z jednego meczu zależą od siebie, dlatego obok liczby typów
   pokazana jest liczba meczów. Archiwum rośnie tylko wtedy, gdy dane są odświeżane codziennie.
+
+## Tryb live, kupon i cash-out
+
+**Tryb live.** To, co już się stało, jest stałe; losowana jest tylko reszta meczu z prognozy sprzed meczu.
+Na starcie meczu procenty są takie same jak przed meczem. Podajesz: część gry, czas (piłka: minuta meczu,
+hokej: minuta tercji, koszykówka: ile minut do końca kwarty), wynik i, jeśli chcesz typy na bieżącą część gry,
+wynik z jej początku. Typy już rozstrzygnięte i typy na zakończone części gry znikają z listy.
+Typ zapisany w dzienniku w trybie live dostaje notatkę ze stanem meczu.
+
+Sprawdzian na historii (`python -m sprawdzenie.live`, wynik w `sprawdzenie\live.md`): stan po każdej zakończonej
+części gry, a w NHL także w połowie tercji (z minut goli).
+
+- Błąd kalibracji wynosi zwykle 1-3 pp, w koszykówce po poprawce niżej 0,5-3,4 pp.
+- **Koszykówka**: suma punktów za mało ufała temu, co już padło. Wliczona poprawka z sezonu 2024/25
+  (`live_przeniesienie` w `config.toml`): po trzech kwartach ok. 14% dotychczasowej nadwyżki tempa zostaje do końca.
+  W późniejszych sezonach po poprawce nic nie zostało (nachylenie +0,02 ± 0,04). Dla różnicy punktów nic się nie obroniło.
+- **Hokej, 3. tercja**: sumy nad obecnym wynikiem mylą się o 4-6 pp, a prowadzący wygrywa częściej, niż liczy model
+  (gole do pustej bramki). To znana słabość, niepoprawiona.
+- **Piłka**: prowadzący po 1. połowie wypada w 2. połowie nieco słabiej, niż liczy model (-0,05 ± 0,02 w późniejszych
+  sezonach, w sezonie decyzji poniżej progu), więc poprawki nie ma.
+- W połowie kwarty i połowy sprawdzić się nie da (w danych nie ma minut punktów i goli): tam czas jest po prostu
+  dzielony proporcjonalnie.
+- Tryb live nie zna czerwonych kartek, kar, fauli taktycznych, doliczonego czasu ani dogrywki w toku.
+
+**Kupon.** Typy z jednego meczu liczone są razem na jednej symulacji (zależą od siebie), różne mecze mnożone
+jak niezależne. Typ ze zwrotem liczy się jak kurs 1,00. Kurs kuponu to iloczyn kursów wpisanych przy typach
+albo kurs łączny wpisany z kuponu bukmachera (przy kilku typach z jednego meczu bukmacher podaje własny).
+Kupon pamięta przeglądarka, w której go ułożono (telefon i komputer mają osobne).
+
+**Cash-out.** Wartość kuponu = szansa razy wypłata po podatku, także gdy mecze trwają (podajesz ich stan)
+albo część typów jest już rozstrzygnięta (oznaczasz je ręcznie). Obok oferty bukmachera widać, ile procent tej
+wartości stanowi. Aplikacja nie podpowiada, czy ofertę przyjąć.
+
+## Rynki zawodników (NBA)
+
+Oczekiwana wartość to średnia zawodnika z sezonu, w której nowsze mecze ważą więcej (waga spada o połowę po
+10 meczach), poprawiona o dwie okoliczności, które obroniły się na sezonie 2024/25:
+
+- **braki kolegów**: każde 10 punktów nieobecnych zawodników rotacji to ok. +5% punktów, +3% zbiórek, +4% asyst,
+- **prognoza punktów drużyny** w tym meczu względem jej średniej z 20 meczów.
+
+Gra u siebie i mecz dzień po dniu nie obroniły się, gdy liczyć je razem z powyższymi. Rozrzut wokół oczekiwanej
+wartości jest zmierzony osobno dla każdej statystyki (przy punktach gwiazdy są względnie stabilniejsze niż rezerwowi).
+
+Sprawdzian (`python -m sprawdzenie.zawodnicy`, wynik w `sprawdzenie\zawodnicy.md`), późniejsze sezony, ponad 22 tysiące
+występów: błąd kalibracji punkty 1,2 pp, zbiórki 0,2, asysty 0,3, trójki 0,5, suma P+Z+A 1,1.
+
+Zastrzeżenia:
+
+- Szansa jest **warunkowa: zakłada, że zawodnik zagra w zwykłym wymiarze**. Gdy gra 8+ minut krócej niż zwykle,
+  zdobywa średnio 5,8 pkt mniej od oczekiwań; tego przed meczem nie wiadomo.
+- Test zna prawdziwe składy; aplikacja zna zgłoszone braki i to, kto nie grał w 8 ostatnich meczach drużyny.
+- Zawodnik potrzebuje 8 meczów w sezonie i średnio 15 minut. Na początku sezonu rynków nie ma.
+- Typów zawodników nie da się jeszcze zapisać w dzienniku ani dodać do kuponu.
+- Tylko NBA: Euroliga ma w danych same punkty i minuty, NHL i piłka nie mają statystyk zawodników.
+
+## Kursy ze zrzutu ekranu
+
+W sekcji Kursy wybierasz obraz albo wklejasz tekst skopiowany ze strony bukmachera. Aplikacja pokazuje rozpoznane
+kursy z szansą modelu i wierszem, z którego je odczytała; zapisuje tylko zaznaczone, jako twoje ręczne kursy.
+Rozpoznaje proste zapisy: 1X2, zwycięzca, suma (powyżej / poniżej z linią) i handicap.
+
+Obraz czyta **Tesseract**, osobny darmowy program. Instalacja raz (z polskim językiem):
+
+```powershell
+winget install UB-Mannheim.TesseractOCR
+```
+
+Gdy `tesseract.exe` jest w nietypowym miejscu, wpisz ścieżkę w `config.toml`, sekcja `[ocr]`. Bez Tesseracta działa
+wklejanie tekstu. **Odczyt obrazów nie był sprawdzony na prawdziwych zrzutach** (na komputerze, na którym powstała
+aplikacja, Tesseracta nie było): rozpoznawanie tekstu przetestowane jest tylko na przykładowych zapisach.
+Układy stron bukmacherów różnią się, więc część kursów trzeba będzie wpisać ręcznie.
 
 ## Wiersz poleceń
 
@@ -97,15 +175,18 @@ i ostrzega, gdy są starsze niż 3 dni.
 ```
 model/        silnik: sila.py (siła drużyn), symulacja.py, rynki.py (typy, kombinacje, podatek),
               terminarz.py (mecz dzień po dniu), forma.py (forma z 5 meczów), braki.py (braki zawodników),
-              online.py (współczynniki formy i braków uczone z prognoz sprzed meczu)
+              online.py (współczynniki formy i braków uczone z prognoz sprzed meczu),
+              live.py (mecz w trakcie), zawodnicy.py (rynki zawodników), podroze.py (odległości i strefy czasowe)
 zrodla/       jedno źródło = jeden plik: pilka_csv.py, pilka_espn.py, nhl.py, nba_espn.py, euroliga.py,
               kontuzje_espn.py, wlasne.py (import CSV); odswiez.py uruchamia wszystkie
 dane/         baza.py (SQLite, każda linia ma datę pobrania), reczne.py (ręczne poprawki), kopia.py;
               plik bazy nie trafia do repozytorium
-sprawdzenie/  test_kroczacy.py, raport.py, czynniki.py, strojenie.py; wyniki: raport.md, czynniki.md
+sprawdzenie/  test_kroczacy.py, raport.py, czynniki.py, strojenie.py, live.py, zawodnicy.py;
+              wyniki: raport.md, czynniki.md, live.md, zawodnicy.md
 tests/        pytest: model, parsery źródeł i serwer strony (bez internetu)
 dziennik/     wpisy.py (dziennik typów, rozliczanie, bilans, kalibracja), archiwum.py (prognozy przed meczem)
-aplikacja/    serwer.py (FastAPI), obliczenia.py (liczy mecz raz i pamięta), strona/ (HTML, CSS, JS bez bibliotek)
+aplikacja/    serwer.py (FastAPI), obliczenia.py (liczy mecz raz i pamięta; live, kupon, zawodnicy),
+              zrzut.py (kursy z obrazu lub tekstu), strona/ (HTML, CSS, JS bez bibliotek)
 skrypty/      PowerShell: start, instalacja, odświeżanie, harmonogram, testy, kopia
 config.toml   ustawienia; klucze API (gdy będą potrzebne) w pliku .env poza repozytorium
 licz.py       szanse wszystkich typów dla jednego meczu
@@ -163,6 +244,17 @@ licz.py       szanse wszystkich typów dla jednego meczu
   porównanie z kursami zamknięcia (piłka),
 - `sprawdzenie\czynniki.md`: tabela czynnik, wpływ, liczba meczów, werdykt.
 
+Osobno uruchamiane (trwają kilkanaście minut): `python -m sprawdzenie.live` i `python -m sprawdzenie.zawodnicy`.
+
+**Czynniki z etapu 5** (wszystkie zostały tylko informacją, żaden nie zmienia procentów):
+
+- *Podróże* (NBA, NHL; odległości między miastami): podróż gościa dłuższa o 1000 km to w NBA +0,47 ± 0,25 pkt
+  dla gospodarza, w NHL -0,04 ± 0,04 gola. Kilometry z 7 dni i gra 2+ strefy czasowe od domu: bez efektu.
+- *Zmęczenie* poza meczem dzień po dniu (dni odpoczynku, mecze w 4 i 7 dni, długi wyjazd): bez efektu, zmierzone wcześniej.
+- *Sędzia* (tylko Premier League, bo tylko tam jest w danych): sędzia, u którego dotąd padało więcej goli, niż liczył
+  model, nie zapowiada kolejnych (+0,17 ± 0,20, 550 meczów).
+- *Pogoda*: nie zmierzona, bo w bazie nie ma ani pogody, ani położenia stadionów.
+
 Ustawienia modelu dobrane są tylko na sezonie 2024/25. Sezony 2025/26 i 2026/27 służą do oceny.
 
 ## Co pobiera się samo, co ręcznie, czego nie ma
@@ -202,9 +294,10 @@ do terminarza, dopóki nie pojawi się wynik albo nie dopiszesz nazwy ręcznie
 kursy NHL i Euroligi, przewidywane składy piłkarskie i kontuzje w piłce i Eurolidze, potwierdzony bramkarz
 w hokeju, statystyki live, linie na zawodników.
 
-**Jeszcze nie ma (kolejne etapy):** kupon z kilku typów, wpływ braków poza NBA, wpływ statusu „niepewny",
-pełne nazwy drużyn w NBA, NHL i Eurolidze (strona pokazuje skróty ze źródeł), import własnej ligi ze strony,
-ściąganie prognozy do linii bukmachera, własne ligi koszykarskie (potrzebne statystyki meczu), tryb live.
+**Jeszcze nie ma:** pogoda (trzeba by pobrać położenie stadionów i archiwum pogody), kupon i typy zawodników
+w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
+(strona pokazuje skróty ze źródeł), import własnej ligi ze strony, ściąganie prognozy do linii bukmachera,
+własne ligi koszykarskie (potrzebne statystyki meczu), linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 
@@ -217,6 +310,10 @@ pełne nazwy drużyn w NBA, NHL i Eurolidze (strona pokazuje skróty ze źróde�
 - Ekstraklasa: brak strzałów i połów w danych, więc słabsza ocena siły i brak rynków na połowy w teście.
 - Euroliga: model zaniża sumę punktów średnio o 1,7 (punktów w lidze przybywa z sezonu na sezon, a model
   goni tę zmianę z opóźnieniem). Mniej meczów niż w NBA, więc szersze przedziały. Czynniki jeszcze niewliczone.
-- Hokej: końcówka z wycofanym bramkarzem nie jest jeszcze osobno modelowana.
+- Hokej: końcówka z wycofanym bramkarzem nie jest osobno modelowana. Przed meczem zawyża to pewność handicapów,
+  w trybie live w 3. tercji daje błąd 4-6 pp na sumach nad obecnym wynikiem.
+- Tryb live w środku części gry (poza NHL) nie ma sprawdzianu na danych i nie zna zdarzeń meczu (kartki, kary, faule).
+- Rynki zawodników zakładają zwykłe minuty; największy błąd bierze się z minut, których przed meczem nie znamy.
+- Odczyt zrzutów ekranu nie był sprawdzony na prawdziwych zrzutach.
 - Strzały w NHL: w sezonie 2024/25 nie pomagały, w późniejszych tak. Nierozstrzygnięte, więc nie są wliczone.
-- Rynki zawodników, rożne i kartki: jeszcze nie ma.
+- Rożne i kartki: nie ma takich rynków.
