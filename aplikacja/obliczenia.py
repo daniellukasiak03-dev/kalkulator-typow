@@ -19,6 +19,7 @@ from model import live as mlive
 from model import rynki
 from model import zawodnicy as mz
 from zrodla import pogoda as zpogoda
+from zrodla import wlasne
 
 ROZMIAR_PAMIECI = 12          # tyle ostatnio liczonych meczów trzymamy (symulacja koszykówki to kilka MB)
 OKRESY = {"pilka": ["reg", "1p", "2p"], "hokej": ["reg", "mecz", "t1", "t2", "t3"],
@@ -47,7 +48,7 @@ def wersja_danych(con) -> tuple:
     w = []
     for sql in ("SELECT COUNT(*), MAX(pobrano) FROM mecze", "SELECT COUNT(*), MAX(pobrano) FROM terminarz",
                 "SELECT COUNT(*), MAX(pobrano) FROM braki", "SELECT COUNT(*), MAX(pobrano) FROM kursy",
-                "SELECT COUNT(*), MAX(zapisano) FROM reczne"):
+                "SELECT COUNT(*), MAX(zapisano) FROM reczne", "SELECT COUNT(*), MAX(pobrano) FROM tabele_startowe"):
         w.append(tuple(con.execute(sql).fetchone()))
     w.append((baza.KATALOG / "config.toml").stat().st_mtime)
     return tuple(w)
@@ -481,5 +482,52 @@ def ligi() -> list[dict]:
         wynik.append({"liga": r["liga"], "dyscyplina": r["dyscyplina"], "mecze": r["n"], "ostatni_mecz": r["ostatni"],
                       "pobrano": r["pobrano"], "terminarz": term.get(r["liga"], 0),
                       "braki_dzien": braki.get(r["liga"], (None, 0))[0], "braki": braki.get(r["liga"], (None, 0))[1],
-                      "druzyny": [x[0] for x in dr]})
+                      "druzyny": sorted({x[0] for x in dr} | wlasne.druzyny_ligi(con, r["liga"]))})
+    znane = {w["liga"] for w in wynik}
+    for r in con.execute("SELECT liga, dyscyplina, stan, MAX(pobrano) pobrano FROM tabele_startowe GROUP BY liga").fetchall():
+        if r["liga"] not in znane:      # liga, która ma na razie tylko tabelę startową
+            wynik.append({"liga": r["liga"], "dyscyplina": r["dyscyplina"], "mecze": 0, "ostatni_mecz": r["stan"],
+                          "pobrano": r["pobrano"], "terminarz": term.get(r["liga"], 0), "braki_dzien": None, "braki": 0,
+                          "druzyny": sorted(wlasne.druzyny_ligi(con, r["liga"]))})
+    wlasne_ligi = {r[0] for r in con.execute("SELECT liga FROM tabele_startowe UNION SELECT liga FROM mecze WHERE zrodlo=? "
+                                             "UNION SELECT liga FROM terminarz WHERE zrodlo=?", (wlasne.ZRODLO, wlasne.ZRODLO))}
+    for w in wynik:
+        w["wlasna"] = w["liga"] in wlasne_ligi
     return wynik
+
+
+def tabela(liga: str) -> dict:
+    """Tabela ligi piłkarskiej, a we własnej lidze także mecze czekające na wynik i ostatnio wpisane wyniki."""
+    con = baza.polacz()
+    t = wlasne.tabela(con, liga)
+    if t is None:
+        raise Blad(f"Nie ma ligi „{liga}” w bazie.")
+    if t["dyscyplina"] != "pilka":
+        raise Blad("Tabelę pokazuję tylko dla lig piłkarskich.")
+    dzis = date.today().isoformat()
+    kol = "id, data, start_utc, gospodarz, gosc"
+    t["do_wpisania"] = [dict(r) for r in con.execute(
+        f"SELECT {kol} FROM terminarz WHERE liga=? AND zrodlo=? AND data<=? ORDER BY data, gospodarz", (liga, wlasne.ZRODLO, dzis))]
+    t["nadchodzace"] = con.execute("SELECT COUNT(*) FROM terminarz WHERE liga=? AND data>?", (liga, dzis)).fetchone()[0]
+    t["wpisane"] = [dict(r) for r in con.execute(
+        f"SELECT {kol}, reg_g, reg_a, okresy_g, okresy_a FROM mecze WHERE liga=? AND zrodlo=? ORDER BY data DESC, gospodarz LIMIT 20",
+        (liga, wlasne.ZRODLO))]
+    t["wlasna"] = bool(t["stan_tabeli_startowej"]) or bool(t["do_wpisania"]) or bool(t["wpisane"]) or \
+        con.execute("SELECT 1 FROM terminarz WHERE liga=? AND zrodlo=?", (liga, wlasne.ZRODLO)).fetchone() is not None
+    return t
+
+
+def wpisz_wynik(mecz_id: str, wynik: str, polowa: str | None) -> dict:
+    try:
+        m = wlasne.wpisz_wynik(baza.polacz(), mecz_id, wynik.strip(), (polowa or "").strip() or None)
+    except ValueError as e:
+        raise Blad(f"Nie zapisałem wyniku: {e}.") from None
+    return {"ok": True, "liga": m["liga"]}
+
+
+def cofnij_wynik(mecz_id: str) -> dict:
+    try:
+        wlasne.cofnij_wynik(baza.polacz(), mecz_id)
+    except ValueError as e:
+        raise Blad(f"Nie cofnąłem wyniku: {e}.") from None
+    return {"ok": True}

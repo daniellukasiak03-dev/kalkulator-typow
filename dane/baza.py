@@ -56,6 +56,12 @@ CREATE TABLE IF NOT EXISTS reczne (         -- ręczne poprawki: zawsze wygrywaj
     rodzaj TEXT NOT NULL, klucz TEXT NOT NULL, wartosc TEXT NOT NULL, zapisano TEXT NOT NULL,
     PRIMARY KEY (rodzaj, klucz)
 );
+CREATE TABLE IF NOT EXISTS tabele_startowe (   -- liga bez listy meczów: tabela u siebie / na wyjeździe z dnia `stan`
+    liga TEXT NOT NULL, dyscyplina TEXT NOT NULL, sezon INTEGER NOT NULL, stan TEXT NOT NULL, druzyna TEXT NOT NULL,
+    m_dom INTEGER, z_dom INTEGER, r_dom INTEGER, p_dom INTEGER, gz_dom INTEGER, gs_dom INTEGER,
+    m_wyj INTEGER, z_wyj INTEGER, r_wyj INTEGER, p_wyj INTEGER, gz_wyj INTEGER, gs_wyj INTEGER,
+    pobrano TEXT NOT NULL, PRIMARY KEY (liga, druzyna)
+);
 CREATE TABLE IF NOT EXISTS pobrania (
     zrodlo TEXT NOT NULL, klucz TEXT NOT NULL, pobrano TEXT NOT NULL, status TEXT NOT NULL,
     PRIMARY KEY (zrodlo, klucz)

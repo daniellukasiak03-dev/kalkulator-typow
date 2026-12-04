@@ -10,6 +10,13 @@ from model.sila import posiadania
 from model.terminarz import dzien_po_dniu
 
 
+def tabela_startowa(liga: str, con=None):
+    """Tabela, z której liga wystartowała: (ramka, dzień stanu, dyscyplina) albo None, gdy liga ma zwykłą listę meczów."""
+    con = con or baza.polacz()
+    t = pd.read_sql_query("SELECT * FROM tabele_startowe WHERE liga=? ORDER BY druzyna", con, params=(liga,))
+    return (t, t["stan"].iloc[0], t["dyscyplina"].iloc[0]) if len(t) else None
+
+
 def wczytaj(liga: str, con=None, tylko_zasadniczy: bool = True) -> pd.DataFrame:
     con = con or baza.polacz()
     df = pd.read_sql_query("SELECT * FROM mecze WHERE liga=? ORDER BY data, id", con, params=(liga,))

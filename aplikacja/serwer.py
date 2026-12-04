@@ -114,6 +114,28 @@ def reczny_brak(b: Brak):
     return {"ok": True}
 
 
+class Wynik(BaseModel):
+    mecz_id: str
+    wynik: str | None = None
+    polowa: str | None = None
+    cofnij: bool = False
+
+
+@app.get("/api/tabela")
+def tabela(liga: str):
+    return obliczenia.tabela(liga)
+
+
+@app.post("/api/wynik")
+def wynik(w: Wynik):
+    """Wynik meczu własnej ligi: wpisanie, poprawka albo cofnięcie (mecz wraca do terminarza)."""
+    if w.cofnij:
+        return obliczenia.cofnij_wynik(w.mecz_id)
+    if not w.wynik:
+        raise obliczenia.Blad("Podaj wynik, np. 2:1.")
+    return obliczenia.wpisz_wynik(w.mecz_id, w.wynik, w.polowa)
+
+
 RYNKI_KURSOW = {"1x2": ("1", "X", "2"), "zwyciezca": ("1", "2"), "handicap": ("1", "2"), "suma": ("powyzej", "ponizej")}
 
 

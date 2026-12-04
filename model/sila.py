@@ -160,25 +160,49 @@ class SilaPoisson:
 
 def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float,
                     dogrywki: bool = False, iteracje: int = 40, waga_strzalow: float = 0.0,
-                    poprawki: tuple = (), kara_poprawek: float = 300.0) -> SilaPoisson:
+                    poprawki: tuple = (), kara_poprawek: float = 300.0,
+                    start: pd.DataFrame | None = None, start_dzien: str | None = None) -> SilaPoisson:
     """Dopasowuje siłę drużyn z meczów rozegranych PRZED dniem `dzien`.
+
+    `start`: tabela ligi na dzień `start_dzien` (kolumny druzyna, m_dom, gz_dom, gs_dom, m_wyj, gz_wyj, gs_wyj),
+    gdy nie mamy listy meczów. Z tabeli znamy gole i liczbę meczów, ale nie rywali, więc każdy mecz z tabeli
+    liczymy jak mecz z przeciętną resztą ligi. Mecze z listy do dnia `start_dzien` są wtedy pomijane
+    (są już w tabeli); późniejsze liczą się normalnie.
 
     `waga_strzalow` > 0: siła liczona z mieszanki goli i strzałów (kolumny strz_g / strz_a) przeliczonych
     na gole średnią skutecznością ligi. Strzały są mniej losowe niż gole, więc szybciej pokazują formę.
     """
     m = mecze[mecze["data"] < dzien]
-    druzyny = sorted(set(m["gospodarz"]) | set(m["gosc"]))
+    if start is not None and len(start) and start_dzien < dzien:
+        m = m[m["data"] > start_dzien]
+    else:
+        start = None
+    druzyny = sorted(set(m["gospodarz"]) | set(m["gosc"]) | (set(start["druzyna"]) if start is not None else set()))
     idx = {d: i for i, d in enumerate(druzyny)}
     n = len(druzyny)
-    if len(m) == 0:
+    if len(m) == 0 and start is None:
         return SilaPoisson(druzyny, np.ones(0), np.ones(0), 1.4, 1.2, np.zeros(0), np.zeros(0),
                            np.zeros(0), k, indeks=idx)
     w = wagi_czasu(m["data"], dzien, polowiczny)
-    ig = m["gospodarz"].map(idx).to_numpy()
-    ia = m["gosc"].map(idx).to_numpy()
+    ig = m["gospodarz"].map(idx).to_numpy(dtype=int)
+    ia = m["gosc"].map(idx).to_numpy(dtype=int)
     gg = m["reg_g"].to_numpy(dtype=float)
     ga = m["reg_a"].to_numpy(dtype=float)
-    mu_g, mu_a = float((w * gg).sum() / w.sum()), float((w * ga).sum() / w.sum())
+    t_dom = t_wyj = np.zeros(n)        # tabela startowa: ważone liczby meczów u siebie i na wyjeździe
+    t_za = t_przeciw = np.zeros(n)
+    w_m, gole_g, gole_a = float(w.sum()), float((w * gg).sum()), float((w * ga).sum())
+    if start is not None:
+        ws = float(wagi_czasu(pd.Series([start_dzien]), dzien, polowiczny)[0])
+        it = start["druzyna"].map(idx).to_numpy()
+        kol = {c: np.bincount(it, ws * start[c].to_numpy(dtype=float), n) for c in
+               ("m_dom", "gz_dom", "gs_dom", "m_wyj", "gz_wyj", "gs_wyj")}
+        t_dom, t_wyj = kol["m_dom"], kol["m_wyj"]
+        t_za, t_przeciw = kol["gz_dom"] + kol["gz_wyj"], kol["gs_dom"] + kol["gs_wyj"]
+        w_m += float(t_dom.sum())
+        gole_g += float(kol["gz_dom"].sum())
+        gole_a += float(kol["gs_dom"].sum())
+        w_tab = t_dom + t_wyj > 0
+    mu_g, mu_a = gole_g / w_m, gole_a / w_m
     rozciagnij = False
     sg, sa = gg, ga       # sygnał do oceny siły: gole albo mieszanka goli i strzałów
     if waga_strzalow > 0 and "strz_g" in m and m["strz_g"].notna().any():
@@ -188,15 +212,24 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
         sg = np.where(ma, (1 - waga_strzalow) * gg + waga_strzalow * konw * np.nan_to_num(xg), gg)
         sa = np.where(ma, (1 - waga_strzalow) * ga + waga_strzalow * konw * np.nan_to_num(xa), ga)
         rozciagnij = True
-    za = np.bincount(ig, w * sg, n) + np.bincount(ia, w * sa, n)
-    przeciw = np.bincount(ig, w * sa, n) + np.bincount(ia, w * sg, n)
+    za = np.bincount(ig, w * sg, n) + np.bincount(ia, w * sa, n) + t_za
+    przeciw = np.bincount(ig, w * sa, n) + np.bincount(ia, w * sg, n) + t_przeciw
+
+    def reszta_ligi(x):       # średnia wartość x u pozostałych drużyn z tabeli (rywale z tabeli nie są znani)
+        ile = int(w_tab.sum())
+        return (x[w_tab].sum() - np.where(w_tab, x, 0.0)) / max(ile - 1, 1) if ile > 1 else np.ones(n)
+
     atak, obrona = np.ones(n), np.ones(n)
     for _ in range(iteracje):
         mian = np.bincount(ig, w * mu_g * obrona[ia], n) + np.bincount(ia, w * mu_a * obrona[ig], n)
+        if start is not None:
+            mian = mian + (t_dom * mu_g + t_wyj * mu_a) * reszta_ligi(obrona)
         atak = (za + k) / (mian + k)
         mian = np.bincount(ig, w * mu_a * atak[ia], n) + np.bincount(ia, w * mu_g * atak[ig], n)
+        if start is not None:
+            mian = mian + (t_dom * mu_a + t_wyj * mu_g) * reszta_ligi(atak)
         obrona = (przeciw + k) / (mian + k)
-    if rozciagnij:
+    if rozciagnij and len(m) >= 50:
         # Strzały przeliczane średnią skutecznością ligi spłaszczają różnice między drużynami
         # (dobre drużyny mają też lepszą skuteczność). Wykładnik dobrany na prawdziwych golach to koryguje.
         xg_, xa_ = np.log(atak[ig] * obrona[ia]), np.log(atak[ia] * obrona[ig])
@@ -209,15 +242,15 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
         gam = float(np.clip(gam, 0.8, 1.6))
         atak, obrona = atak ** gam, obrona ** gam
     sila = SilaPoisson(druzyny, atak, obrona, mu_g, mu_a, za, przeciw,
-                       np.bincount(ig, w, n) + np.bincount(ia, w, n), k, indeks=idx)
+                       np.bincount(ig, w, n) + np.bincount(ia, w, n) + t_dom + t_wyj, k, indeks=idx)
     lg, la = mu_g * atak[ig] * obrona[ia], mu_a * atak[ia] * obrona[ig]
-    if poprawki:
+    if poprawki and len(m):
         _ucz_poprawki(sila, m, (gg - ga) - (lg - la), tuple(poprawki), kara_poprawek)
     sila.mnoznik_remisow = _mnoznik_remisow(szansa_remisu_poisson(lg, la), (gg == ga).astype(float), w)
     # udział goli w okresach (połowy / tercje)
     if "okresy_g" in m:
         ma = m["okresy_g"].notna().to_numpy()
-        if ma.any():
+        if ma.sum() >= 30:      # z kilku meczów podział goli na części gry byłby przypadkowy
             okr = np.array([np.add(json.loads(a), json.loads(b)) for a, b in
                             zip(m["okresy_g"][ma], m["okresy_a"][ma])], dtype=float)
             sumy = (w[ma][:, None] * okr).sum(axis=0)
@@ -421,7 +454,7 @@ def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: fl
                     np.bincount(ig, w, n) + np.bincount(ia, w, n), idx)
     if "minuty" in m:
         sila.minuty = float(m["minuty"].iloc[-1])
-    if poprawki:
+    if poprawki and len(m):
         reszta = (m["pkt_g"].to_numpy(dtype=float) - m["pkt_a"].to_numpy(dtype=float)) - (X[:G] @ beta - X[G:] @ beta) * pos
         _ucz_poprawki(sila, m, reszta, tuple(poprawki), kara_poprawek)
     if "kw_g" in m and m["kw_g"].notna().sum() >= 100:

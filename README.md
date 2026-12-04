@@ -36,6 +36,7 @@ czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona dzia
 - **Kupon**: przycisk K przy typie dodaje go do kuponu; zakładka Kupon liczy szansę całości, wypłatę i cash-out.
 - **Rynki zawodników** (NBA): oczekiwane punkty, zbiórki, asysty i trójki oraz szansa dla wpisanej linii.
 - **Kursy ze zrzutu ekranu**: w sekcji Kursy; rozpoznane kursy zapisują się dopiero po zaznaczeniu.
+- **Tabele**: tabele lig piłkarskich; we własnej lidze także wpisywanie wyników.
 - **Własny mecz**: dowolna para drużyn z ligi, która jest w bazie.
 - **Dziennik**: twoje typy, trafność, bilans po podatku i kalibracja (opis niżej).
 - **Dane**: stan każdej ligi i przycisk odświeżania (to samo co `odswiez.ps1`).
@@ -153,6 +154,62 @@ Championship, `N1` Eredivisie, `D2`, `I2`, `SP2`, `F2`, `B1`, `P1`, `SC0`, `T1`,
 (terminarz, kursy, miejsca meczów), potem uruchom odświeżanie i `python -m sprawdzenie.test_kroczacy "Nazwa ligi"`.
 Championship i Eredivisie są dodane; błąd kalibracji w teście: 0,6-1,0 pp i 0,6-2,0 pp, jak w pozostałych ligach.
 
+## Liga bez źródeł: start z tabeli
+
+Dla ligi piłkarskiej, której nie ma w żadnym źródle, wystarczą trzy rzeczy:
+
+1. **Tabela u siebie i na wyjeździe** ze stanem na konkretny dzień (mecze, zwycięstwa, remisy, porażki, gole).
+2. **Terminarz** pozostałych meczów (data, opcjonalnie godzina czasu polskiego, gospodarz, gość).
+3. **Wyniki** wpisywane potem w zakładce **Tabele**: mecz przechodzi do historii, tabela i siła drużyn przeliczają się same.
+   Wpisany wynik można cofnąć (mecz wraca na listę czekających).
+
+Pliki CSV (średnik, przecinek albo tabulator):
+
+```
+druzyna;m_dom;z_dom;r_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;r_wyj;p_wyj;gz_wyj;gs_wyj
+Orzeł;3;3;0;0;9;1;3;2;1;0;6;3
+```
+
+```
+data;godzina;gospodarz;gosc
+2026-12-12;15:00;Orzeł;Sokół
+```
+
+```powershell
+.\.venv\Scripts\python.exe -m zrodla.wlasne tabela.csv --liga "IV liga" --dyscyplina pilka --tabela 2026-12-01
+```
+
+```powershell
+.\.venv\Scripts\python.exe -m zrodla.wlasne terminarz.csv --liga "IV liga" --dyscyplina pilka --terminarz
+```
+
+Tabela z pomyłką nie zostanie zapisana: gole strzelone u siebie muszą się równać golom straconym na wyjeździe,
+tak samo zwycięstwa, remisy i liczba meczów. Terminarz odrzuca nazwę drużyny, której nie ma w tabeli.
+
+**Jak to liczy.** Z tabeli model zna gole i liczbę meczów każdej drużyny u siebie i na wyjeździe, ale nie zna rywali,
+więc każdy mecz z tabeli traktuje jak mecz z przeciętną resztą ligi. Wyniki wpisane po dniu tabeli liczą się
+normalnie (z rywalem i datą). Mecze sprzed dnia tabeli nie liczą się drugi raz.
+
+**Ile się traci** (`python -m sprawdzenie.tabela_start`, wynik w `sprawdzenie\tabela_start.md`): na siedmiu ligach
+z pełnymi danymi, sezony 2024/25 i 2025/26, udawałem ligę z samą tabelą po 1/4 i po 1/2 sezonu i prognozowałem resztę.
+
+| | Logloss 1X2 | Trafność faworyta |
+|---|---|---|
+| pełna historia meczów | 1,001 - 1,005 | 50,6 - 50,9% |
+| sama tabela + późniejsze wyniki | 1,012 - 1,013 | 50,0 - 50,4% |
+| bez wiedzy o drużynach | 1,076 - 1,078 | 42,1 - 42,9% |
+
+Tabela daje więc większość tego, co pełna historia. Błąd kalibracji jest taki sam (2,2 - 2,3 pp w tym sprawdzianie).
+To sprawdzian na dużych ligach: w lidze niszowej może być inaczej (większe różnice między drużynami, częstsze
+zmiany składów), a **kalibracji samej ligi niszowej nie da się sprawdzić**, bo nie ma jej historii. Aplikacja
+ostrzega o tym przy każdym meczu takiej ligi.
+
+Ograniczenia: tylko piłka (tabela hokejowa miesza gole z dogrywek i karnych z regulaminowymi; hokej wymaga listy
+wyników); typy na połowy dopiero od 30 meczów z wpisanym wynikiem do przerwy; bez kursów, braków i pogody
+(kursy wpisujesz ręcznie albo ze zrzutu); tabela nie stosuje meczów bezpośrednich przy równej liczbie punktów.
+
+Zakładka **Tabele** pokazuje też tabele wszystkich pobieranych lig piłkarskich (ogółem, u siebie, na wyjeździe).
+
 ## Wiersz poleceń
 
 Liczenie meczu (gospodarz pierwszy; wystarczy fragment nazwy):
@@ -175,6 +232,7 @@ Pozostałe polecenia:
 | Codzienne odświeżanie w Harmonogramie zadań | `.\skrypty\harmonogram.ps1 -Godzina 07:30` |
 | Odświeżenie jednego źródła | `.\skrypty\odswiez.ps1 nhl` (pilka / nhl / nba / euroliga / terminarz / braki / pogoda / prognozy) |
 | Własna liga z pliku | `.\.venv\Scripts\python.exe -m zrodla.wlasne wyniki.csv --liga "III liga" --dyscyplina pilka` |
+| Liga z tabeli i terminarz | `-m zrodla.wlasne tabela.csv --liga ... --tabela 2026-12-01` oraz `... terminarz.csv --terminarz` (opis wyżej) |
 | Własna liga wklejona | to samo z `--wklej` zamiast pliku (wklej wiersze, zakończ Ctrl+Z i Enter) |
 | Ręczna poprawka braku | `.\.venv\Scripts\python.exe -m dane.reczne brak NBA BOS "Jayson Tatum" "nie gra"` |
 | Ręczny kurs | `.\.venv\Scripts\python.exe -m dane.reczne kurs <id meczu> suma powyzej 215.5 1.85` |

@@ -20,7 +20,7 @@ from model import online
 from model.sila import dopasuj_kosz, dopasuj_poisson
 from model.symulacja import symuluj_kosz, symuluj_poisson
 from model.terminarz import gral_wczoraj
-from sprawdzenie.dane_testowe import wczytaj
+from sprawdzenie.dane_testowe import tabela_startowa, wczytaj
 
 NAZWY_POPRAWEK = {"b2b": "mecz dzień po dniu", "forma": "forma z 5 meczów", "braki": "braki zawodników"}
 _stany: dict = {}      # (liga, ustawienia, stan danych) -> stan poprawek uczonych na bieżąco
@@ -80,15 +80,16 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
     cfg = baza.konfiguracja()
     wszystkie = wczytaj(liga, tylko_zasadniczy=False)
     df = wszystkie[wszystkie["typ"] == "zasadniczy"].reset_index(drop=True)
-    if df.empty:
+    start = tabela_startowa(liga)
+    if df.empty and start is None:
         raise SystemExit(f"Brak ligi „{liga}\" w bazie. Najpierw pobierz dane (skrypty/odswiez.ps1).")
-    dysc = df["dyscyplina"].iloc[0]
+    dysc = df["dyscyplina"].iloc[0] if len(df) else start[2]
     par = baza.parametry_modelu(cfg, dysc, liga)
     jutro = (date.today() + timedelta(days=1)).isoformat()
     poprawki = tuple(par.get("poprawki", ()))
     popr = dict(poprawki=tuple(x for x in poprawki if x not in online.CECHY), kara_poprawek=par.get("kara_poprawek", 300.0))
     ostatni_sezon = df[df["sezon"] == df["sezon"].max()]
-    druzyny = sorted(set(ostatni_sezon["gospodarz"]) | set(ostatni_sezon["gosc"]))
+    druzyny = sorted(set(ostatni_sezon["gospodarz"]) | set(ostatni_sezon["gosc"]) | (set(start[0]["druzyna"]) if start else set()))
     gosp, gosc = znajdz_druzyne(gosp, druzyny), znajdz_druzyne(gosc, druzyny)
     con = baza.polacz()
     info = {"mecz_id": None, "start_utc": None}
@@ -104,9 +105,15 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
         sila = dopasuj_kosz(df, jutro, par["polowiczny_czas_dni"], par["grzbiet"], **popr)
     else:
         sila = dopasuj_poisson(df, jutro, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej",
-                               waga_strzalow=par.get("waga_strzalow", 0.0), **popr)
+                               waga_strzalow=par.get("waga_strzalow", 0.0), **popr,
+                               **(dict(start=start[0], start_dzien=start[1]) if start else {}))
     ostrz = []
-    ostatnia = wszystkie["data"].max()
+    ostatnia = max([d for d in (wszystkie["data"].max() if len(wszystkie) else None, start[1] if start else None) if d])
+    if start:
+        po = int((df["data"] > start[1]).sum())
+        ostrz.append(f"Liga startuje z tabeli z dnia {start[1]} (potem wpisano {po} wyników). Z tabeli model zna gole u siebie "
+                     "i na wyjeździe, ale nie zna rywali ani kolejności meczów, więc nie widzi formy. "
+                     "Kalibracji tej ligi nie da się sprawdzić na jej historii.")
     b2b = 0.0
     if "b2b" in poprawki:
         wczoraj = (date.fromisoformat(data_meczu) - timedelta(days=1)).isoformat()
@@ -158,7 +165,7 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
             ostrz.append(f"Mało danych o drużynie {nazwa} (ważona liczba meczów {ile:.1f}): "
                          "prognoza opiera się głównie na średniej ligi.")
     if sym.dyscyplina != "koszykowka" and not rynki.ma_okres(sym, "1p" if dysc == "pilka" else "t1"):
-        ostrz.append("W danych tej ligi nie ma wyników części gry: typów na połowy lub tercje nie liczę.")
+        ostrz.append("W danych tej ligi nie ma wyników części gry (albo jest ich mniej niż 30): typów na połowy lub tercje nie liczę.")
     if info["braki_wliczone"]:
         ostrz.append("Wliczone są tylko braki ze statusem „nie gra”. Status „niepewny” i kursy nie zmieniają procentów.")
     else:
