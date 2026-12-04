@@ -9,3 +9,4 @@ dane/prognozy_*.csv
 .env
 dane/odswiez.log
 dane/live_*.csv
+dane/tabela_start.csv
