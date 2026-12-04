@@ -34,6 +34,11 @@ Już wliczone do procentów (w tabeli widać dla nich tylko to, co zostało po w
 | NBA | Gość: 3. lub dalszy mecz wyjazdu z rzędu | średnia reszta w meczach z czynnikiem | -0,29 ± 0,50 | +1,17 ± 0,67 | 788 | tylko informacja |
 | NBA | Gospodarz: pierwszy mecz u siebie po 4+ wyjazdach | średnia reszta w meczach z czynnikiem | -1,51 ± 0,98 | -0,67 ± 1,17 | 223 | tylko informacja |
 | NBA | Wysokość (mecz w Denver / Utah) | średnia reszta w meczach z czynnikiem | -0,70 ± 1,08 | +2,77 ± 1,54 | 184 | tylko informacja |
+| NBA | Podróż na mecz: gość minus gospodarz (od poprzedniego meczu, do 4 dni wstecz) | na 1000 km różnicy | +0,47 ± 0,25 | +0,69 ± 0,33 | 2638 | tylko informacja |
+| NBA | Kilometry z ostatnich 7 dni: gość minus gospodarz | na 1000 km różnicy | +0,14 ± 0,11 | +0,05 ± 0,15 | 2726 | tylko informacja |
+| NBA | Gość gra 2+ strefy czasowe na wschód od swojego miasta | średnia reszta w meczach z czynnikiem | +0,58 ± 0,72 | -0,53 ± 0,93 | 384 | tylko informacja |
+| NBA | Gość gra 2+ strefy czasowe na zachód od swojego miasta | średnia reszta w meczach z czynnikiem | +0,64 ± 0,75 | +0,17 ± 0,93 | 391 | tylko informacja |
+| NBA | Gość po podróży ponad 1500 km i dzień po dniu | średnia reszta w meczach z czynnikiem | -0,50 ± 2,09 | -0,58 ± 2,87 | 53 | tylko informacja |
 | NBA | Braki zawodników rotacji (gospodarz minus gość) | na 1 pkt średniej zdobyczy zawodników, którzy grają ponad to, co model już zna | +0,03 ± 0,01 | +0,02 ± 0,01 | 2552 | BRONI SIĘ |
 | NBA | Mecz bezpośredni z tego sezonu | na 1 pkt/gol niespodzianki w poprzednim meczu | +0,00 ± 0,02 | -0,01 ± 0,03 | 1680 | tylko informacja |
 | NBA | Forma z 5 meczów ponad to, co widzi model | na 1 pkt/gol średniej niespodzianki | +0,00 ± 0,03 | -0,09 ± 0,04 | 2671 | tylko informacja |
@@ -47,12 +52,18 @@ Już wliczone do procentów (w tabeli widać dla nich tylko to, co zostało po w
 | NHL | Gość: 3. lub dalszy mecz wyjazdu z rzędu | średnia reszta w meczach z czynnikiem | -0,03 ± 0,08 | +0,10 ± 0,08 | 978 | tylko informacja |
 | NHL | Gospodarz: pierwszy mecz u siebie po 4+ wyjazdach | średnia reszta w meczach z czynnikiem | +0,03 ± 0,15 | -0,02 ± 0,13 | 281 | tylko informacja |
 | NHL | Wysokość (mecz w Denver / Utah) | średnia reszta w meczach z czynnikiem | +0,15 ± 0,18 | +0,04 ± 0,17 | 189 | tylko informacja |
+| NHL | Podróż na mecz: gość minus gospodarz (od poprzedniego meczu, do 4 dni wstecz) | na 1000 km różnicy | -0,04 ± 0,04 | -0,02 ± 0,04 | 2873 | tylko informacja |
+| NHL | Kilometry z ostatnich 7 dni: gość minus gospodarz | na 1000 km różnicy | -0,04 ± 0,02 | -0,01 ± 0,02 | 3009 | tylko informacja |
+| NHL | Gość gra 2+ strefy czasowe na wschód od swojego miasta | średnia reszta w meczach z czynnikiem | +0,03 ± 0,11 | -0,01 ± 0,11 | 509 | tylko informacja |
+| NHL | Gość gra 2+ strefy czasowe na zachód od swojego miasta | średnia reszta w meczach z czynnikiem | -0,12 ± 0,11 | +0,11 ± 0,10 | 495 | tylko informacja |
+| NHL | Gość po podróży ponad 1500 km i dzień po dniu | średnia reszta w meczach z czynnikiem | za mało danych | za mało danych | 6 | tylko informacja |
 | NHL | Mecz bezpośredni z tego sezonu | na 1 pkt/gol niespodzianki w poprzednim meczu | +0,00 ± 0,02 | +0,02 ± 0,02 | 1742 | tylko informacja |
 | NHL | Forma z 5 meczów ponad to, co widzi model | na 1 pkt/gol średniej niespodzianki | +0,02 ± 0,03 | +0,02 ± 0,03 | 2933 | tylko informacja |
 | NHL | Przewaga strzałów z 10 meczów (w piłce: celnych) | na 1 strzał różnicy na mecz | +0,03 ± 0,01 | +0,00 ± 0,01 | 3058 | BRONI SIĘ |
 | NHL | Atut własnego obiektu osobno dla drużyny | korelacja sezon do sezonu (0 = brak powtarzalności); liczba = pary sezonów drużyn | +0,16 ± 0,13 | za mało danych | 64 | tylko informacja |
 | piłka (wszystkie ligi) | Różnica dni odpoczynku (tylko mecze ligowe) | na 1 dzień różnicy | -0,03 ± 0,03 | -0,02 ± 0,03 | 4825 | tylko informacja |
 | piłka (wszystkie ligi) | Gospodarz grał 3 dni temu lub mniej, gość nie | średnia reszta w meczach z czynnikiem | -0,03 ± 0,13 | +0,11 ± 0,15 | 126 | tylko informacja |
+| piłka (wszystkie ligi) | Sędzia: średnia niespodzianka sumy goli w jego wcześniejszych meczach (tylko Premier League) | na 1 gol średniej z co najmniej 15 meczów sędziego | +0,24 ± 0,20 | +0,17 ± 0,20 | 550 | tylko informacja |
 | piłka (wszystkie ligi) | Mecz bezpośredni z tego sezonu | na 1 pkt/gol niespodzianki w poprzednim meczu | +0,03 ± 0,02 | -0,01 ± 0,02 | 2060 | tylko informacja |
 | piłka (wszystkie ligi) | Forma z 5 meczów ponad to, co widzi model | na 1 pkt/gol średniej niespodzianki | +0,00 ± 0,02 | +0,00 ± 0,02 | 4608 | tylko informacja |
 | piłka (wszystkie ligi) | Przewaga strzałów z 10 meczów (w piłce: celnych) | na 1 strzał różnicy na mecz | -0,01 ± 0,01 | +0,01 ± 0,01 | 3954 | tylko informacja |

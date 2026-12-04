@@ -8,3 +8,4 @@ dane/surowe/
 dane/prognozy_*.csv
 .env
 dane/odswiez.log
+dane/live_*.csv

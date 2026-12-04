@@ -17,6 +17,7 @@ import pandas as pd
 from dane import baza
 from model import online
 from model.braki import Sklady
+from model.podroze import MIASTA, odleglosc_km
 from sprawdzenie.dane_testowe import wczytaj
 
 PROG_T = 2.5
@@ -39,9 +40,38 @@ def cechy_terminarza(liga: str, mecze_testu: pd.DataFrame) -> pd.DataFrame:
     pary = {}                         # (sezon, para drużyn) -> (gospodarz, reszta)
     sklady = online.sklady_meczow(baza.polacz(), liga) if len(wszystkie) and wszystkie["dyscyplina"].iloc[0] == "koszykowka" else {}
     rotacje = Sklady(miara="punkty")
+    reszta_sumy = {r.id: (r.real_g + r.real_a) - (r.prog_g + r.prog_a) for r in mecze_testu.itertuples()}
+    miasta = MIASTA.get(liga, {})
+    gdzie = {}                        # drużyna -> [(data, miasto ostatniego meczu albo None)]
+    sedziowie = defaultdict(list)     # sędzia -> niespodzianki sumy goli w jego dotychczasowych meczach
     wiersze = []
     for w in wszystkie.itertuples():
         c = {"id": w.id}
+        # podróże (NBA, NHL): skąd drużyna przyjeżdża i ile stref czasowych dzieli ją od własnego miasta
+        tu = miasta.get(w.gospodarz) if not w.neutralny else None
+        for strona, dr in (("g", w.gospodarz), ("a", w.gosc)):
+            trasa = gdzie.setdefault(dr, [])
+            poprz = trasa[-1][1] if trasa and _dni(trasa[-1][0], w.data) <= 4 else None
+            c[f"km_{strona}"] = odleglosc_km(poprz, tu) / 1000.0 if poprz and tu else np.nan
+            km7, skad, znane = 0.0, None, bool(tu) and bool(trasa)
+            for dzien, m_ in trasa[-6:] + [(w.data, tu)]:
+                if _dni(dzien, w.data) > 7:
+                    skad = m_
+                    continue
+                if m_ is None or skad is None:
+                    znane = znane and (skad is None and m_ is not None)
+                else:
+                    km7 += odleglosc_km(skad, m_) / 1000.0
+                skad = m_
+            c[f"km7_{strona}"] = km7 if znane else np.nan
+            dom = miasta.get(dr)
+            c[f"strefy_{strona}"] = float(tu[2] - dom[2]) if tu and dom else np.nan     # plus = mecz na wschód od domu
+            trasa.append((w.data, tu))
+        sedzia = w.staty_d.get("sedzia")
+        hist = sedziowie[sedzia] if sedzia else []
+        c["sedzia_suma"] = float(np.mean(hist)) if len(hist) >= 15 else np.nan
+        if sedzia and w.id in reszta_sumy:
+            hist.append(reszta_sumy[w.id])
         for strona, dr in (("g", w.gospodarz), ("a", w.gosc)):
             h = historia[dr]
             c[f"odp_{strona}"] = min(_dni(h[-1][0], w.data), 7) if h else np.nan
@@ -139,9 +169,19 @@ def zmierz(m: pd.DataFrame) -> list[dict]:
         grupa("Gospodarz: pierwszy mecz u siebie po 4+ wyjazdach", m.seria_wyj_g >= 4)
         grupa("Wysokość (mecz w Denver / Utah)",
               [g in WYSOKOSC.get(liga, set()) for g, liga in zip(m.gospodarz, m.liga)])
+        if m.km_a.notna().any():
+            liniowy("Podróż na mecz: gość minus gospodarz (od poprzedniego meczu, do 4 dni wstecz)", m.km_a - m.km_g,
+                    "na 1000 km różnicy")
+            liniowy("Kilometry z ostatnich 7 dni: gość minus gospodarz", m.km7_a - m.km7_g, "na 1000 km różnicy")
+            grupa("Gość gra 2+ strefy czasowe na wschód od swojego miasta", m.strefy_a >= 2)
+            grupa("Gość gra 2+ strefy czasowe na zachód od swojego miasta", m.strefy_a <= -2)
+            grupa("Gość po podróży ponad 1500 km i dzień po dniu", (m.km_a > 1.5) & (m.b2b_a == 1))
     else:
         liniowy("Różnica dni odpoczynku (tylko mecze ligowe)", m.odp_g - m.odp_a, "na 1 dzień różnicy")
         grupa("Gospodarz grał 3 dni temu lub mniej, gość nie", (m.odp_g <= 3) & (m.odp_a > 3))
+        if m.sedzia_suma.notna().any():
+            liniowy("Sędzia: średnia niespodzianka sumy goli w jego wcześniejszych meczach (tylko Premier League)",
+                    m.sedzia_suma, "na 1 gol średniej z co najmniej 15 meczów sędziego")
     if dysc == "koszykowka" and m.braki_r.notna().any():
         liniowy("Braki zawodników rotacji (gospodarz minus gość)", m.braki_r,
                 "na 1 pkt średniej zdobyczy zawodników, którzy grają ponad to, co model już zna")

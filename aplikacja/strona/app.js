@@ -93,7 +93,13 @@ const STRONY = { "1x2": [["1", "1"], ["X", "X"], ["2", "2"]], zwyciezca: [["1", 
   handicap: [["1", "1 (gospodarz)"], ["2", "2 (gość)"]], suma: [["powyzej", "powyżej"], ["ponizej", "poniżej"]] };
 
 const przyciskZapisu = (t, kurs, buk) => t && t.p != null ? `<button class="plus" title="Zapisz typ w dzienniku" aria-label="Zapisz typ w dzienniku"
-  data-zapisz="${esc(t.kod)}" data-nazwa="${esc(t.nazwa)}" data-p="${t.p}" data-kurs="${kurs ?? ""}" data-buk="${esc(buk ?? "")}">+</button>` : "";
+  data-zapisz="${esc(t.kod)}" data-nazwa="${esc(t.nazwa)}" data-p="${t.p}" data-kurs="${kurs ?? ""}" data-buk="${esc(buk ?? "")}">+</button><button class="plus"
+  title="Dodaj typ do kuponu" aria-label="Dodaj typ do kuponu" data-kupon="${esc(t.kod)}" data-nazwa="${esc(t.nazwa)}" data-kurs="${buk === "ręcznie" ? kurs ?? "" : ""}">K</button>` : "";
+
+// ---------- kupon (pamiętany w przeglądarce) ----------
+const kuponStan = () => { try { return JSON.parse(localStorage.getItem("kupon")) || { pozycje: [] }; } catch (e) { return { pozycje: [] }; } };
+const kuponZapisz = k => { localStorage.setItem("kupon", JSON.stringify(k)); kuponLicznik(); };
+function kuponLicznik() { const n = kuponStan().pozycje.length; document.getElementById("kupon-ile").textContent = n ? ` (${n})` : ""; }
 function wierszTypu(t) {
   const zwrot = t.p_zwrot > 0.005 ? ` <span class="cicho male">(zwrot ${proc(t.p_zwrot, 0)})</span>` : "";
   return `<tr class="typ"><td class="p" style="--ile:${t.p == null ? 0 : (t.p * 100).toFixed(1)}%">${proc(t.p)}</td>
@@ -139,13 +145,22 @@ oknoF.onsubmit = async e => {
 };
 let biezacyMecz = null;
 widok.addEventListener("click", e => {
+  const k = e.target.closest("[data-kupon]");
+  if (k && biezacyMecz) {
+    const m = biezacyMecz.m, q = Object.fromEntries(new URLSearchParams(biezacyMecz.parametry)), kupon = kuponStan();
+    if (kupon.pozycje.some(z => z.liga === q.liga && z.gosp === q.gosp && z.gosc === q.gosc && (z.data || "") === (q.data || "") && z.kod === k.dataset.kupon)) { k.textContent = "✓"; return; }
+    kupon.pozycje.push({ liga: q.liga, gosp: q.gosp, gosc: q.gosc, data: q.data || null, neutralny: !!q.neutralny, kod: k.dataset.kupon,
+      nazwa: k.dataset.nazwa, mecz: `${m.gospodarz} – ${m.gosc}`, kurs: naLiczbe(k.dataset.kurs), live: q.live || null, stan: "model" });
+    kuponZapisz(kupon); k.textContent = "✓"; k.disabled = true;
+    return;
+  }
   const b = e.target.closest("[data-zapisz]");
   if (!b || !biezacyMecz) return;
   const m = biezacyMecz.m, q = Object.fromEntries(new URLSearchParams(biezacyMecz.parametry));
   const obcy = b.dataset.buk && b.dataset.buk !== "ręcznie";
   otworzOkno(b.dataset.nazwa, `${m.gospodarz} – ${m.gosc} · szansa modelu ${proc(+b.dataset.p)}` + (obcy ? ` · kurs z ${b.dataset.buk}: wpisz kurs swojego bukmachera` : ""),
     { kurs: obcy ? null : (b.dataset.kurs || null) }, async dane => {
-      await api("/api/dziennik", { liga: q.liga, gosp: q.gosp, gosc: q.gosc, data: q.data || null, neutralny: !!q.neutralny, kod: b.dataset.zapisz, ...dane });
+      await api("/api/dziennik", { liga: q.liga, gosp: q.gosp, gosc: q.gosc, data: q.data || null, neutralny: !!q.neutralny, kod: b.dataset.zapisz, live: q.live || null, ...dane });
       b.textContent = "✓"; b.disabled = true;
     });
 });
@@ -183,11 +198,27 @@ async function widokMecz(nr, parametry) {
       <div><b>${zeZnakiem(m.prognoza.roznica)}</b><span>różnica (plus = gospodarz)</span></div>
     </div>
     <p class="cicho male">Wyniki w bazie do ${esc(m.dane_do)} · ${m.symulacji.toLocaleString("pl-PL")} symulacji${m.poprawki.map(p => ` · wliczone: ${esc(p.nazwa)} ${zeZnakiem(p.wartosc, 2)}`).join("")}</p>`;
-  h += m.ostrzezenia.map(o => `<div class="uwaga">${esc(o)}</div>`).join("");
+  const L = m.live, zap = L ? L.zapis.split(",") : [];
+  if (L) h += `<div class="live"><b>Mecz trwa: ${esc(L.opis)}.</b> Prognoza i wszystkie procenty niżej dotyczą końcowego wyniku przy tym stanie.
+      <span class="cicho male">Przed meczem prognoza była ${liczba(L.przed_meczem.gospodarz)} : ${liczba(L.przed_meczem.gosc)}.</span></div>
+    <div class="uwaga">${esc(L.uwaga)}${L.bez_podzialu ? " Nie podano wyniku z początku tej części gry, więc typów na samą bieżącą część nie liczę." : ""}</div>`;
+  else h += m.ostrzezenia.map(o => `<div class="uwaga">${esc(o)}</div>`).join("");
+  const czasLive = m.dyscyplina === "pilka" ? ["Minuta meczu", "np. 67"] : m.dyscyplina === "hokej" ? ["Minuta tercji", "np. 12"] : ["Do końca kwarty (min)", "np. 4,5"];
+  const czasWpisany = !L ? "" : m.dyscyplina === "pilka" ? +zap[1] + (zap[0] === "2" ? 45 : 0) : m.dyscyplina === "hokej" ? +zap[1] : Math.round((m.minut_czesci - zap[1]) * 100) / 100;
+  h += `<details class="karta" id="sek-live" ${L ? "open" : ""}><summary>Mecz trwa (tryb live)</summary>
+    <p class="cicho male">Podaj stan meczu, a policzę szanse wszystkich typów dla reszty gry. W przerwie wybierz następną część gry i wpisz czas 0${m.dyscyplina === "koszykowka" ? ` (czyli ${liczba(m.minut_czesci, 0)} minut do końca kwarty)` : m.dyscyplina === "pilka" ? " (dla 2. połowy: minuta 45)" : ""}.</p>
+    <form class="formularz" id="f-live">
+      <label>Część gry<select name="czesc">${m.czesci.map((c, i) => `<option value="${i + 1}" ${zap[0] == i + 1 ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+      <label class="waski">${czasLive[0]}<input name="czas" inputmode="decimal" required placeholder="${czasLive[1]}" value="${String(czasWpisany).replace(".", ",")}"></label>
+      <label class="waski">Wynik teraz<input name="wynik" required placeholder="np. 1:0" value="${L ? `${zap[2]}:${zap[3]}` : ""}" autocomplete="off"></label>
+      <label class="waski">Wynik na początku tej części<input name="przed" placeholder="niewymagany" value="${L && zap[4] !== undefined && zap[4] !== "" ? `${zap[4]}:${zap[5]}` : ""}" autocomplete="off"></label>
+      <button>Policz na żywo</button>${L ? `<button type="button" class="drugi" id="live-wylacz">Wróć do prognozy sprzed meczu</button>` : ""}</form>
+    <div class="blad" id="live-blad" hidden></div></details>`;
+  if (L) { m.braki.gospodarz.lista = []; m.braki.gosc.lista = []; }
 
   // braki
   const ileBrakow = m.braki.gospodarz.lista.length + m.braki.gosc.lista.length;
-  h += `<details class="karta" id="sek-braki"><summary>Braki zawodników (${ileBrakow})</summary>
+  h += `<details class="karta" id="sek-braki" ${L ? "hidden" : ""}><summary>Braki zawodników (${ileBrakow})</summary>
     <p class="cicho male">${m.braki_wliczone
       ? "Status „nie gra” u zawodnika z rotacji zmienia procenty: obok widać, o ile punktów różnicy drużyna jest przez to słabsza względem tego, co model już zna (zawodnik nieobecny od dawna jest już w ocenie drużyny, więc daje niewiele). Status „niepewny” nie jest wliczany: jeśli wiesz, że nie zagra, zmień go na „nie gra”."
       : "Informacja. W tej lidze braki nie zmieniają procentów, bo ich wpływu nie da się obronić na danych."} Twój wpis wygrywa z pobranym.</p>`;
@@ -208,7 +239,7 @@ async function widokMecz(nr, parametry) {
       <button>Dodaj</button></form></details>`;
 
   // kursy
-  h += `<details class="karta" id="sek-kursy" ${m.kursy.length ? "open" : ""}><summary>Kursy (${m.kursy.length})</summary>`;
+  h += `<details class="karta" id="sek-kursy" ${L ? "hidden" : ""} ${m.kursy.length ? "open" : ""}><summary>Kursy (${m.kursy.length})</summary>`;
   if (m.kursy.length) {
     h += `<p class="cicho male">Obok kursu szansa modelu dla dokładnie tego typu. Kursy nie zmieniają procentów.</p><div class="przewin"><table>
       <tr><th>Szansa</th><th>Kurs</th><th>Typ</th><th>Skąd</th><th></th></tr>` + m.kursy.map(k => `<tr>
@@ -235,6 +266,9 @@ async function widokMecz(nr, parametry) {
       <label class="waski">Linia<input name="linia" inputmode="decimal" required placeholder="np. -1,5"></label>
       <button>Policz</button></form><div id="linia-wynik"></div></details>`;
 
+  // rynki zawodników (wczytywane dopiero po otwarciu)
+  if (m.dyscyplina === "koszykowka" && !L) h += `<details class="karta" id="sek-zawodnicy"><summary>Rynki zawodników</summary><div id="zawodnicy-tresc"><p class="cicho">Wczytuję…</p></div></details>`;
+
   // ręczne wpisy
   if (m.reczne.length) {
     h += `<details class="karta"><summary>Twoje ręczne wpisy (${m.reczne.length})</summary>` + m.reczne.map((r, i) =>
@@ -249,8 +283,63 @@ async function widokMecz(nr, parametry) {
       <label>Szukaj<input id="typy-szukaj" type="search" placeholder="np. powyżej" value="${esc(stanStrony.szukaj)}"></label></div>
     <p class="cicho male" id="typy-ile"></p>
     <table><thead><tr><th>Szansa</th><th>Przedział 80%</th><th>Typ</th><th></th></tr></thead><tbody id="typy-tabela"></tbody></table>
-    <p class="cicho male">Przycisk + zapisuje typ w dzienniku razem z szansą modelu z tej chwili.</p></section>`;
+    <p class="cicho male">Przycisk + zapisuje typ w dzienniku razem z szansą modelu z tej chwili. Przycisk K dodaje typ do kuponu.${L ? " W trybie live pominięte są typy już rozstrzygnięte i typy na zakończone części gry." : ""}</p></section>`;
   widok.innerHTML = h;
+
+  // obsługa: rynki zawodników
+  const sekZ = document.getElementById("sek-zawodnicy");
+  if (sekZ) sekZ.addEventListener("toggle", async () => {
+    if (!sekZ.open || sekZ.dataset.wczytane) return;
+    sekZ.dataset.wczytane = "1";
+    const cel = document.getElementById("zawodnicy-tresc");
+    try {
+      const z = await api(`/api/zawodnicy?${parametry}`);
+      if (!z.dostepne) { cel.innerHTML = `<p class="cicho">${esc(z.powod)}</p>`; return; }
+      const kody = Object.keys(z.staty), skrot = { pkt: "Pkt", zb: "Zb", as: "As", "3pt": "3 pkt", pza: "P+Z+A" };
+      let t = `<div class="uwaga">${esc(z.uwaga)}</div><p class="cicho male">Liczby to oczekiwana wartość w tym meczu (średnia zawodnika z sezonu, nowsze mecze ważą więcej, poprawiona o braki kolegów i prognozę punktów drużyny). Zawodnik potrzebuje ${z.min_meczow} meczów w sezonie i średnio ${liczba(z.min_minut, 0)} minut.</p>`;
+      for (const d of z.druzyny) {
+        t += `<h3>${esc(d.druzyna)}</h3><div class="przewin"><table><tr><th>Zawodnik</th><th class="num">Min</th>${kody.map(k => `<th class="num">${skrot[k]}</th>`).join("")}</tr>` +
+          (d.zawodnicy.map(x => `<tr><td>${esc(x.zawodnik)}${x.status !== "gra" ? ` <span class="status ${KLASA_STATUSU[x.status] ?? ""}">${esc(x.status)}</span>` : x.dawno_nie_gral ? ` <span class="status">nie grał w 8 ostatnich meczach</span>` : ""}</td>
+            <td class="num">${liczba(x.minuty, 0)}</td>${kody.map(k => `<td class="num">${x.staty ? liczba(x.staty[k].oczekiwane) : "–"}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="7" class="cicho">Brak zawodników z wystarczającą liczbą meczów.</td></tr>`) + `</table></div>`;
+      }
+      const graja = z.druzyny.flatMap(d => d.zawodnicy.filter(x => x.staty).map(x => ({ ...x, druzyna: d.druzyna })));
+      t += `<form class="formularz" id="f-zawodnik"><label>Zawodnik<select name="zawodnik">${graja.map(x => `<option value="${esc(x.id)}">${esc(x.zawodnik)} (${esc(x.druzyna)})</option>`).join("")}</select></label>
+        <label class="waski">Statystyka<select name="stat">${kody.map(k => `<option value="${k}">${esc(z.staty[k])}</option>`).join("")}</select></label>
+        <label class="waski">Linia<input name="linia" inputmode="decimal" required placeholder="np. 22,5"></label><button>Policz</button></form><div id="zawodnik-wynik"></div>
+        <p class="cicho male">Typów zawodników nie da się jeszcze zapisać w dzienniku ani dodać do kuponu.</p>`;
+      cel.innerHTML = t;
+      const fz = document.getElementById("f-zawodnik"), podpowiedz = () => { const x = graja.find(g => g.id === fz.zawodnik.value); if (x) fz.linia.value = String(x.staty[fz.stat.value].linia).replace(".", ","); };
+      fz.zawodnik.onchange = fz.stat.onchange = podpowiedz; podpowiedz();
+      fz.onsubmit = async e => {
+        e.preventDefault();
+        const wyn = document.getElementById("zawodnik-wynik"), linia = naLiczbe(fz.linia.value);
+        if (linia == null) { wyn.innerHTML = `<div class="blad">Wpisz linię jako liczbę, np. 22,5.</div>`; return; }
+        const q = new URLSearchParams(parametry); q.set("zawodnik", fz.zawodnik.value); q.set("stat", fz.stat.value); q.set("linia", linia);
+        try {
+          const r = await api(`/api/zawodnik?${q}`), l = liczba(r.linia, 1).replace(/,0$/, "");
+          wyn.innerHTML = `<table style="margin-top:8px"><tr class="typ"><td class="p" style="--ile:${(r.powyzej * 100).toFixed(1)}%">${proc(r.powyzej)}</td><td>${esc(r.zawodnik)}: ${esc(r.stat)} powyżej ${l}</td></tr>
+            <tr class="typ"><td class="p" style="--ile:${(r.ponizej * 100).toFixed(1)}%">${proc(r.ponizej)}</td><td>${esc(r.zawodnik)}: ${esc(r.stat)} poniżej ${l}</td></tr></table>
+            <p class="cicho male">Oczekiwana wartość ${liczba(r.oczekiwane)}${r.p_zwrot > 0.005 ? ` · dokładnie ${l} (zwrot): ${proc(r.p_zwrot)}` : ""}</p>`;
+        } catch (err) { wyn.innerHTML = `<div class="blad">${esc(err.message)}</div>`; }
+      };
+    } catch (err) { cel.innerHTML = `<div class="blad">${esc(err.message)}</div>`; }
+  });
+
+  // obsługa: tryb live
+  const para = s => { const x = String(s).trim().split(/[:\-–\s]+/).map(Number); return x.length === 2 && x.every(Number.isInteger) && x.every(v => v >= 0) ? x : null; };
+  const przejdz = live => { const q = new URLSearchParams(parametry); if (live) q.set("live", live); else q.delete("live"); sessionStorage.setItem("otwarte", "sek-live"); location.hash = `#/mecz?${q}`; };
+  document.getElementById("f-live").onsubmit = e => {
+    e.preventDefault();
+    const f = e.target, blad = document.getElementById("live-blad"), czas = naLiczbe(f.czas.value), wynik = para(f.wynik.value);
+    const przed = f.przed.value.trim() ? para(f.przed.value) : [];
+    const czesc = +f.czesc.value;
+    if (czas == null || czas < 0 || !wynik || !przed) { blad.textContent = "Wpisz czas jako liczbę, a wyniki w postaci 1:0."; blad.hidden = false; return; }
+    const minuta = m.dyscyplina === "pilka" ? Math.max(czas - (czesc === 2 ? 45 : 0), 0) : m.dyscyplina === "hokej" ? czas : Math.max(m.minut_czesci - czas, 0);
+    if (m.dyscyplina === "pilka" && czesc === 1 && czas > 50) { blad.textContent = "W 1. połowie minuta meczu nie może być większa niż 45 plus doliczony czas."; blad.hidden = false; return; }
+    przejdz([czesc, Math.round(minuta * 100) / 100, wynik[0], wynik[1], ...(czesc > 1 ? przed : [])].join(","));
+  };
+  const wyl = document.getElementById("live-wylacz");
+  if (wyl) wyl.onclick = () => przejdz(null);
 
   // obsługa: typy
   const zaznaczGrupe = () => widok.querySelectorAll("[data-grupa]").forEach(b => b.classList.toggle("tu", b.dataset.grupa === stanStrony.grupa));
@@ -406,6 +495,77 @@ async function widokDziennik(nr) {
   });
 }
 
+// ---------- kupon i cash-out ----------
+const NAZWY_STANOW = { model: "liczy model", weszlo: "już wszedł", nie_weszlo: "nie wszedł", zwrot: "zwrot" };
+async function widokKupon(nr) {
+  biezacyMecz = null;
+  const k = kuponStan();
+  let h = `<h1>Kupon</h1>`;
+  if (!k.pozycje.length) {
+    widok.innerHTML = h + `<p class="cicho">Kupon jest pusty. Typ dodajesz przyciskiem K w widoku meczu. Policzę szansę, że wejdą wszystkie typy, wypłatę po podatku i wartość cash-outu, także gdy mecze już trwają.</p>`;
+    return;
+  }
+  const pole = (n, opis, podp) => `<label class="waski">${opis}<input data-pole="${n}" inputmode="decimal" placeholder="${podp}" value="${k[n] == null ? "" : String(k[n]).replace(".", ",")}" autocomplete="off"></label>`;
+  let w = null, blad = null;
+  try {
+    w = await api("/api/kupon", { pozycje: k.pozycje.map(z => ({ liga: z.liga, gosp: z.gosp, gosc: z.gosc, data: z.data, neutralny: z.neutralny, kod: z.kod, kurs: z.kurs || null, live: z.live || null, stan: z.stan || "model" })),
+      stawka: k.stawka || null, kurs_laczny: k.kurs_laczny || null, oferta: k.oferta || null });
+  } catch (e) { if (e instanceof TypeError) throw e; blad = e.message; }
+  if (nr !== licznikWidokow) return;
+  if (blad) h += `<div class="blad">${esc(blad)}</div>`;
+  h += `<div class="karta">` + k.pozycje.map((z, i) => { const x = w && w.pozycje[i]; return `<div class="wpis">
+      <div class="rzad"><b>${esc(z.mecz)}</b><span class="cicho male">${esc(z.liga)}${z.data ? " · " + esc(z.data) : ""}</span>
+        <span class="w-prawo liczby"><b>${x ? (x.p == null ? "zwrot" : proc(x.p)) : "?"}</b></span></div>
+      <div>${esc(z.nazwa)}${x && x.stan === "model" && x.p_zwrot > 0.005 ? ` <span class="cicho male">(zwrot ${proc(x.p_zwrot, 0)})</span>` : ""}</div>
+      ${x && x.live ? `<div class="cicho male">live: ${esc(x.live)}</div>` : ""}
+      <div class="rzad"><label class="waski" style="max-width:110px">Kurs<input data-kurs-poz="${i}" inputmode="decimal" placeholder="np. 1,85" value="${z.kurs ? String(z.kurs).replace(".", ",") : ""}"></label>
+        <label style="max-width:160px">Stan typu<select data-stan-poz="${i}">${Object.entries(NAZWY_STANOW).map(([s, n]) => `<option value="${s}" ${(z.stan || "model") === s ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <button class="drugi maly w-prawo" data-usun-poz="${i}">Usuń</button></div></div>`; }).join("") + `</div>`;
+  if (w) {
+    h += `<details class="karta"><summary>Mecze już trwają? Podaj ich stan</summary>
+      <p class="cicho male">Dla trwającego meczu wpisz część gry, minutę tej części (ile już minęło) i wynik. Typ z zakończonego meczu oznacz wyżej jako „już wszedł” albo „nie wszedł”.</p>` +
+      w.mecze.map((mm, j) => { const zp = mm.zapis ? mm.zapis.split(",") : []; return `<form class="formularz" data-live-mecz="${j}"><b style="flex-basis:100%">${esc(mm.mecz)}${mm.live ? ` <span class="cicho male">${esc(mm.live)}</span>` : ""}</b>
+        <label>Część gry<select name="czesc"><option value="">przed meczem</option>${mm.czesci.map((c, i) => `<option value="${i + 1}" ${zp[0] == i + 1 ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+        <label class="waski">Minuta tej części<input name="minuta" inputmode="decimal" placeholder="0–${liczba(mm.minut_czesci, 0)}" value="${zp[1] ?? ""}"></label>
+        <label class="waski">Wynik<input name="wynik" placeholder="np. 1:0" value="${zp.length ? `${zp[2]}:${zp[3]}` : ""}"></label><button class="drugi">Ustaw</button></form>`; }).join("") + `</details>`;
+  }
+  h += `<div class="karta"><div class="formularz" style="margin-top:0">${pole("stawka", "Stawka (zł)", "np. 20")}${pole("kurs_laczny", "Kurs łączny", "z kuponu")}${pole("oferta", "Oferta cash-outu (zł)", "od bukmachera")}
+      <button id="kupon-licz">Przelicz</button><button class="drugi" id="kupon-wyczysc">Wyczyść kupon</button></div>
+    <p class="cicho male">Kurs łączny wpisz, gdy bukmacher podaje inny niż iloczyn kursów (tak jest przy kilku typach z jednego meczu). Bez niego liczę iloczyn kursów wpisanych przy typach.</p>`;
+  if (w) {
+    h += `<div class="wynik-kuponu"><p>Szansa, że wejdą wszystkie typy: <b>${proc(w.p)}</b>${w.p_nieprzegrany > w.p + 0.0005 ? ` <span class="cicho male">(kupon nie przegra, licząc zwroty: ${proc(w.p_nieprzegrany)})</span>` : ""}</p>`;
+    const razem = w.mecze.filter(mm => mm.typow > 1);
+    if (razem.length) h += `<p class="cicho male">Typy z jednego meczu zależą od siebie, więc liczę je razem: ` + razem.map(mm => `${esc(mm.mecz)} ${proc(mm.p_razem)} (zwykłe mnożenie szans dałoby ${proc(mm.iloczyn)})`).join("; ") + `.</p>`;
+    if (w.mecze.length > 1) h += `<p class="cicho male">Różne mecze traktuję jak niezależne.</p>`;
+    if (w.kurs) h += `<p>Kurs ${w.kurs_wpisany ? "wpisany" : "z iloczynu"}: <b>${liczba(w.kurs, 2)}</b>${w.wyplata ? ` · przy trafieniu wypłata <b>${zl(w.wyplata)}</b> po 12% podatku od stawki (${w.wyplata >= w.stawka ? "zysk" : "strata"} ${zl(Math.abs(w.wyplata - w.stawka))})` : " · wpisz stawkę, a policzę wypłatę"}</p>`;
+    else h += `<p class="cicho male">Wpisz kursy przy typach albo kurs łączny, a policzę wypłatę i wartość cash-outu.</p>`;
+    if (w.wartosc != null) h += `<h3>Cash-out</h3><p>Gdy zostawisz kupon, średnio wypłaci <b>${zl(w.wartosc)}</b> (szansa razy wypłata po podatku).` +
+      (w.oferta ? ` Oferta bukmachera ${zl(w.oferta)} to <b>${proc(w.oferta_do_wartosci, 0)}</b> tej wartości.` : " Wpisz ofertę cash-outu, a porównam ją z tą wartością.") + `</p>
+      <p class="cicho male">Cash-out daje pewną kwotę zamiast szansy ${proc(w.p)} na ${zl(w.wyplata)}. Poniżej 100% bukmacher płaci mniej, niż kupon jest średnio wart. Aplikacja nie podpowiada, co wybrać.</p>`;
+    h += `</div>`;
+  }
+  h += `</div>`;
+  widok.innerHTML = h;
+  const zmien = f => { const kk = kuponStan(); f(kk); kuponZapisz(kk); trasa(); };
+  const zbierz = kk => { widok.querySelectorAll("[data-pole]").forEach(el => kk[el.dataset.pole] = naLiczbe(el.value));
+    widok.querySelectorAll("[data-kurs-poz]").forEach(el => { if (kk.pozycje[+el.dataset.kursPoz]) kk.pozycje[+el.dataset.kursPoz].kurs = naLiczbe(el.value); }); };
+  document.getElementById("kupon-licz").onclick = () => zmien(zbierz);
+  widok.querySelectorAll("[data-pole], [data-kurs-poz]").forEach(el => el.onchange = () => zmien(zbierz));
+  document.getElementById("kupon-wyczysc").onclick = () => { if (confirm("Usunąć wszystkie typy z kuponu?")) zmien(kk => { kk.pozycje = []; kk.kurs_laczny = kk.oferta = null; }); };
+  widok.querySelectorAll("[data-usun-poz]").forEach(b => b.onclick = () => zmien(kk => { zbierz(kk); kk.pozycje.splice(+b.dataset.usunPoz, 1); }));
+  widok.querySelectorAll("[data-stan-poz]").forEach(s => s.onchange = () => zmien(kk => { zbierz(kk); kk.pozycje[+s.dataset.stanPoz].stan = s.value; }));
+  widok.querySelectorAll("[data-live-mecz]").forEach(f => f.onsubmit = e => {
+    e.preventDefault();
+    const mm = w.mecze[+f.dataset.liveMecz], wynik = String(f.wynik.value).trim().split(/[:\-–\s]+/).map(Number), minuta = naLiczbe(f.minuta.value);
+    let live = null;
+    if (f.czesc.value) {
+      if (minuta == null || minuta < 0 || wynik.length !== 2 || !wynik.every(v => Number.isInteger(v) && v >= 0)) { alert("Wpisz minutę jako liczbę, a wynik w postaci 1:0."); return; }
+      live = [f.czesc.value, minuta, wynik[0], wynik[1]].join(",");
+    }
+    zmien(kk => { zbierz(kk); mm.indeksy.forEach(i => kk.pozycje[i].live = live); });
+  });
+}
+
 // ---------- dane ----------
 const NAZWY_DYSCYPLIN = { pilka: "piłka nożna", hokej: "hokej", koszykowka: "koszykówka" };
 async function widokDane(nr) {
@@ -432,13 +592,15 @@ async function widokDane(nr) {
 function trasa() {
   const nr = ++licznikWidokow;
   const [sciezka, parametry = ""] = (location.hash.slice(1) || "/").split("?");
-  const nazwa = sciezka === "/mecz" ? "mecze" : sciezka === "/wlasny" ? "wlasny" : sciezka === "/dane" ? "dane" : sciezka === "/dziennik" ? "dziennik" : "mecze";
+  const nazwa = sciezka === "/mecz" ? "mecze" : sciezka === "/wlasny" ? "wlasny" : sciezka === "/dane" ? "dane" : sciezka === "/dziennik" ? "dziennik" : sciezka === "/kupon" ? "kupon" : "mecze";
+  kuponLicznik();
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("tu", a.dataset.widok === nazwa));
   let p;
   if (sciezka === "/mecz") p = widokMecz(nr, parametry);
   else if (sciezka === "/wlasny") p = widokWlasny(nr);
   else if (sciezka === "/dane") p = widokDane(nr);
   else if (sciezka === "/dziennik") p = widokDziennik(nr);
+  else if (sciezka === "/kupon") p = widokKupon(nr);
   else p = widokMecze(nr);
   p.catch(e => { if (nr === licznikWidokow) pokazBlad(e); });
   if (sciezka !== "/dane") odswiezPasek();

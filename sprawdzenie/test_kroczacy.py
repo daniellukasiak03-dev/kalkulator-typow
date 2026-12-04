@@ -102,7 +102,7 @@ def wynik_jako_symulacja(w, dyscyplina: str) -> Symulacja | None:
 
 
 def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None = None,
-              od_sezonu: int | None = None, postep: bool = True, do_sezonu: int | None = None):
+              od_sezonu: int | None = None, postep: bool = True, do_sezonu: int | None = None, live: dict | None = None):
     df = wczytaj(liga)
     if df.empty:
         return pd.DataFrame(), pd.DataFrame()
@@ -142,6 +142,9 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
                 symuluj_poisson(p, dysc, n_sym, rng, niepewnosc=False)
             real = wynik_jako_symulacja(w, dysc)
             sa_okresy = isinstance(w.okresy_g, str)
+            if live is not None and sa_okresy:      # sprawdzian trybu live (sprawdzenie/live.py)
+                from sprawdzenie.live import live_mecz
+                live_mecz(live, liga, dysc, w, p, sym, rng, tuple(par.get("live_przeniesienie", (0.0, 0.0))))
             for grupa, funkcja, arg in specyfikacje(sym, sa_okresy):
                 t = typ_ze_specyfikacji(sym, funkcja, arg)
                 r = typ_ze_specyfikacji(real, funkcja, arg)

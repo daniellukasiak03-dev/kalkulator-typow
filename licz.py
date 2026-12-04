@@ -128,6 +128,7 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
         nie_graja = None
         if stan.sklady is not None:
             nie_graja = tuple(_nie_graja(stan.sklady, d, sezon, info["braki"][d][0]) for d in (gosp, gosc))
+            info["zawodnicy"] = {"sklady": stan.sklady, "sezon": sezon, "nie_graja": dict(zip((gosp, gosc), nie_graja))}
         c = stan.cechy(gosp, gosc, sezon, nie_graja=nie_graja)
         if "forma" in c and c["forma"] is None:
             ostrz.append("Forma pominięta: któraś drużyna ma mniej niż 3 mecze w tym sezonie.")

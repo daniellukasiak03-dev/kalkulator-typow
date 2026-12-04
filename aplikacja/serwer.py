@@ -52,14 +52,25 @@ def mecze(dni: int = Query(7, ge=1, le=200)):
 
 
 @app.get("/api/mecz")
-def mecz(liga: str, gosp: str, gosc: str, data: str | None = None, neutralny: bool = False):
-    return obliczenia.mecz(liga, gosp, gosc, _data(data), neutralny)
+def mecz(liga: str, gosp: str, gosc: str, data: str | None = None, neutralny: bool = False, live: str | None = None):
+    return obliczenia.mecz(liga, gosp, gosc, _data(data), neutralny, live or None)
 
 
 @app.get("/api/linia")
 def linia(liga: str, gosp: str, gosc: str, rynek: str, linia: float, okres: str,
-          data: str | None = None, neutralny: bool = False):
-    return {"typy": obliczenia.wlasna_linia(liga, gosp, gosc, _data(data), neutralny, rynek, linia, okres)}
+          data: str | None = None, neutralny: bool = False, live: str | None = None):
+    return {"typy": obliczenia.wlasna_linia(liga, gosp, gosc, _data(data), neutralny, rynek, linia, okres, live or None)}
+
+
+@app.get("/api/zawodnicy")
+def zawodnicy(liga: str, gosp: str, gosc: str, data: str | None = None, neutralny: bool = False):
+    return obliczenia.zawodnicy(liga, gosp, gosc, _data(data), neutralny)
+
+
+@app.get("/api/zawodnik")
+def zawodnik(liga: str, gosp: str, gosc: str, zawodnik: str, stat: str, linia: float,
+             data: str | None = None, neutralny: bool = False):
+    return obliczenia.linia_zawodnika(liga, gosp, gosc, _data(data), neutralny, zawodnik, stat, linia)
 
 
 def _data(d: str | None) -> str | None:
@@ -141,6 +152,26 @@ class Wpis(BaseModel):
     stawka: float | None = None
     bukmacher: str | None = None
     notatka: str | None = None
+    live: str | None = None
+
+
+class Pozycja(BaseModel):
+    liga: str
+    gosp: str
+    gosc: str
+    data: str | None = None
+    neutralny: bool = False
+    kod: str
+    kurs: float | None = None
+    live: str | None = None
+    stan: str = "model"
+
+
+class Kupon(BaseModel):
+    pozycje: list[Pozycja]
+    stawka: float | None = None
+    kurs_laczny: float | None = None
+    oferta: float | None = None
 
 
 class Zmiana(BaseModel):
@@ -174,8 +205,18 @@ def dziennik_dodaj(w: Wpis):
     m = obliczenia.mecz(w.liga, w.gosp, w.gosc, _data(w.data), w.neutralny)
     if wpisy.znajdz_wynik(con, m["mecz_id"], m["liga"], m["gospodarz"], m["gosc"], m["data"]) is not None:
         raise obliczenia.Blad("Ten mecz ma już wynik w bazie. Szansa modelu byłaby policzona po fakcie, więc typu nie zapisuję.")
-    typ = obliczenia.typ(w.liga, w.gosp, w.gosc, _data(w.data), w.neutralny, w.kod)
-    return {"id": _dziennik(wpisy.dodaj, con, m, typ, w.kurs, w.stawka, w.bukmacher, w.notatka)}
+    typ = obliczenia.typ(w.liga, w.gosp, w.gosc, _data(w.data), w.neutralny, w.kod, w.live or None)
+    notatka = w.notatka
+    if w.live:      # typ grany w trakcie meczu: w dzienniku zostaje ślad, przy jakim stanie liczono szansę
+        opis = obliczenia.mecz(w.liga, w.gosp, w.gosc, _data(w.data), w.neutralny, w.live)["live"]["opis"]
+        notatka = f"live: {opis}" + (f" · {notatka}" if notatka else "")
+    return {"id": _dziennik(wpisy.dodaj, con, m, typ, w.kurs, w.stawka, w.bukmacher, notatka)}
+
+
+@app.post("/api/kupon")
+def kupon(k: Kupon):
+    pozycje = [{**z.model_dump(), "data": _data(z.data)} for z in k.pozycje]
+    return obliczenia.kupon(pozycje, k.stawka, k.kurs_laczny, k.oferta)
 
 
 @app.post("/api/dziennik/{wpis_id}/zmien")
