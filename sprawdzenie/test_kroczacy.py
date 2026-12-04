@@ -16,6 +16,7 @@ import pandas as pd
 from dane import baza
 from model import rynki
 from model.sila import dopasuj_kosz, dopasuj_poisson
+from model.forma import Forma
 from model.symulacja import Symulacja, symuluj_kosz, symuluj_poisson
 from sprawdzenie.dane_testowe import wczytaj
 
@@ -109,18 +110,28 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
     par = dict(cfg["model"][dysc])
     par.update(parametry or {})
     od_sezonu = od_sezonu or cfg["ogolne"]["pierwszy_sezon"] + 1
+    wlaczone = tuple(par.get("poprawki", ()))
+    kara = par.get("kara_poprawek", 300.0)
+    popr = dict(poprawki=tuple(x for x in wlaczone if x != "forma"), kara_poprawek=kara)
+    forma = Forma(kara) if "forma" in wlaczone and dysc == "koszykowka" else None
     typy, mecze = [], []
     w_tescie = (df["sezon"] >= od_sezonu) & (df["sezon"] <= (do_sezonu or 9999))
     dni = sorted(df.loc[w_tescie, "data"].unique())
     for nr, dzien in enumerate(dni):
         if dysc == "koszykowka":
-            sila = dopasuj_kosz(df, dzien, par["polowiczny_czas_dni"], par["grzbiet"])
+            sila = dopasuj_kosz(df, dzien, par["polowiczny_czas_dni"], par["grzbiet"], **popr)
         else:
             sila = dopasuj_poisson(df, dzien, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej",
-                                   waga_strzalow=par.get("waga_strzalow", 0.0))
+                                   waga_strzalow=par.get("waga_strzalow", 0.0), **popr)
+        po_dniu = []
         for w in df[df["data"] == dzien].itertuples():
             rng = np.random.default_rng(zlib.crc32(w.id.encode()))
-            p = sila.prognoza(w.gospodarz, w.gosc, bool(w.neutralny))
+            p = sila.prognoza(w.gospodarz, w.gosc, bool(w.neutralny), b2b=float(w.b2b_r))
+            if forma is not None:
+                po_dniu.append((w.gospodarz, w.gosc, w.sezon, float(w.pkt_g - w.pkt_a) - p.roznica()))
+                f = forma.poprawka(w.gospodarz, w.gosc, w.sezon)
+                if f is not None:
+                    p.przesun("forma", f)
             sym = symuluj_kosz(p, n_sym, rng, niepewnosc=False) if dysc == "koszykowka" else \
                 symuluj_poisson(p, dysc, n_sym, rng, niepewnosc=False)
             real = wynik_jako_symulacja(w, dysc)
@@ -139,7 +150,10 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
                 p1=(sym.reg_g > sym.reg_a).mean(), px=(sym.reg_g == sym.reg_a).mean(), p2=(sym.reg_g < sym.reg_a).mean(),
                 p_zw1=(sym.kon_g > sym.kon_a).mean(), zw1=int(w.pkt_g > w.pkt_a),
                 remis_reg=int(w.reg_g == w.reg_a), mecze_g=p.mecze_g, mecze_a=p.mecze_a,
+                popr_b2b=p.poprawki.get("b2b", 0.0), popr_forma=p.poprawki.get("forma", 0.0),
                 kursy=json.dumps(w.kursy_d) if w.kursy_d else None))
+        for wpis in po_dniu:     # forma uczy się dopiero po zakończeniu dnia
+            forma.dodaj(*wpis)
         if postep and nr % 50 == 0:
             print(f"  {liga}: {dzien} ({nr + 1}/{len(dni)})", flush=True)
     kol = ["liga", "dyscyplina", "sezon", "data", "id", "grupa", "kod", "p", "trafiony"]

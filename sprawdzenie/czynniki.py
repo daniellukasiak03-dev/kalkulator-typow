@@ -176,12 +176,27 @@ def tabela(m: pd.DataFrame) -> str:
     return "\n".join(wiersze)
 
 
+def wliczone() -> str:
+    """Które czynniki już zmieniają procenty (z config.toml). Dla nich tabela pokazuje to, co zostało."""
+    nazwy = {"b2b": "mecz dzień po dniu", "forma": "forma z 5 meczów"}
+    model = baza.konfiguracja()["model"]
+    linie = ["Już wliczone do procentów (w tabeli widać dla nich tylko to, co zostało po wliczeniu, "
+             "więc wynik bliski zera jest poprawny):", ""]
+    for dysc, etykieta in ETYKIETY.items():
+        par = model.get(dysc, {})
+        co = [nazwy.get(x, x) for x in par.get("poprawki", ())]
+        if par.get("waga_strzalow", 0) > 0:
+            co.append(f"strzały w ocenie siły (waga {par['waga_strzalow']})".replace(".", ","))
+        linie.append(f"- {etykieta}: {', '.join(co) if co else 'nic'}")
+    return "\n".join(linie)
+
+
 def main() -> None:
     m = pd.read_csv(baza.KATALOG / "dane" / "prognozy_mecze.csv")
     tekst = ("# Czynniki zmierzone na wynikach\n\n"
              "Wpływ w punktach / golach, z błędem standardowym. Reszta = wynik minus prognoza modelu.\n"
              f"„BRONI SIĘ\" = efekt co najmniej {PROG_T} raza większy od błędu; reszta zostaje jako informacja.\n\n"
-             + tabela(m) + "\n")
+             + wliczone() + "\n\n" + tabela(m) + "\n")
     (baza.KATALOG / "sprawdzenie" / "czynniki.md").write_text(tekst, encoding="utf-8")
     print(tekst)
 

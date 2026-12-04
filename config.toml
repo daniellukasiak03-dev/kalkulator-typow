@@ -20,7 +20,11 @@ waga_strzalow = 0.6           # udział strzałów celnych w ocenie siły (0 = s
 polowiczny_czas_dni = 200
 k_prior = 30.0
 waga_strzalow = 0.0           # strzały w NHL nie poprawiły prognoz na sezonie 2024/25
+poprawki = ["b2b"]            # czynniki zmieniające procenty: b2b = mecz dzień po dniu
+kara_poprawek = 300           # ściąganie poprawek do zera (liczba „meczów bez efektu")
 
 [model.koszykowka]
 polowiczny_czas_dni = 120
 grzbiet = 3.0
+poprawki = ["b2b", "forma"]   # b2b = mecz dzień po dniu; forma = 5 ostatnich meczów ponad prognozę
+kara_poprawek = 300

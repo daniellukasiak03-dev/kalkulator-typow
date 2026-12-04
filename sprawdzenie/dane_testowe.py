@@ -7,11 +7,16 @@ import pandas as pd
 
 from dane import baza
 from model.sila import posiadania
+from model.terminarz import dzien_po_dniu
 
 
 def wczytaj(liga: str, con=None, tylko_zasadniczy: bool = True) -> pd.DataFrame:
     con = con or baza.polacz()
     df = pd.read_sql_query("SELECT * FROM mecze WHERE liga=? ORDER BY data, id", con, params=(liga,))
+    if len(df):   # z całego terminarza (z play-off), przed odcięciem
+        b = dzien_po_dniu(df)
+        df = df.merge(b, on="id", how="left")
+        df["b2b_r"] = df["b2b_a"] - df["b2b_g"]      # > 0: zmęczony gość, czyli korzyść gospodarza
     if tylko_zasadniczy:
         df = df[df["typ"] == "zasadniczy"].reset_index(drop=True)
     df["staty_d"] = [json.loads(s) if isinstance(s, str) else {} for s in df["staty"]]

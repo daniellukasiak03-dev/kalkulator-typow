@@ -3,33 +3,39 @@
 Wpływ w punktach / golach, z błędem standardowym. Reszta = wynik minus prognoza modelu.
 „BRONI SIĘ" = efekt co najmniej 2.5 raza większy od błędu; reszta zostaje jako informacja.
 
+Już wliczone do procentów (w tabeli widać dla nich tylko to, co zostało po wliczeniu, więc wynik bliski zera jest poprawny):
+
+- piłka (wszystkie ligi): strzały w ocenie siły (waga 0,6)
+- NHL: mecz dzień po dniu
+- NBA: mecz dzień po dniu, forma z 5 meczów
+
 | Dyscyplina | Czynnik | Miara | Wpływ na różnicę (gosp.) | Wpływ na sumę | Meczów | Werdykt |
 |---|---|---|---|---|---|---|
-| NHL | Gospodarz dzień po dniu, gość wypoczęty | średnia reszta w meczach z czynnikiem | -0,26 ± 0,21 | -0,22 ± 0,19 | 162 | tylko informacja |
-| NHL | Gość dzień po dniu, gospodarz wypoczęty | średnia reszta w meczach z czynnikiem | +0,34 ± 0,11 | +0,03 ± 0,11 | 476 | BRONI SIĘ |
+| NHL | Gospodarz dzień po dniu, gość wypoczęty | średnia reszta w meczach z czynnikiem | +0,05 ± 0,21 | -0,23 ± 0,19 | 162 | tylko informacja |
+| NHL | Gość dzień po dniu, gospodarz wypoczęty | średnia reszta w meczach z czynnikiem | +0,04 ± 0,11 | +0,03 ± 0,11 | 476 | tylko informacja |
 | NHL | Obie drużyny dzień po dniu | średnia reszta w meczach z czynnikiem | +0,03 ± 0,21 | -0,19 ± 0,20 | 151 | tylko informacja |
-| NHL | Różnica dni odpoczynku (gospodarz minus gość) | na 1 dzień różnicy | +0,11 ± 0,04 | +0,06 ± 0,04 | 3062 | BRONI SIĘ |
-| NHL | Różnica liczby meczów w 4 dni | na 1 mecz różnicy | -0,17 ± 0,08 | -0,12 ± 0,07 | 3063 | tylko informacja |
-| NHL | Różnica liczby meczów w 7 dni | na 1 mecz różnicy | -0,01 ± 0,06 | -0,09 ± 0,06 | 3063 | tylko informacja |
-| NHL | Gość: 3. lub dalszy mecz wyjazdu z rzędu | średnia reszta w meczach z czynnikiem | +0,01 ± 0,08 | +0,10 ± 0,08 | 978 | tylko informacja |
-| NHL | Gospodarz: pierwszy mecz u siebie po 4+ wyjazdach | średnia reszta w meczach z czynnikiem | +0,06 ± 0,15 | -0,02 ± 0,13 | 281 | tylko informacja |
-| NHL | Wysokość (mecz w Denver / Utah) | średnia reszta w meczach z czynnikiem | +0,18 ± 0,18 | +0,04 ± 0,17 | 189 | tylko informacja |
+| NHL | Różnica dni odpoczynku (gospodarz minus gość) | na 1 dzień różnicy | +0,04 ± 0,04 | +0,06 ± 0,04 | 3062 | tylko informacja |
+| NHL | Różnica liczby meczów w 4 dni | na 1 mecz różnicy | -0,08 ± 0,08 | -0,12 ± 0,07 | 3063 | tylko informacja |
+| NHL | Różnica liczby meczów w 7 dni | na 1 mecz różnicy | +0,03 ± 0,06 | -0,09 ± 0,06 | 3063 | tylko informacja |
+| NHL | Gość: 3. lub dalszy mecz wyjazdu z rzędu | średnia reszta w meczach z czynnikiem | -0,03 ± 0,08 | +0,10 ± 0,08 | 978 | tylko informacja |
+| NHL | Gospodarz: pierwszy mecz u siebie po 4+ wyjazdach | średnia reszta w meczach z czynnikiem | +0,03 ± 0,15 | -0,02 ± 0,13 | 281 | tylko informacja |
+| NHL | Wysokość (mecz w Denver / Utah) | średnia reszta w meczach z czynnikiem | +0,15 ± 0,18 | +0,04 ± 0,17 | 189 | tylko informacja |
 | NHL | Mecz bezpośredni z tego sezonu | na 1 pkt/gol niespodzianki w poprzednim meczu | +0,00 ± 0,02 | +0,02 ± 0,02 | 1742 | tylko informacja |
 | NHL | Forma z 5 meczów ponad to, co widzi model | na 1 pkt/gol średniej niespodzianki | +0,02 ± 0,03 | +0,02 ± 0,03 | 2933 | tylko informacja |
 | NHL | Przewaga strzałów z 10 meczów (w piłce: celnych) | na 1 strzał różnicy na mecz | +0,03 ± 0,01 | +0,00 ± 0,01 | 3058 | BRONI SIĘ |
-| NHL | Atut własnego obiektu osobno dla drużyny | korelacja sezon do sezonu (0 = brak powtarzalności); liczba = pary sezonów drużyn | +0,14 ± 0,13 | za mało danych | 64 | tylko informacja |
-| NBA | Gospodarz dzień po dniu, gość wypoczęty | średnia reszta w meczach z czynnikiem | -2,78 ± 0,82 | +0,61 ± 1,09 | 330 | BRONI SIĘ |
-| NBA | Gość dzień po dniu, gospodarz wypoczęty | średnia reszta w meczach z czynnikiem | +2,18 ± 0,78 | +0,56 ± 1,03 | 351 | BRONI SIĘ |
-| NBA | Obie drużyny dzień po dniu | średnia reszta w meczach z czynnikiem | +0,65 ± 1,20 | -3,21 ± 1,51 | 161 | tylko informacja |
-| NBA | Różnica dni odpoczynku (gospodarz minus gość) | na 1 dzień różnicy | +0,95 ± 0,29 | +0,31 ± 0,38 | 2784 | BRONI SIĘ |
-| NBA | Różnica liczby meczów w 4 dni | na 1 mecz różnicy | -1,15 ± 0,43 | -0,29 ± 0,56 | 2784 | BRONI SIĘ |
-| NBA | Różnica liczby meczów w 7 dni | na 1 mecz różnicy | -0,91 ± 0,40 | -0,41 ± 0,53 | 2784 | tylko informacja |
-| NBA | Gość: 3. lub dalszy mecz wyjazdu z rzędu | średnia reszta w meczach z czynnikiem | -0,25 ± 0,51 | +1,14 ± 0,67 | 788 | tylko informacja |
-| NBA | Gospodarz: pierwszy mecz u siebie po 4+ wyjazdach | średnia reszta w meczach z czynnikiem | -1,25 ± 1,01 | -0,70 ± 1,17 | 223 | tylko informacja |
-| NBA | Wysokość (mecz w Denver / Utah) | średnia reszta w meczach z czynnikiem | -1,02 ± 1,11 | +2,72 ± 1,54 | 184 | tylko informacja |
-| NBA | Mecz bezpośredni z tego sezonu | na 1 pkt/gol niespodzianki w poprzednim meczu | +0,03 ± 0,02 | -0,01 ± 0,03 | 1678 | tylko informacja |
-| NBA | Forma z 5 meczów ponad to, co widzi model | na 1 pkt/gol średniej niespodzianki | +0,14 ± 0,03 | -0,06 ± 0,04 | 2668 | BRONI SIĘ |
-| NBA | Atut własnego obiektu osobno dla drużyny | korelacja sezon do sezonu (0 = brak powtarzalności); liczba = pary sezonów drużyn | -0,14 ± 0,13 | za mało danych | 59 | tylko informacja |
+| NHL | Atut własnego obiektu osobno dla drużyny | korelacja sezon do sezonu (0 = brak powtarzalności); liczba = pary sezonów drużyn | +0,16 ± 0,13 | za mało danych | 64 | tylko informacja |
+| NBA | Gospodarz dzień po dniu, gość wypoczęty | średnia reszta w meczach z czynnikiem | -0,24 ± 0,82 | +0,62 ± 1,09 | 330 | tylko informacja |
+| NBA | Gość dzień po dniu, gospodarz wypoczęty | średnia reszta w meczach z czynnikiem | -0,41 ± 0,78 | +0,60 ± 1,03 | 351 | tylko informacja |
+| NBA | Obie drużyny dzień po dniu | średnia reszta w meczach z czynnikiem | +0,62 ± 1,19 | -3,20 ± 1,51 | 161 | tylko informacja |
+| NBA | Różnica dni odpoczynku (gospodarz minus gość) | na 1 dzień różnicy | +0,04 ± 0,29 | +0,31 ± 0,38 | 2784 | tylko informacja |
+| NBA | Różnica liczby meczów w 4 dni | na 1 mecz różnicy | -0,21 ± 0,43 | -0,29 ± 0,56 | 2784 | tylko informacja |
+| NBA | Różnica liczby meczów w 7 dni | na 1 mecz różnicy | -0,40 ± 0,40 | -0,41 ± 0,53 | 2784 | tylko informacja |
+| NBA | Gość: 3. lub dalszy mecz wyjazdu z rzędu | średnia reszta w meczach z czynnikiem | -0,33 ± 0,51 | +1,16 ± 0,67 | 788 | tylko informacja |
+| NBA | Gospodarz: pierwszy mecz u siebie po 4+ wyjazdach | średnia reszta w meczach z czynnikiem | -1,54 ± 0,99 | -0,69 ± 1,17 | 223 | tylko informacja |
+| NBA | Wysokość (mecz w Denver / Utah) | średnia reszta w meczach z czynnikiem | -0,95 ± 1,10 | +2,75 ± 1,54 | 184 | tylko informacja |
+| NBA | Mecz bezpośredni z tego sezonu | na 1 pkt/gol niespodzianki w poprzednim meczu | +0,02 ± 0,02 | -0,01 ± 0,03 | 1678 | tylko informacja |
+| NBA | Forma z 5 meczów ponad to, co widzi model | na 1 pkt/gol średniej niespodzianki | +0,02 ± 0,03 | -0,07 ± 0,04 | 2668 | tylko informacja |
+| NBA | Atut własnego obiektu osobno dla drużyny | korelacja sezon do sezonu (0 = brak powtarzalności); liczba = pary sezonów drużyn | -0,10 ± 0,13 | za mało danych | 59 | tylko informacja |
 | piłka (wszystkie ligi) | Różnica dni odpoczynku (tylko mecze ligowe) | na 1 dzień różnicy | -0,03 ± 0,03 | -0,02 ± 0,03 | 4825 | tylko informacja |
 | piłka (wszystkie ligi) | Gospodarz grał 3 dni temu lub mniej, gość nie | średnia reszta w meczach z czynnikiem | -0,03 ± 0,13 | +0,11 ± 0,15 | 126 | tylko informacja |
 | piłka (wszystkie ligi) | Mecz bezpośredni z tego sezonu | na 1 pkt/gol niespodzianki w poprzednim meczu | +0,03 ± 0,02 | -0,01 ± 0,02 | 2060 | tylko informacja |

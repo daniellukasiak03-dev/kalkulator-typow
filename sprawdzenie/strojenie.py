@@ -21,7 +21,13 @@ def logloss(t) -> float:
 def main(argv: list[str]) -> None:
     cfg = baza.konfiguracja()
     ligi = [a for a in argv if "=" not in a]
-    siatka = {a.split("=")[0]: [float(x) for x in a.split("=")[1].split(",")] for a in argv if "=" in a}
+    def wartosc(x: str):   # liczba albo zestaw poprawek: brak, b2b, b2b+forma
+        try:
+            return float(x)
+        except ValueError:
+            return () if x == "brak" else tuple(x.split("+"))
+
+    siatka = {a.split("=")[0]: [wartosc(x) for x in a.split("=")[1].split(",")] for a in argv if "=" in a}
     sezon = cfg["ogolne"]["pierwszy_sezon"] + 1
     for kombinacja in itertools.product(*siatka.values()):
         par = dict(zip(siatka.keys(), kombinacja))

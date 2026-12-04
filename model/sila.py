@@ -67,6 +67,34 @@ def _logistyczna(x: np.ndarray, y: np.ndarray, w: np.ndarray, grzbiet: float = 2
     return float(c), float(b)
 
 
+def _wsp_poprawek(F: np.ndarray, r: np.ndarray, kara: float) -> np.ndarray:
+    """Ile reszty różnicy tłumaczą cechy (regresja ze ściąganiem do zera).
+
+    `kara` = liczba „meczów bez efektu" dopisanych do danych: przy małej historii poprawka jest mała.
+    """
+    if len(r) < 50 or F.shape[1] == 0:
+        return np.zeros(F.shape[1])
+    A = F.T @ F + kara * np.diag(F.var(axis=0) + 1e-9)
+    return np.linalg.solve(A, F.T @ r)
+
+
+def _ucz_poprawki(sila, m, r, poprawki, kara):
+    """Dopasowuje współczynniki poprawek terminarza (na razie tylko "b2b") i zapisuje je w `sila`."""
+    for nazwa in poprawki:
+        if nazwa != "b2b":
+            raise ValueError(f"Nieznana poprawka: {nazwa}")
+    if "b2b" in poprawki:
+        wsp = _wsp_poprawek(np.nan_to_num(m["b2b_r"].to_numpy(dtype=float))[:, None], r, kara)
+        sila.wsp_poprawek = {"b2b": float(wsp[0])}
+
+
+def _skladniki(sila, b2b: float) -> dict:
+    """Poprawki różnicy (w golach / punktach, na korzyść gospodarza) dla jednego meczu."""
+    if "b2b" in sila.wsp_poprawek and b2b:
+        return {"b2b": sila.wsp_poprawek["b2b"] * b2b}
+    return {}
+
+
 @dataclass
 class PrognozaPoisson:
     lam_g: float
@@ -79,6 +107,7 @@ class PrognozaPoisson:
     udzialy_okresow: np.ndarray
     dogr_gosp: float | None = None   # hokej: szansa gospodarza w dogrywce / karnych
     udzial_karnych: float | None = None
+    poprawki: dict = field(default_factory=dict)   # już wliczone w lam_g / lam_a; tu do pokazania
 
 
 @dataclass
@@ -98,8 +127,10 @@ class SilaPoisson:
     dogr_b: float = 0.0
     udzial_karnych: float = 0.3
     indeks: dict = field(default_factory=dict)
+    wsp_poprawek: dict = field(default_factory=dict)
 
-    def prognoza(self, gosp: str, gosc: str, neutralny: bool = False) -> PrognozaPoisson:
+    def prognoza(self, gosp: str, gosc: str, neutralny: bool = False, b2b: float = 0.0) -> PrognozaPoisson:
+        """`b2b`: +1 gdy tylko gość grał wczoraj, -1 gdy tylko gospodarz, 0 w pozostałych przypadkach."""
         def par(d):
             i = self.indeks.get(d)
             if i is None:   # nieznana drużyna: średnia ligi, zerowa liczba danych
@@ -112,12 +143,15 @@ class SilaPoisson:
         if neutralny:
             mu_g = mu_a = float(np.sqrt(mu_g * mu_a))
         lam_g, lam_a = mu_g * ag * oa, mu_a * aa * og
+        skl = _skladniki(self, b2b)
+        d = sum(skl.values())    # przesuwa różnicę, sumy nie rusza (wpływu na sumę w danych nie widać)
+        lam_g, lam_a = max(lam_g + d / 2, 0.2), max(lam_a - d / 2, 0.2)
         prog = PrognozaPoisson(
             lam_g=float(lam_g), lam_a=float(lam_a),
             sd_log_g=float(np.sqrt(1 / (zg + self.k) + 1 / (pa + self.k))),
             sd_log_a=float(np.sqrt(1 / (za + self.k) + 1 / (pg + self.k))),
             mecze_g=float(ng), mecze_a=float(na), mnoznik_remisow=self.mnoznik_remisow,
-            udzialy_okresow=self.udzialy_okresow)
+            udzialy_okresow=self.udzialy_okresow, poprawki=skl)
         if self.dogr_b or self.dogr_c:
             x = np.log(lam_g / lam_a)
             prog.dogr_gosp = float(1 / (1 + np.exp(-(self.dogr_c + self.dogr_b * x))))
@@ -125,7 +159,8 @@ class SilaPoisson:
 
 
 def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float,
-                    dogrywki: bool = False, iteracje: int = 40, waga_strzalow: float = 0.0) -> SilaPoisson:
+                    dogrywki: bool = False, iteracje: int = 40, waga_strzalow: float = 0.0,
+                    poprawki: tuple = (), kara_poprawek: float = 300.0) -> SilaPoisson:
     """Dopasowuje siłę drużyn z meczów rozegranych PRZED dniem `dzien`.
 
     `waga_strzalow` > 0: siła liczona z mieszanki goli i strzałów (kolumny strz_g / strz_a) przeliczonych
@@ -176,6 +211,8 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
     sila = SilaPoisson(druzyny, atak, obrona, mu_g, mu_a, za, przeciw,
                        np.bincount(ig, w, n) + np.bincount(ia, w, n), k, indeks=idx)
     lg, la = mu_g * atak[ig] * obrona[ia], mu_a * atak[ia] * obrona[ig]
+    if poprawki:
+        _ucz_poprawki(sila, m, (gg - ga) - (lg - la), tuple(poprawki), kara_poprawek)
     sila.mnoznik_remisow = _mnoznik_remisow(szansa_remisu_poisson(lg, la), (gg == ga).astype(float), w)
     # udział goli w okresach (połowy / tercje)
     if "okresy_g" in m:
@@ -232,6 +269,17 @@ class PrognozaKosz:
     profil_kwart: np.ndarray = field(default_factory=lambda: np.full(4, 0.25))   # udział punktów w kwartach
     oddawanie: np.ndarray = field(default_factory=lambda: np.zeros(3))  # ile przewagi wraca w kwartach 2-4
     mnoznik_remisow: float = 1.0
+    poprawki: dict = field(default_factory=dict)   # w punktach różnicy; już wliczone w eff_g / eff_a
+
+    def roznica(self) -> float:
+        """Oczekiwana różnica punktów (gospodarz minus gość) w czasie regulaminowym."""
+        return (self.eff_g - self.eff_a) * self.tempo
+
+    def przesun(self, nazwa: str, punkty: float) -> None:
+        """Przesuwa różnicę o `punkty` na korzyść gospodarza, nie ruszając sumy."""
+        d = punkty / (2 * self.tempo)
+        self.eff_g, self.eff_a = self.eff_g + d, self.eff_a - d
+        self.poprawki = {**self.poprawki, nazwa: punkty}
 
 
 @dataclass
@@ -255,6 +303,7 @@ class SilaKosz:
     profil_kwart: np.ndarray = field(default_factory=lambda: np.full(4, 0.25))
     oddawanie: np.ndarray = field(default_factory=lambda: np.zeros(3))
     mnoznik_remisow: float = 1.0
+    wsp_poprawek: dict = field(default_factory=dict)
 
     def _skala(self) -> float:
         q3 = float(self.q3.mean()) if len(self.q3) else 0.13
@@ -262,7 +311,8 @@ class SilaKosz:
         los = wariancja_posiadania(self.mu_eff, q3, q1) * self.mu_tempo / 4.0
         return float(np.clip((self.war_kwarty - self.war_wspolna) / los, 0.5, 2.0))
 
-    def prognoza(self, gosp: str, gosc: str, neutralny: bool = False) -> PrognozaKosz:
+    def prognoza(self, gosp: str, gosc: str, neutralny: bool = False, b2b: float = 0.0) -> PrognozaKosz:
+        """`b2b`: +1 gdy tylko gość grał wczoraj, -1 gdy tylko gospodarz, 0 w pozostałych przypadkach."""
         n = len(self.druzyny)
         i, j = self.indeks.get(gosp), self.indeks.get(gosc)
         dom = 0.0 if neutralny else self.dom
@@ -289,10 +339,13 @@ class SilaKosz:
         dod = brak * 0.04 ** 2
         sr3 = float(self.q3.mean()) if n else 0.13
         sr1 = float(self.q1.mean()) if n else 0.17
+        tempo = self.mu_tempo + wart(self.tempo, i) + wart(self.tempo, j)
+        skl = _skladniki(self, b2b)
+        d = sum(skl.values()) / (2 * tempo)     # punkty różnicy przeliczone na skuteczność obu drużyn
         return PrognozaKosz(
-            eff_g=self.mu_eff + dom + wart(self.atak, i) + wart(self.obrona, j),
-            eff_a=self.mu_eff - dom + wart(self.atak, j) + wart(self.obrona, i),
-            tempo=self.mu_tempo + wart(self.tempo, i) + wart(self.tempo, j),
+            eff_g=self.mu_eff + dom + wart(self.atak, i) + wart(self.obrona, j) + d,
+            eff_a=self.mu_eff - dom + wart(self.atak, j) + wart(self.obrona, i) - d,
+            tempo=tempo, poprawki=skl,
             se_eff_g=float(np.sqrt(xg @ self.kow @ xg + dod)),
             se_eff_a=float(np.sqrt(xa @ self.kow @ xa + dod)),
             se_tempo=float(np.sqrt(xt @ self.kow_tempo @ xt + brak * 4.0)),
@@ -313,7 +366,8 @@ def _grzbiet(X, y, w, kara):
     return beta, np.linalg.inv(A) * sigma2, sigma2
 
 
-def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: float) -> SilaKosz:
+def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: float,
+                 poprawki: tuple = (), kara_poprawek: float = 300.0) -> SilaKosz:
     """Wymaga kolumn: pos (posiadania), tempo48, pkt_g, pkt_a, t3m_g/a, ftm_g/a (mecze bez statystyk pomija).
 
     Opcjonalnie kw_g / kw_a (listy punktów w kwartach) i zakonczenie: z nich liczony jest profil kwart,
@@ -359,6 +413,9 @@ def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: fl
     sila = SilaKosz(druzyny, beta[2:2 + n], beta[2 + n:], bt[1:], float(beta[0]), float(beta[1]),
                     float(bt[0]), kow, kow_t, float(np.sqrt(sigma2)), stawka("t3m"), stawka("ftm"),
                     np.bincount(ig, w, n) + np.bincount(ia, w, n), idx)
+    if poprawki:
+        reszta = (m["pkt_g"].to_numpy(dtype=float) - m["pkt_a"].to_numpy(dtype=float)) - (X[:G] @ beta - X[G:] @ beta) * pos
+        _ucz_poprawki(sila, m, reszta, tuple(poprawki), kara_poprawek)
     if "kw_g" in m and m["kw_g"].notna().sum() >= 100:
         ma = m["kw_g"].notna().to_numpy()
         Qg = np.array(m["kw_g"][ma].tolist(), dtype=float)
