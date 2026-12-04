@@ -222,6 +222,54 @@ def druzyny_ligi(con, liga: str) -> set[str]:
     return d
 
 
+def druzyny_z_terminarzem(con, liga: str) -> set[str]:
+    """Drużyny własnej ligi: z tabeli startowej, z wyników ostatniego sezonu i z terminarza."""
+    d = druzyny_ligi(con, liga)
+    for r in con.execute("SELECT gospodarz, gosc FROM terminarz WHERE liga=?", (liga,)):
+        d |= {r[0], r[1]}
+    return d
+
+
+def dodaj_mecz(con, liga: str, data: str, gospodarz: str, gosc: str, godzina: str | None = None) -> dict:
+    """Dopisuje jeden mecz do terminarza własnej ligi (mecz zaległy, przełożony, pominięty w pliku).
+    Drużyny muszą już być w lidze: literówka dałaby „nową" drużynę bez danych."""
+    obce = con.execute("SELECT 1 FROM mecze WHERE liga=? AND zrodlo!=? UNION SELECT 1 FROM terminarz WHERE liga=? AND zrodlo!=?",
+                       (liga, ZRODLO, liga, ZRODLO)).fetchone()
+    dysc = con.execute("SELECT dyscyplina FROM tabele_startowe WHERE liga=? UNION SELECT dyscyplina FROM mecze WHERE liga=? "
+                       "UNION SELECT dyscyplina FROM terminarz WHERE liga=?", (liga, liga, liga)).fetchone()
+    if obce or dysc is None:
+        raise ValueError("mecz można dopisać tylko do własnej ligi")
+    tekst = io.StringIO()
+    zapis = csv.writer(tekst, delimiter=";")
+    zapis.writerow(["data", "gospodarz", "gosc", "godzina"])
+    zapis.writerow([data, gospodarz, gosc, godzina or ""])
+    try:
+        mecze, bledy = parsuj_terminarz(tekst.getvalue(), liga, dysc[0], druzyny_z_terminarzem(con, liga))
+    except (ValueError, TypeError):
+        raise ValueError("nieczytelna data albo godzina") from None
+    if bledy or not mecze:
+        raise ValueError(bledy[0].split(": ", 1)[1] if bledy else "nieczytelny wiersz")
+    m = mecze[0]
+    stan = con.execute("SELECT MAX(stan) FROM tabele_startowe WHERE liga=?", (liga,)).fetchone()[0]
+    if stan and m["data"] <= stan:
+        raise ValueError(f"mecz z dnia {m['data']} jest już wliczony w tabelę startową (stan na {stan})")
+    if con.execute("SELECT 1 FROM mecze WHERE id=? UNION SELECT 1 FROM terminarz WHERE id=?", (m["id"], m["id"])).fetchone():
+        raise ValueError("taki mecz (ten dzień i te drużyny) już jest w lidze")
+    con.execute("INSERT INTO terminarz VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (m["id"], m["dyscyplina"], liga, m["sezon"], m["data"], m["start_utc"], m["gospodarz"], m["gosc"], 0, ZRODLO, baza.teraz()))
+    con.commit()
+    return m
+
+
+def usun_z_terminarza(con, mecz_id: str) -> None:
+    """Usuwa mecz bez wyniku z terminarza własnej ligi (odwołany albo dopisany przez pomyłkę)."""
+    r = con.execute("SELECT zrodlo FROM terminarz WHERE id=?", (mecz_id,)).fetchone()
+    if r is None or r["zrodlo"] != ZRODLO:
+        raise ValueError("można usunąć tylko mecz z terminarza własnej ligi")
+    con.execute("DELETE FROM terminarz WHERE id=?", (mecz_id,))
+    con.commit()
+
+
 def minuty_ligi(con, liga: str) -> int:
     """Czas gry ligi koszykarskiej: z ostatniego meczu w bazie, a gdy liga nie ma jeszcze meczów, 40."""
     r = con.execute("SELECT staty FROM mecze WHERE liga=? AND staty IS NOT NULL ORDER BY data DESC LIMIT 1", (liga,)).fetchone()

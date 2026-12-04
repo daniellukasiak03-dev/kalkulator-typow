@@ -525,6 +525,9 @@ def tabela(liga: str) -> dict:
     t["do_wpisania"] = [dict(r) for r in con.execute(
         f"SELECT {kol} FROM terminarz WHERE liga=? AND zrodlo=? AND data<=? ORDER BY data, gospodarz", (liga, wlasne.ZRODLO, dzis))]
     t["nadchodzace"] = con.execute("SELECT COUNT(*) FROM terminarz WHERE liga=? AND data>?", (liga, dzis)).fetchone()[0]
+    t["przyszle"] = [dict(r) for r in con.execute(
+        f"SELECT {kol} FROM terminarz WHERE liga=? AND zrodlo=? AND data>? ORDER BY data, gospodarz", (liga, wlasne.ZRODLO, dzis))]
+    t["druzyny_ligi"] = sorted(wlasne.druzyny_z_terminarzem(con, liga))
     t["wpisane"] = [dict(r) for r in con.execute(
         f"SELECT {kol}, pkt_g, pkt_a, reg_g, reg_a, okresy_g, okresy_a, zakonczenie FROM mecze WHERE liga=? AND zrodlo=? ORDER BY data DESC, gospodarz LIMIT 20",
         (liga, wlasne.ZRODLO))]
@@ -541,6 +544,22 @@ def wpisz_wynik(mecz_id: str, wynik: str, polowa: str | None, kwarty: str | None
     except ValueError as e:
         raise Blad(f"Nie zapisałem wyniku: {e}.") from None
     return {"ok": True, "liga": m["liga"]}
+
+
+def dodaj_mecz(liga: str, data: str, gospodarz: str, gosc: str, godzina: str | None) -> dict:
+    try:
+        m = wlasne.dodaj_mecz(baza.polacz(), liga.strip(), data.strip(), gospodarz.strip(), gosc.strip(), (godzina or "").strip() or None)
+    except ValueError as e:
+        raise Blad(f"Nie dopisałem meczu: {e}.") from None
+    return {"ok": True, "id": m["id"]}
+
+
+def usun_mecz(mecz_id: str) -> dict:
+    try:
+        wlasne.usun_z_terminarza(baza.polacz(), mecz_id)
+    except ValueError as e:
+        raise Blad(f"Nie usunąłem meczu: {e}.") from None
+    return {"ok": True}
 
 
 def cofnij_wynik(mecz_id: str) -> dict:

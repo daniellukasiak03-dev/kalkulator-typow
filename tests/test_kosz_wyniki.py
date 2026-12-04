@@ -179,3 +179,38 @@ def test_wynik_hokejowy_ze_strony_tabela_i_punktacja(con, monkeypatch):
     assert r == {"Orly": 4, "Wilki": 3, "Rysie": 3}
     obliczenia.cofnij_wynik(a)
     assert len(obliczenia.tabela("Liga H")["do_wpisania"]) == 1
+
+
+def test_dopisanie_i_usuniecie_meczu_spoza_terminarza(con):
+    dzis, jutro = date.today().isoformat(), (date.today() + timedelta(days=1)).isoformat()
+    mecze, _ = wlasne.parsuj("data;gospodarz;gosc;wynik\n2026-10-01;Orly;Rysie;4:1\n2026-10-02;Rysie;Wilki;2:1\n", "Liga H", "hokej")
+    baza.zapisz_mecze(con, mecze)
+    a = obliczenia.dodaj_mecz("Liga H", dzis, "Orly", "Wilki", None)["id"]
+    b = obliczenia.dodaj_mecz("Liga H", date.today().strftime("%d.%m.%Y"), "Wilki", "Rysie", "18:30")["id"]
+    c = obliczenia.dodaj_mecz("Liga H", jutro, "Rysie", "Orly", None)["id"]
+    t = obliczenia.tabela("Liga H")
+    assert [m["id"] for m in t["do_wpisania"]] == [a, b] and [m["id"] for m in t["przyszle"]] == [c]
+    assert t["druzyny_ligi"] == ["Orly", "Rysie", "Wilki"] and t["do_wpisania"][1]["start_utc"].endswith("Z")
+    for zly in ((dzis, "Orly", "Wilki"),              # już jest w terminarzu
+                ("2026-10-01", "Orly", "Rysie"),      # ma już wynik
+                (dzis, "Orly", "Orly"), (dzis, "Orly", "Sokoly"), ("kiedys", "Orly", "Rysie")):
+        with pytest.raises(obliczenia.Blad):
+            obliczenia.dodaj_mecz("Liga H", *zly, None)
+    with pytest.raises(obliczenia.Blad):
+        obliczenia.dodaj_mecz("Liga H", dzis, "Rysie", "Wilki", "25:99")
+    with pytest.raises(obliczenia.Blad):
+        obliczenia.dodaj_mecz("Nie ma takiej", dzis, "Orly", "Rysie", None)
+    obliczenia.wpisz_wynik(a, "3:2", None, None, None, "SO")
+    obliczenia.usun_mecz(c)
+    t = obliczenia.tabela("Liga H")
+    assert [m["id"] for m in t["do_wpisania"]] == [b] and t["przyszle"] == [] and t["wpisane"][0]["id"] == a
+    for zly in (a, c, "nie-ma"):                       # mecz z wynikiem, już usunięty, nieistniejący
+        with pytest.raises(obliczenia.Blad):
+            obliczenia.usun_mecz(zly)
+
+
+def test_meczu_nie_dopisze_sie_do_ligi_ze_zrodla(con):
+    baza.zapisz_mecze(con, [dict(id="x1", dyscyplina="hokej", liga="NHL", sezon=2026, data="2026-10-01", gospodarz="A", gosc="B",
+                                 pkt_g=3, pkt_a=1, reg_g=3, reg_a=1, zakonczenie="REG", typ="zasadniczy", neutralny=0, zrodlo="nhl")])
+    with pytest.raises(obliczenia.Blad):
+        obliczenia.dodaj_mecz("NHL", date.today().isoformat(), "A", "B", None)

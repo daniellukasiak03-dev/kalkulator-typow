@@ -659,13 +659,26 @@ async function widokTabele(nr, parametry) {
           : hokej ? `<input name="wynik" placeholder="wynik 3:2" size="7" autocomplete="off" required>
           <select name="zakonczenie" aria-label="Zakończenie meczu"><option value="REG">w regulaminowym czasie</option><option value="OT">po dogrywce</option><option value="SO">po karnych</option></select>`
           : `<input name="wynik" placeholder="wynik 2:1" size="7" autocomplete="off" required> <input name="polowa" placeholder="do przerwy 1:0" size="12" autocomplete="off">`}
-          <button>Zapisz</button></form></td></tr>`).join("") + `</table></div>` + (kosz
+          <button>Zapisz</button> <button type="button" class="drugi" data-usun="${esc(m.id)}" data-opis="${esc(`${m.data} ${m.gospodarz} – ${m.gosc}`)}">Usuń</button></form></td></tr>`).join("") + `</table></div>` + (kosz
         ? `<p class="cicho male">Wynik to wynik końcowy, z dogrywką. Kwarty nie są wymagane; mecz z dogrywką wymaga albo kwart (dogrywki dopisz na końcu), albo wyniku po 4 kwartach.
             Typy na połowy i kwarty pojawią się, gdy liga ma co najmniej 100 meczów z kwartami (teraz ${t.z_kwartami}).</p>`
         : hokej ? `<p class="cicho male">Wynik to wynik końcowy. Po dogrywce albo karnych wybierz zakończenie; różnica musi wtedy wynosić jedną bramkę (zwycięstwo w karnych liczy się jako jeden gol).
             Wyniku tercji się nie wpisuje, więc własna liga nie ma typów na tercje.</p>`
         : `<p class="cicho male">Wynik do przerwy nie jest wymagany. Typy na połowy pojawią się, gdy liga ma co najmniej 30 meczów z wynikiem do przerwy.</p>`)
       : `<p class="cicho">Nie ma meczów do uzupełnienia. W terminarzu jest ${t.nadchodzace} przyszłych meczów.</p>`) + `<div class="blad" id="wynik-blad" hidden></div></div>`;
+    const opcje = `<option value="">wybierz</option>` + t.druzyny_ligi.map(d => `<option>${esc(d)}</option>`).join("");
+    h += `<details class="karta"><summary>Dodaj mecz spoza terminarza</summary>
+        <form id="f-mecz" class="rzad" style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-top:8px">
+          <label class="waski">Data<input name="data" type="date" required value="${new Date().toLocaleDateString("sv-SE")}"></label>
+          <label class="waski">Godzina<input name="godzina" type="time"></label>
+          <label>Gospodarz<select name="gospodarz" required>${opcje}</select></label>
+          <label>Gość<select name="gosc" required>${opcje}</select></label><button>Dodaj</button></form>
+        <div class="blad" id="mecz-blad" hidden></div>
+        <p class="cicho male">Mecz z dzisiejszą albo wcześniejszą datą trafia od razu na listę czekających na wynik, późniejszy do terminarza. Godzina nie jest wymagana (czas polski).
+          Drużynę można wybrać tylko spośród tych, które już są w lidze. Wczytanie terminarza z pliku zastępuje cały terminarz, razem z meczami dopisanymi tutaj.</p></details>`;
+    if (t.przyszle.length) h += `<details class="karta"><summary>Przyszłe mecze w terminarzu (${t.przyszle.length})</summary><div class="przewin"><table>` + t.przyszle.map(m => `<tr>
+        <td class="liczby male">${esc(m.data)}</td><td><a href="${linkMeczu(m)}">${esc(m.gospodarz)} – ${esc(m.gosc)}</a></td>
+        <td><button class="drugi" data-usun="${esc(m.id)}" data-opis="${esc(`${m.data} ${m.gospodarz} – ${m.gosc}`)}">Usuń</button></td></tr>`).join("") + `</table></div></details>`;
     if (t.wpisane.length) h += `<details class="karta"><summary>Ostatnio wpisane wyniki (${t.wpisane.length})</summary><div class="przewin"><table>` + t.wpisane.map(m => {
         const og = m.okresy_g ? JSON.parse(m.okresy_g) : null, oa = m.okresy_a ? JSON.parse(m.okresy_a) : null;
         const pol = kosz ? ` <span class="cicho male">${m.zakonczenie === "OT" ? `po dogrywce (${m.reg_g}:${m.reg_a})` : ""}${og ? ` (${og.map((x, i) => `${x}:${oa[i]}`).join(", ")})` : ""}</span>`
@@ -684,6 +697,17 @@ async function widokTabele(nr, parametry) {
     e.preventDefault();
     try { await api("/api/wynik", { mecz_id: f.dataset.id, wynik: f.wynik.value, polowa: f.polowa ? f.polowa.value || null : null,
       kwarty: f.kwarty ? f.kwarty.value || null : null, po4: f.po4 ? f.po4.value || null : null, zakonczenie: f.zakonczenie ? f.zakonczenie.value : null }); trasa(); } catch (err) { blad(err); }
+  });
+  const fm = document.getElementById("f-mecz");
+  if (fm) fm.onsubmit = async e => {
+    e.preventDefault();
+    const el = document.getElementById("mecz-blad");
+    try { await api("/api/mecz-wlasny", { liga, data: fm.data.value, godzina: fm.godzina.value || null, gospodarz: fm.gospodarz.value, gosc: fm.gosc.value }); trasa(); }
+    catch (err) { el.textContent = err.message; el.hidden = false; }
+  };
+  widok.querySelectorAll("[data-usun]").forEach(b => b.onclick = async () => {
+    if (!confirm(`Usunąć mecz ${b.dataset.opis} z terminarza?`)) return;
+    try { await api("/api/mecz-wlasny", { mecz_id: b.dataset.usun, usun: true }); trasa(); } catch (err) { blad(err); }
   });
   widok.querySelectorAll("[data-cofnij]").forEach(b => b.onclick = async () => {
     try { await api("/api/wynik", { mecz_id: b.dataset.cofnij, cofnij: true }); trasa(); } catch (err) { blad(err); }

@@ -139,6 +139,26 @@ def wynik(w: Wynik):
     return obliczenia.wpisz_wynik(w.mecz_id, w.wynik, w.polowa, w.kwarty, w.po4, w.zakonczenie)
 
 
+class MeczWlasny(BaseModel):
+    liga: str | None = None
+    data: str | None = None
+    gospodarz: str | None = None
+    gosc: str | None = None
+    godzina: str | None = None
+    mecz_id: str | None = None
+    usun: bool = False
+
+
+@app.post("/api/mecz-wlasny")
+def mecz_wlasny(m: MeczWlasny):
+    """Terminarz własnej ligi: dopisanie jednego meczu albo usunięcie meczu bez wyniku."""
+    if m.usun:
+        return obliczenia.usun_mecz(m.mecz_id or "")
+    if not (m.liga and m.data and m.gospodarz and m.gosc):
+        raise obliczenia.Blad("Podaj ligę, datę i obie drużyny.")
+    return obliczenia.dodaj_mecz(m.liga, m.data, m.gospodarz, m.gosc, m.godzina)
+
+
 RYNKI_KURSOW = {"1x2": ("1", "X", "2"), "zwyciezca": ("1", "2"), "handicap": ("1", "2"), "suma": ("powyzej", "ponizej")}
 
 

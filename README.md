@@ -297,6 +297,10 @@ Dla ligi piłkarskiej, której nie ma w żadnym źródle, wystarczą trzy rzeczy
 1. **Tabela u siebie i na wyjeździe** ze stanem na konkretny dzień (mecze, zwycięstwa, remisy, porażki, gole).
 2. **Terminarz** pozostałych meczów (data, opcjonalnie godzina czasu polskiego, gospodarz, gość).
 3. **Wyniki** wpisywane potem w zakładce **Tabele**: mecz przechodzi do historii, tabela i siła drużyn przeliczają się same.
+   Mecz, którego nie ma w terminarzu (zaległy, przełożony, pominięty w pliku), dopisuje się tam samo w „Dodaj mecz spoza
+   terminarza": data, opcjonalnie godzina i dwie drużyny wybrane spośród tych, które już są w lidze (nowej drużyny tak się
+   nie doda). Mecz bez wyniku można też usunąć z terminarza. Uwaga: wczytanie terminarza z pliku zastępuje cały terminarz,
+   razem z meczami dopisanymi na stronie.
    Wpisany wynik można cofnąć (mecz wraca na listę czekających).
 
 Pliki CSV (średnik, przecinek albo tabulator):
@@ -519,7 +523,7 @@ w hokeju, statystyki live, linie na zawodników.
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), import własnej ligi ze strony, ściąganie prognozy do linii bukmachera,
-dopisywanie na stronie meczu spoza terminarza własnej ligi, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+dodawanie na stronie nowej drużyny do własnej ligi, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 
