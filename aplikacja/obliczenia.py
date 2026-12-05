@@ -546,9 +546,10 @@ def wpisz_wynik(mecz_id: str, wynik: str, polowa: str | None, kwarty: str | None
     return {"ok": True, "liga": m["liga"]}
 
 
-def dodaj_mecz(liga: str, data: str, gospodarz: str, gosc: str, godzina: str | None) -> dict:
+def dodaj_mecz(liga: str, data: str, gospodarz: str, gosc: str, godzina: str | None, nowe: list[str] | None = None) -> dict:
     try:
-        m = wlasne.dodaj_mecz(baza.polacz(), liga.strip(), data.strip(), gospodarz.strip(), gosc.strip(), (godzina or "").strip() or None)
+        m = wlasne.dodaj_mecz(baza.polacz(), liga.strip(), data.strip(), gospodarz.strip(), gosc.strip(), (godzina or "").strip() or None,
+                              tuple(n.strip() for n in nowe or []))
     except ValueError as e:
         raise Blad(f"Nie dopisałem meczu: {e}.") from None
     return {"ok": True, "id": m["id"]}

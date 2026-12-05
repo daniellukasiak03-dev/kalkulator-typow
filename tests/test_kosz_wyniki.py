@@ -214,3 +214,20 @@ def test_meczu_nie_dopisze_sie_do_ligi_ze_zrodla(con):
                                  pkt_g=3, pkt_a=1, reg_g=3, reg_a=1, zakonczenie="REG", typ="zasadniczy", neutralny=0, zrodlo="nhl")])
     with pytest.raises(obliczenia.Blad):
         obliczenia.dodaj_mecz("NHL", date.today().isoformat(), "A", "B", None)
+
+
+def test_nowa_druzyna_dodawana_razem_z_meczem(con):
+    dzis = date.today().isoformat()
+    mecze, _ = wlasne.parsuj("data;gospodarz;gosc;wynik\n2026-10-01;Orly;Rysie;4:1\n2026-10-02;Rysie;Wilki;2:1\n", "Liga H", "hokej")
+    baza.zapisz_mecze(con, mecze)
+    for zly in (("Orly", "Sokoly", []),                 # nowa nazwa bez wyraźnej zgody
+                ("Orly", "sokoly ", ["Sokoly"]),        # zgoda dotyczy innej nazwy
+                ("Orly", "wilki", ["wilki"]), ("Orly", "Rysie", ["Rysie"]), ("Orly", "Sokoly", [""])):
+        with pytest.raises(obliczenia.Blad):
+            obliczenia.dodaj_mecz("Liga H", dzis, zly[0], zly[1], None, zly[2])
+    a = obliczenia.dodaj_mecz("Liga H", dzis, "Orly", " Sokoly ", None, [" Sokoly "])["id"]
+    t = obliczenia.tabela("Liga H")
+    assert t["druzyny_ligi"] == ["Orly", "Rysie", "Sokoly", "Wilki"] and t["do_wpisania"][0]["gosc"] == "Sokoly"
+    obliczenia.dodaj_mecz("Liga H", dzis, "Sokoly", "Wilki", None)          # druga raz już jako znana
+    obliczenia.wpisz_wynik(a, "2:5", None, None, None, None)
+    assert "Sokoly" in [d["druzyna"] for d in obliczenia.tabela("Liga H")["druzyny"]]

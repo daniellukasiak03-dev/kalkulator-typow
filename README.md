@@ -298,8 +298,9 @@ Dla ligi piłkarskiej, której nie ma w żadnym źródle, wystarczą trzy rzeczy
 2. **Terminarz** pozostałych meczów (data, opcjonalnie godzina czasu polskiego, gospodarz, gość).
 3. **Wyniki** wpisywane potem w zakładce **Tabele**: mecz przechodzi do historii, tabela i siła drużyn przeliczają się same.
    Mecz, którego nie ma w terminarzu (zaległy, przełożony, pominięty w pliku), dopisuje się tam samo w „Dodaj mecz spoza
-   terminarza": data, opcjonalnie godzina i dwie drużyny wybrane spośród tych, które już są w lidze (nowej drużyny tak się
-   nie doda). Mecz bez wyniku można też usunąć z terminarza. Uwaga: wczytanie terminarza z pliku zastępuje cały terminarz,
+   terminarza": data, opcjonalnie godzina i dwie drużyny z listy. Nową drużynę dodaje się tam samo: pozycja „nowa drużyna…”
+   i nazwa (nazwa różniąca się od istniejącej tylko wielkością liter albo odstępami jest odrzucana). Drużyna bez żadnego
+   wyniku nie da się policzyć, a przy kilku pierwszych wynikach widok meczu ostrzega o małej próbie. Mecz bez wyniku można też usunąć z terminarza. Uwaga: wczytanie terminarza z pliku zastępuje cały terminarz,
    razem z meczami dopisanymi na stronie.
    Wpisany wynik można cofnąć (mecz wraca na listę czekających).
 
@@ -523,7 +524,7 @@ w hokeju, statystyki live, linie na zawodników.
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), import własnej ligi ze strony, ściąganie prognozy do linii bukmachera,
-dodawanie na stronie nowej drużyny do własnej ligi, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+zakładanie na stronie całej nowej ligi, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 

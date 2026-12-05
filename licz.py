@@ -163,7 +163,9 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
     for nazwa, ile in ((gosp, p.mecze_g), (gosc, p.mecze_a)):
         if ile < 8:
             ostrz.append(f"Mało danych o drużynie {nazwa} (ważona liczba meczów {ile:.1f}): "
-                         "prognoza opiera się głównie na średniej ligi.")
+                         + ("siła tej drużyny to szacunek z bardzo małej próby (jeden wysoki wynik mocno go przesuwa), "
+                            "więc procenty tego meczu są niepewne." if dysc == "koszykowka" else
+                            "prognoza opiera się głównie na średniej ligi."))
     if sym.dyscyplina != "koszykowka" and not rynki.ma_okres(sym, "1p" if dysc == "pilka" else "t1"):
         ostrz.append("W danych tej ligi nie ma wyników części gry (albo jest ich mniej niż 30): typów na połowy lub tercje nie liczę.")
     if info["braki_wliczone"]:

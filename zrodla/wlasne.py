@@ -230,9 +230,11 @@ def druzyny_z_terminarzem(con, liga: str) -> set[str]:
     return d
 
 
-def dodaj_mecz(con, liga: str, data: str, gospodarz: str, gosc: str, godzina: str | None = None) -> dict:
+def dodaj_mecz(con, liga: str, data: str, gospodarz: str, gosc: str, godzina: str | None = None,
+               nowe: tuple[str, ...] = ()) -> dict:
     """Dopisuje jeden mecz do terminarza własnej ligi (mecz zaległy, przełożony, pominięty w pliku).
-    Drużyny muszą już być w lidze: literówka dałaby „nową" drużynę bez danych."""
+    Drużyny muszą już być w lidze: literówka dałaby „nową" drużynę bez danych. Nową drużynę trzeba podać
+    wprost w `nowe`; nazwa różniąca się od istniejącej tylko wielkością liter albo odstępami jest odrzucana."""
     obce = con.execute("SELECT 1 FROM mecze WHERE liga=? AND zrodlo!=? UNION SELECT 1 FROM terminarz WHERE liga=? AND zrodlo!=?",
                        (liga, ZRODLO, liga, ZRODLO)).fetchone()
     dysc = con.execute("SELECT dyscyplina FROM tabele_startowe WHERE liga=? UNION SELECT dyscyplina FROM mecze WHERE liga=? "
@@ -243,8 +245,18 @@ def dodaj_mecz(con, liga: str, data: str, gospodarz: str, gosc: str, godzina: st
     zapis = csv.writer(tekst, delimiter=";")
     zapis.writerow(["data", "gospodarz", "gosc", "godzina"])
     zapis.writerow([data, gospodarz, gosc, godzina or ""])
+    znane = druzyny_z_terminarzem(con, liga)
+    klucz = lambda x: " ".join(x.casefold().split())
+    for n in nowe:
+        if not n.strip() or n != n.strip():
+            raise ValueError("pusta nazwa nowej drużyny")
+        if n in znane:
+            raise ValueError(f"drużyna „{n}\" już jest w lidze")
+        podobna = [z for z in znane if klucz(z) == klucz(n)]
+        if podobna:
+            raise ValueError(f"nazwa „{n}\" różni się od istniejącej „{podobna[0]}\" tylko wielkością liter albo odstępami")
     try:
-        mecze, bledy = parsuj_terminarz(tekst.getvalue(), liga, dysc[0], druzyny_z_terminarzem(con, liga))
+        mecze, bledy = parsuj_terminarz(tekst.getvalue(), liga, dysc[0], znane | set(nowe))
     except (ValueError, TypeError):
         raise ValueError("nieczytelna data albo godzina") from None
     if bledy or not mecze:

@@ -666,16 +666,16 @@ async function widokTabele(nr, parametry) {
             Wyniku tercji się nie wpisuje, więc własna liga nie ma typów na tercje.</p>`
         : `<p class="cicho male">Wynik do przerwy nie jest wymagany. Typy na połowy pojawią się, gdy liga ma co najmniej 30 meczów z wynikiem do przerwy.</p>`)
       : `<p class="cicho">Nie ma meczów do uzupełnienia. W terminarzu jest ${t.nadchodzace} przyszłych meczów.</p>`) + `<div class="blad" id="wynik-blad" hidden></div></div>`;
-    const opcje = `<option value="">wybierz</option>` + t.druzyny_ligi.map(d => `<option>${esc(d)}</option>`).join("");
+    const opcje = `<option value="">wybierz</option>` + t.druzyny_ligi.map(d => `<option>${esc(d)}</option>`).join("") + `<option value="\__nowa__">nowa drużyna…</option>`;
     h += `<details class="karta"><summary>Dodaj mecz spoza terminarza</summary>
         <form id="f-mecz" class="rzad" style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-top:8px">
           <label class="waski">Data<input name="data" type="date" required value="${new Date().toLocaleDateString("sv-SE")}"></label>
           <label class="waski">Godzina<input name="godzina" type="time"></label>
-          <label>Gospodarz<select name="gospodarz" required>${opcje}</select></label>
-          <label>Gość<select name="gosc" required>${opcje}</select></label><button>Dodaj</button></form>
+          <label>Gospodarz<select name="gospodarz" required>${opcje}</select><input name="gospodarz_nowa" placeholder="nazwa nowej drużyny" autocomplete="off" hidden></label>
+          <label>Gość<select name="gosc" required>${opcje}</select><input name="gosc_nowa" placeholder="nazwa nowej drużyny" autocomplete="off" hidden></label><button>Dodaj</button></form>
         <div class="blad" id="mecz-blad" hidden></div>
         <p class="cicho male">Mecz z dzisiejszą albo wcześniejszą datą trafia od razu na listę czekających na wynik, późniejszy do terminarza. Godzina nie jest wymagana (czas polski).
-          Drużynę można wybrać tylko spośród tych, które już są w lidze. Wczytanie terminarza z pliku zastępuje cały terminarz, razem z meczami dopisanymi tutaj.</p></details>`;
+          Nową drużynę dodajesz, wybierając z listy „nowa drużyna…” i wpisując nazwę: pojawi się w lidze razem z tym meczem. Dopóki nie ma żadnego wyniku, jej meczów nie da się policzyć (model jej nie zna), a przy kilku pierwszych wynikach procenty są niepewne i widok meczu o tym ostrzega. Wczytanie terminarza z pliku zastępuje cały terminarz, razem z meczami dopisanymi tutaj.</p></details>`;
     if (t.przyszle.length) h += `<details class="karta"><summary>Przyszłe mecze w terminarzu (${t.przyszle.length})</summary><div class="przewin"><table>` + t.przyszle.map(m => `<tr>
         <td class="liczby male">${esc(m.data)}</td><td><a href="${linkMeczu(m)}">${esc(m.gospodarz)} – ${esc(m.gosc)}</a></td>
         <td><button class="drugi" data-usun="${esc(m.id)}" data-opis="${esc(`${m.data} ${m.gospodarz} – ${m.gosc}`)}">Usuń</button></td></tr>`).join("") + `</table></div></details>`;
@@ -699,10 +699,15 @@ async function widokTabele(nr, parametry) {
       kwarty: f.kwarty ? f.kwarty.value || null : null, po4: f.po4 ? f.po4.value || null : null, zakonczenie: f.zakonczenie ? f.zakonczenie.value : null }); trasa(); } catch (err) { blad(err); }
   });
   const fm = document.getElementById("f-mecz");
+  if (fm) ["gospodarz", "gosc"].forEach(k => fm[k].onchange = () => { fm[k + "_nowa"].hidden = fm[k].value !== "\__nowa__"; if (!fm[k + "_nowa"].hidden) fm[k + "_nowa"].focus(); });
   if (fm) fm.onsubmit = async e => {
     e.preventDefault();
     const el = document.getElementById("mecz-blad");
-    try { await api("/api/mecz-wlasny", { liga, data: fm.data.value, godzina: fm.godzina.value || null, gospodarz: fm.gospodarz.value, gosc: fm.gosc.value }); trasa(); }
+    const nowe = [], nazwa = k => { if (fm[k].value !== "\__nowa__") return fm[k].value; const n = fm[k + "_nowa"].value.trim().replace(/\s+/g, " "); nowe.push(n); return n; };
+    const gospodarz = nazwa("gospodarz"), gosc = nazwa("gosc");
+    if (nowe.some(n => !n)) { el.textContent = "Wpisz nazwę nowej drużyny."; el.hidden = false; return; }
+    if (nowe.length && !confirm(`Dodać do ligi ${liga} ${nowe.length > 1 ? "nowe drużyny" : "nową drużynę"}: ${nowe.join(", ")}?`)) return;
+    try { await api("/api/mecz-wlasny", { liga, data: fm.data.value, godzina: fm.godzina.value || null, gospodarz, gosc, nowe }); trasa(); }
     catch (err) { el.textContent = err.message; el.hidden = false; }
   };
   widok.querySelectorAll("[data-usun]").forEach(b => b.onclick = async () => {

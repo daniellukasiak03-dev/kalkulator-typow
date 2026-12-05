@@ -145,6 +145,7 @@ class MeczWlasny(BaseModel):
     gospodarz: str | None = None
     gosc: str | None = None
     godzina: str | None = None
+    nowe: list[str] = []
     mecz_id: str | None = None
     usun: bool = False
 
@@ -156,7 +157,7 @@ def mecz_wlasny(m: MeczWlasny):
         return obliczenia.usun_mecz(m.mecz_id or "")
     if not (m.liga and m.data and m.gospodarz and m.gosc):
         raise obliczenia.Blad("Podaj ligę, datę i obie drużyny.")
-    return obliczenia.dodaj_mecz(m.liga, m.data, m.gospodarz, m.gosc, m.godzina)
+    return obliczenia.dodaj_mecz(m.liga, m.data, m.gospodarz, m.gosc, m.godzina, m.nowe)
 
 
 RYNKI_KURSOW = {"1x2": ("1", "X", "2"), "zwyciezca": ("1", "2"), "handicap": ("1", "2"), "suma": ("powyzej", "ponizej")}
