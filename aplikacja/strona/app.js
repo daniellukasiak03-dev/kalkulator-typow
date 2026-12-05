@@ -698,9 +698,9 @@ async function widokTabele(nr, parametry) {
         <div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-top:6px">
           <label>Zdjęcie albo zrzut ekranu<input type="file" accept="image/*" data-mzdjecie="${nazwa}"></label>
           <label style="flex:1 1 200px">albo tekst<textarea data-mtekst="${nazwa}" rows="1" style="width:100%" autocomplete="off"></textarea></label>
-          <label class="waski" style="flex:0 1 190px">Układ<select data-muklad="${nazwa}"><option value="jeden">mecz w jednym wierszu</option><option value="dwa">drużyna pod drużyną</option></select></label>
+          <label class="waski" style="flex:0 1 190px">Układ<select data-muklad="${nazwa}"><option value="jeden">mecz w jednym wierszu</option><option value="dwa">drużyna pod drużyną</option><option value="srodek">data między drużynami</option></select></label>
           <button type="button" class="drugi" data-mczytaj="${nazwa}">Odczytaj</button></div>
-        <p class="cicho male">Układ „drużyna pod drużyną”: gospodarz w jednym wierszu, gość w następnym${nazwa === "wyniki" ? ", wynik zaraz po nazwie (np. „Unia 2” i pod spodem „Orzeł 1”)" : ""}. Układ „mecz w jednym wierszu”: np. ${nazwa === "wyniki" ? "„28.11.2026 Unia - Orzeł 2:1 (1:0)” albo „Unia 2:1 Orzeł”" : "„12.12.2026 18:30 Orzeł - Unia”"}; data może stać w osobnym wierszu nad meczami.
+        <p class="cicho male">Układ „drużyna pod drużyną”: gospodarz w jednym wierszu, gość w następnym${nazwa === "wyniki" ? ", wynik zaraz po nazwie (np. „Unia 2” i pod spodem „Orzeł 1”)" : ""}. Układ „mecz w jednym wierszu”: np. ${nazwa === "wyniki" ? "„28.11.2026 Unia - Orzeł 2:1 (1:0)” albo „Unia 2:1 Orzeł”" : "„12.12.2026 18:30 Orzeł - Unia”"}; data może stać w osobnym wierszu nad meczami. Układ „data między drużynami”: gospodarz, pod nim wiersz z datą i godziną, pod nim gość (strony z wynikami na żywo).
           Odczyt dopisuje wiersze do pola wyżej i niczego nie zapisuje. Kolejne zdjęcia (następne kolejki) odczytuj po jednym.</p>
         <div data-mwynik="${nazwa}" class="male" style="white-space:pre-wrap"></div></details>`);
   h += `<details class="karta" id="nowa-liga"><summary>Załóż nową ligę</summary>

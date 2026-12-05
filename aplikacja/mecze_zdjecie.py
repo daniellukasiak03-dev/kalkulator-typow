@@ -14,6 +14,7 @@ from difflib import SequenceMatcher
 
 MIES = {"sty": 1, "lut": 2, "mar": 3, "kwi": 4, "maj": 5, "cze": 6, "lip": 7, "sie": 8, "wrz": 9, "paz": 10, "paź": 10,
         "lis": 11, "gru": 12}
+UKLADY = ("jeden", "dwa", "srodek")
 _D_ISO = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
 _D_KROPKI = re.compile(r"(?<![\d:.])(\d{1,2})[./](\d{1,2})(?:[./](\d{4}|\d{2}))?\.?(?![\d:])")
 _D_SLOWNIE = re.compile(r"\b(\d{1,2})\s+(sty|lut|mar|kwi|maj|cze|lip|sie|wrz|pa[zź]|lis|gru)[a-ząćęłńóśźż]*\.?(?:\s+(\d{4}))?", re.I)
@@ -180,6 +181,49 @@ def _dwa_wiersze(tekst: str, rodzaj: str, dzis: date) -> tuple[list[dict], list[
     return mecze, zle, dopisane
 
 
+_SMIEC = re.compile(r"^(?:[^\W\d_]|.*[^\w.'\-].*|[\W_]+)$")      # jedna litera, słowo z obcym znakiem albo same znaki
+
+
+def _data_w_srodku(tekst: str, dzis: date) -> str:
+    """Układ „data między drużynami": gospodarz, pod nim wiersz z datą i godziną, pod nim gość (tak pokazują mecze
+    strony z wynikami na żywo). Przestawia tekst na układ „drużyna pod drużyną" z datą NAD parą: z wiersza z datą
+    zostaje sama data i godzina (reszta to ikony), a z wierszy drużyn znikają resztki herbu z przodu i znaki z tyłu."""
+    wyjscie: list[str] = []
+    ostatni_druzyna = False
+    for linia in tekst.splitlines():
+        if not linia.strip():
+            continue
+        d, dop, reszta = _wytnij_date(re.sub(r"[—–−]", "-", linia.replace("|", " ")), dzis)
+        if d:
+            g = _GODZINA.search(reszta)
+            dzien = f"{int(d[8:])}.{int(d[5:7])}." if dop else d
+            wiersz = dzien + (f" {g[1]}:{g[2]}" if g else "")
+            if ostatni_druzyna:
+                wyjscie.insert(len(wyjscie) - 1, wiersz)
+            else:
+                wyjscie.append(wiersz)
+            ostatni_druzyna = False
+            continue
+        slowa = linia.replace("|", " ").split()
+        while len(slowa) > 1 and _SMIEC.match(slowa[0]):
+            slowa = slowa[1:]
+        while len(slowa) > 1 and re.fullmatch(r"[\W_]+|[^\W\d_]", slowa[-1]) and slowa[-1] not in ("I", "V", "X"):
+            slowa = slowa[:-1]
+        wiersz = " ".join(slowa)
+        ostatni_druzyna = bool(_LITERY.search(wiersz)) and not _NAGLOWEK.match(wiersz)
+        wyjscie.append(wiersz)
+    return "\n".join(wyjscie)
+
+
+def ocena(wynik: dict) -> tuple[int, int]:
+    """Do wyboru lepszego z dwóch odczytów tego samego obrazu: (mecze, w których obie nazwy składają się z samych liter,
+    wszystkie mecze). Sama liczba meczów nie wystarcza: zły odczyt potrafi dać więcej wierszy, ale ze śmieci."""
+    kol = 2 if wynik["naglowek"].startswith("data;godzina") else 1
+    czysta = re.compile(r"[^\W\d_][^\W\d_ .'\-]*")
+    wiersze = [w.split(";")[kol:kol + 2] for w in wynik["csv"].splitlines()[1:]]
+    return sum(all(czysta.fullmatch(n) for n in w) for w in wiersze), len(wiersze)
+
+
 def _ujednolic(mecze: list[dict]) -> tuple[list[str], list[str]]:
     """Nazwę odczytaną rzadziej zastępuje bardzo podobną, odczytaną częściej (OCR myli pojedyncze litery).
     Zwraca (połączone, podobne o tej samej liczbie wystąpień: do sprawdzenia)."""
@@ -210,11 +254,14 @@ NAGLOWKI = {("wyniki", "pilka"): "data;gospodarz;gosc;wynik;polowa", ("wyniki", 
 
 def parsuj(tekst: str, rodzaj: str, dyscyplina: str, dzis: date | None = None, uklad: str = "jeden") -> dict:
     """{"csv", "wiersze", "druzyny": {nazwa: ile meczów}, "nieodczytane", "uwagi"} z tekstu wyników albo terminarza.
-    `uklad`: "jeden" (mecz w jednym wierszu) albo "dwa" (drużyna pod drużyną)."""
-    if rodzaj not in ("wyniki", "terminarz") or dyscyplina not in ("pilka", "hokej", "koszykowka") or uklad not in ("jeden", "dwa"):
+    `uklad`: "jeden" (mecz w jednym wierszu), "dwa" (drużyna pod drużyną, data nad parą albo obok) albo "srodek"
+    (drużyna pod drużyną, a data w wierszu między nimi)."""
+    if rodzaj not in ("wyniki", "terminarz") or dyscyplina not in ("pilka", "hokej", "koszykowka") or uklad not in UKLADY:
         raise ValueError("nieznany rodzaj danych, dyscyplina albo układ")
     dzis = dzis or date.today()
     mecze, zle, bez_wyniku, biezaca, dopisane = [], [], 0, None, False
+    if uklad == "srodek":
+        tekst, uklad = _data_w_srodku(tekst, dzis), "dwa"
     if uklad == "dwa":
         mecze, zle, dopisane = _dwa_wiersze(tekst, rodzaj, dzis)
     for linia in ([] if uklad == "dwa" else tekst.splitlines()):

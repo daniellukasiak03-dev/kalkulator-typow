@@ -333,7 +333,11 @@ Pod polami „Rozegrane mecze" i „Terminarz" jest rozwijana część „Odczyt
 ze strony". Działa we wszystkich trzech dyscyplinach. Odczyt **dopisuje wiersze do pola** (bez powtórek) i niczego
 nie zapisuje; kolejne zdjęcia, np. następne kolejki, odczytuje się po jednym.
 
-- **Dwa układy do wyboru** (lista „Układ" przy przycisku; aplikacja nie zgaduje go sama):
+- **Trzy układy do wyboru** (lista „Układ" przy przycisku; aplikacja nie zgaduje go sama):
+  - *data między drużynami*: gospodarz, pod nim wiersz z datą i godziną, pod nim gość (tak pokazują mecze strony
+    z wynikami na żywo). Z wiersza z datą zostaje tylko data i godzina, reszta (ikony) jest pomijana; z wierszy
+    drużyn znikają resztki herbu z przodu i pojedyncze znaki z tyłu. Dalej działa jak „drużyna pod drużyną",
+    z tymi samymi zastrzeżeniami;
   - *mecz w jednym wierszu*: „28.11.2026 Unia - Orzeł 2:1 (1:0)", „Unia 2:1 Orzeł", w terminarzu
     „12.12.2026 18:30 Orzeł - Unia";
   - *drużyna pod drużyną*: gospodarz w jednym wierszu, gość w następnym. W wynikach zaraz po nazwie stoi wynik,
@@ -399,14 +403,16 @@ Porównuje to, co aplikacja odczytała z obrazu, z wzorcem przepisanym ręcznie:
   |---|---|---|---|---|---|
   | tabela u siebie (508 pikseli szerokości) | 16 | 9 | 5 | 2 | 0 |
   | tabela na wyjeździe | 16 | 9 | 5 | 2 | 0 |
-  | terminarz (data w wierszu między drużynami) | 14 | 0 | 3 | 11 | 16 |
+  | terminarz (układ „data między drużynami") | 14 | 8 | 6 | 0 | 0 |
 
   Przed poprawkami z obu tabel nie wchodził ani jeden wiersz. Teraz wchodzi po 14 z 16, wszystkie z dobrymi
   liczbami; „literówka" to sklejone słowa („AlwaysReady", „SABulo Bulo") i resztki herbu przed nazwą
   („JĄ Independiente"), które trzeba poprawić ręcznie. Odrzucone wiersze to zgubiona cyfra („11" zwycięstw
   odczytane jako „1") albo sklejone kolumny („145" zamiast „14 5"): aplikacja ich nie zgaduje.
-  **Terminarza w takim układzie aplikacja nie rozumie**: data stoi w wierszu między gospodarzem a gościem,
-  a nie nad parą ani obok; odczyt daje tu głównie śmieci.
+  Terminarz: wszystkie 14 par, dat i godzin dobrze; 6 nazw do poprawki („Always Read", „Bloomin", „Tomaya"
+  z uciętą końcówką, „SABulo Bulo", „f3 Nacional Potosi", „WY Always Ready"), wszystkie wskazane w uwagach jako
+  podobne do innych. Przed dodaniem układu „data między drużynami" wychodziło z tego zrzutu 0 dobrych wierszy
+  i 16 śmieciowych.
 
 - **Wniosek na dziś**: odczyt jest zrobiony pod zrzut ekranu. Już lekko krzywy i nieostry obraz gubi co trzeci
   wiersz, a mocno zepsuty jest nie do odczytania. Większość strat to wiersze odrzucone (widać je w „nieodczytane"),
@@ -414,6 +420,8 @@ Porównuje to, co aplikacja odczytała z obrazu, z wzorcem przepisanym ręcznie:
   „8 2 2 4 812 4" (zlepione gole) sprawdzian wyłapał: teraz jest rozdzielany według różnicy bramek (8:12).
 - **Podwójny odczyt**: tabela, wyniki i terminarz są czytane dwa razy, w oryginalnej wielkości i po trzykrotnym
   powiększeniu, a zostaje odczyt, z którego wychodzi więcej przyjętych wierszy (przy remisie oryginalny).
+  W wynikach i terminarzu najpierw liczą się mecze, w których obie nazwy składają się z samych liter: zły odczyt
+  potrafi dać więcej wierszy, ale ze śmieci.
   Drobne litery ze zrzutów stron czytają się po powiększeniu dużo lepiej, duże bywają gorzej, a po samej
   szerokości obrazu nie da się tego poznać, stąd dwa odczyty. Powiększa Windows (System.Drawing przez PowerShell),
   bez dodatkowych bibliotek; gdzie się nie da, zostaje sam odczyt oryginału. Odczyt trwa przez to około dwa razy
@@ -663,8 +671,7 @@ w hokeju, statystyki live, linie na zawodników.
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), ściąganie prognozy do linii bukmachera,
 wynik sprawdzianu odczytu na prawdziwych zdjęciach z telefonu (narzędzie jest, zdjęć nie ma),
-prostowanie i wyrównywanie jasności zdjęcia przed odczytem, terminarz z datą w wierszu między drużynami,
-liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+prostowanie i wyrównywanie jasności zdjęcia przed odczytem, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 

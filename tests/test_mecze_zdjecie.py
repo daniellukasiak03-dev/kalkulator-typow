@@ -116,3 +116,33 @@ def test_uklad_dwa_zgubiony_wiersz_nie_przesuwa_par_za_godzine():
     w = mecze_zdjecie.parsuj("28.11.2026 15:00\nUnia 2\nOrzeł\n18:00\nSokół 1\nWisła 1\nŁysica 0\n", "wyniki", "pilka", DZIS, "dwa")
     assert w["csv"].splitlines()[1:] == ["2026-11-28;Sokół;Wisła;1:1;"]
     assert w["nieodczytane"] == ["Unia 2   (brak drugiej drużyny)", "Orzeł   (brak wyniku po nazwie)", "Łysica 0   (brak drugiej drużyny)"]
+
+
+def test_uklad_data_miedzy_druzynami():
+    tekst = ("sę = BOLIWIA: Division Profesional <> Tabela live\nKOLEJKA 29\n"
+             "Always Ready =\nSt 06.12. 21:00 YJ AlE) (os) uve>\nY GV San Jose .\n"
+             "@ Bolivar -\ns 06.12. 21:00 |=) ==\n© Aurora -\n"
+             "f3 Nacional Potosi -\nSy 08.12.00:00 * =\n= SA Bulo Bulo -\n"
+             "KOLEJKA 30\nBH Oriente Petrolero z\nsę 12.12.01:30 ~\n% Real Oruro =\n"
+             "$ Real Potosi =\n13.12. 21:00\nWY Always Ready .\n")
+    w = mecze_zdjecie.parsuj(tekst, "terminarz", "pilka", DZIS, "srodek")
+    assert w["csv"].splitlines()[1:] == [
+        "2026-12-06;21:00;Always Ready;GV San Jose", "2026-12-06;21:00;Bolivar;Aurora",
+        "2026-12-08;00:00;f3 Nacional Potosi;SA Bulo Bulo", "2026-12-12;01:30;BH Oriente Petrolero;Real Oruro",
+        "2026-12-13;21:00;Real Potosi;WY Always Ready"]
+    assert w["nieodczytane"] == ["sę = BOLIWIA: Division Profesional <> Tabela live   (brak drugiej drużyny)"]
+    assert any("Always Ready" in u and "podobne" in u for u in w["uwagi"]) and any("bez roku" in u for u in w["uwagi"])
+    wyn = mecze_zdjecie.parsuj("@ Unia 2 (1)\n28.11.2026 18:00 x\nOrzeł Biały II 1 (0) -\n", "wyniki", "pilka", DZIS, "srodek")
+    assert wyn["csv"].splitlines()[1:] == ["2026-11-28;Unia;Orzeł Biały II;2:1;1:0"]
+    klient = TestClient(serwer.app)
+    odp = klient.post("/api/mecze-ze-zdjecia", params={"rodzaj": "terminarz", "dyscyplina": "pilka", "uklad": "srodek"},
+                      json={"tekst": "Unia\n12.12.2026 18:30\nOrzeł\n"})
+    assert odp.status_code == 200 and odp.json()["csv"].splitlines()[1:] == ["2026-12-12;18:30;Unia;Orzeł"]
+
+
+def test_ocena_odczytu_woli_czyste_nazwy_od_liczby_wierszy():
+    dobry = mecze_zdjecie.parsuj("12.12.2026 Unia - Orzeł\n12.12.2026 Sokół - Wisła\n", "terminarz", "pilka", DZIS)
+    smieci = mecze_zdjecie.parsuj("12.12.2026 ge 1212010 - Eee\n12.12.2026 8 Gusbira - EM\n12.12.2026 te 12 W - cam\n", "terminarz", "pilka", DZIS)
+    assert mecze_zdjecie.ocena(dobry) == (2, 2) and mecze_zdjecie.ocena(smieci)[1] == 3
+    assert mecze_zdjecie.ocena(dobry) > mecze_zdjecie.ocena(smieci)
+    assert mecze_zdjecie.ocena(mecze_zdjecie.parsuj("28.11.2026 Unia - Orzeł 2:1\n", "wyniki", "pilka", DZIS)) == (1, 1)

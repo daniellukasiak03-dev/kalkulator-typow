@@ -42,6 +42,14 @@ def odczytaj_wiersze(tekst: str, opis: list[str]) -> list[str]:
     return mecze_zdjecie.parsuj(tekst, rodzaj, dyscyplina, uklad=uklad)["csv"].splitlines()[1:]
 
 
+def ocena(tekst: str, opis: list[str]):
+    """Ta sama miara co w aplikacji (serwer.py): według niej zostaje zwykły albo powiększony odczyt obrazu."""
+    if opis[0] == "tabela":
+        return len(tabela_zdjecie.parsuj(tekst)["wiersze"])
+    return mecze_zdjecie.ocena(mecze_zdjecie.parsuj(tekst, opis[0], opis[1] if len(opis) > 1 else "pilka",
+                                                    uklad=opis[2] if len(opis) > 2 else "jeden"))
+
+
 def _bez_nazw(wiersz: str, opis: list[str]) -> str:
     """Wiersz bez nazw drużyn: do odróżnienia literówki w nazwie od błędu w liczbach."""
     p = wiersz.split(";")
@@ -81,8 +89,7 @@ def sprawdz_katalog(katalog: Path, cfg: dict) -> list[dict]:
             continue
         try:
             opis, wzorzec = _wzorzec(wzor)
-            # tak samo jak w aplikacji: dwa odczyty (zwykły i powiększony), zostaje ten z większą liczbą wierszy
-            tekst = zrzut.odczytaj_najlepiej(obraz.read_bytes(), cfg, lambda t: len(odczytaj_wiersze(t, opis)))
+            tekst = zrzut.odczytaj_najlepiej(obraz.read_bytes(), cfg, lambda t: ocena(t, opis))
             wyniki.append({"plik": obraz.name, "opis": " / ".join(opis), **porownaj(odczytaj_wiersze(tekst, opis), wzorzec, opis)})
         except (ValueError, zrzut.BrakTesseracta) as e:
             wyniki.append({"plik": obraz.name, "blad": str(e)})

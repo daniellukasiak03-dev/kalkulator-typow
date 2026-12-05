@@ -117,8 +117,8 @@ wyn2.jpg:
 |---|---|---|---|---|---|---|
 | tab_dom.png | tabela | 16 | 9 | 5 | 2 | 0 |
 | tab_wyj.png | tabela | 16 | 9 | 5 | 2 | 0 |
-| terminarz.png | terminarz / pilka / dwa | 14 | 0 | 3 | 11 | 16 |
-| **razem** | | 46 | 18 | 13 | 15 | 16 |
+| terminarz.png | terminarz / pilka / srodek | 14 | 8 | 6 | 0 | 0 |
+| **razem** | | 46 | 26 | 16 | 4 | 0 |
 
 tab_dom.png:
 - brak albo źle: `Always Ready;14;11;2;1;41;9`
@@ -127,33 +127,4 @@ tab_dom.png:
 tab_wyj.png:
 - brak albo źle: `Real Potosi;14;5;6;3;16;13`
 - brak albo źle: `Blooming;14;2;3;9;12;30`
-
-terminarz.png:
-- brak albo źle: `2026-12-08;00:00;Blooming;Real Potosi`
-- brak albo źle: `2026-12-08;00:00;Independiente;The Strongest`
-- brak albo źle: `2026-12-08;00:00;Nacional Potosi;SA Bulo Bulo`
-- brak albo źle: `2026-12-11;23:30;Aurora;Blooming`
-- brak albo źle: `2026-12-11;23:30;The Strongest;Guabira`
-- brak albo źle: `2026-12-12;01:30;Oriente Petrolero;Real Oruro`
-- brak albo źle: `2026-12-12;20:00;Academia del Balompie;Nacional Potosi`
-- brak albo źle: `2026-12-12;20:00;GV San Jose;Independiente`
-- brak albo źle: `2026-12-12;20:00;Tomayapo;Universitario de Vinto`
-- brak albo źle: `2026-12-13;21:00;Real Potosi;Always Ready`
-- brak albo źle: `2026-12-13;21:00;SA Bulo Bulo;Bolivar`
-- odczyt dodał: `2026-12-06;21:00;8 Gusbira;ge 0612. o bw`
-- odczyt dodał: `2000-12-08;;W Acedomia del Balompie;de © Blooming`
-- odczyt dodał: `2000-12-08;;§ eat Potosi;Independiente`
-- odczyt dodał: `2000-12-08;;de & ndepe =;Th The strongest`
-- odczyt dodał: `2000-12-08;;1B Nacional Potosi;Yr =`
-- odczyt dodał: `2000-12-08;;® SA BuloBulo;Perey`
-- odczyt dodał: `2000-12-08;;cam;sę naz.2ago © Aa`
-- odczyt dodał: `2000-12-08;;f& Blooming;The Stro`
-- odczyt dodał: `2000-12-08;;ge naz.2ago FH gest;8 Gusbira`
-- odczyt dodał: `2000-12-08;;EM;ge 1212010 F`
-- odczyt dodał: `2000-12-08;;U Eee;Academia del Balompi`
-- odczyt dodał: `2000-12-08;;ge 1212.2000 8 ia del Balompie;1B Nacional Potosi`
-- odczyt dodał: `2000-12-12;;Y GV San Jose;ge`
-- odczyt dodał: `2000-12-12;;B independiente;te 1212.2000 W Tomarpo`
-- odczyt dodał: `2000-12-12;;© Universitario de Vinto;§ eat Potosi`
-- odczyt dodał: `2000-12-12;21:00;Aways Ready;© SABulo Bulo`
 
