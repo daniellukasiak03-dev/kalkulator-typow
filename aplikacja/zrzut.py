@@ -14,6 +14,7 @@ from pathlib import Path
 
 ZWYKLE_MIEJSCA = (r"C:\Program Files\Tesseract-OCR\tesseract.exe", r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe")
 MAKS_OBRAZ = 12 * 1024 * 1024
+WLASNE_JEZYKI = Path(__file__).resolve().parent.parent / "dane" / "tessdata"     # języki bez uprawnień administratora
 _KURS = r"(\d{1,3}[.,]\d{2})"
 _LINIA = r"(\d{1,3}(?:[.,]\d{1,2})?)"
 _POW = r"(?:powy[zż]ej|ponad|wi[eę]cej ni[zż]|over)"
@@ -32,6 +33,16 @@ def znajdz_tesseract(cfg: dict | None = None) -> str | None:
     return None
 
 
+def katalog_jezykow(cfg: dict | None = None) -> str | None:
+    """Katalog z plikami *.traineddata: wpisany w config.toml ([ocr] tessdata) albo dane/tessdata, jeśli zawiera
+    język angielski (Tesseract czyta wtedy tylko z niego). None = domyślny katalog Tesseracta."""
+    wpisany = ((cfg or {}).get("ocr") or {}).get("tessdata")
+    for k in (wpisany, WLASNE_JEZYKI):
+        if k and (Path(k) / "eng.traineddata").is_file():
+            return str(k)
+    return None
+
+
 def odczytaj(obraz: bytes, cfg: dict | None = None) -> str:
     """Tekst z obrazu. BrakTesseracta, gdy programu nie ma; ValueError, gdy obrazu nie da się odczytać."""
     program = znajdz_tesseract(cfg)
@@ -40,12 +51,14 @@ def odczytaj(obraz: bytes, cfg: dict | None = None) -> str:
                              "do tego czasu możesz wkleić tekst skopiowany ze strony bukmachera.")
     if not obraz or len(obraz) > MAKS_OBRAZ:
         raise ValueError("Obraz jest pusty albo większy niż 12 MB.")
-    jezyki = subprocess.run([program, "--list-langs"], capture_output=True, text=True, errors="replace").stdout.split()
+    kat_jezykow = katalog_jezykow(cfg)
+    skad = ["--tessdata-dir", kat_jezykow] if kat_jezykow else []
+    jezyki = subprocess.run([program, *skad, "--list-langs"], capture_output=True, text=True, errors="replace").stdout.split()
     jezyk = "pol+eng" if "pol" in jezyki else "eng"
     with tempfile.TemporaryDirectory() as kat:
         plik = Path(kat) / "zrzut"
         plik.write_bytes(obraz)
-        p = subprocess.run([program, str(plik), "stdout", "-l", jezyk, "--psm", "6"], capture_output=True, timeout=60)
+        p = subprocess.run([program, str(plik), "stdout", *skad, "-l", jezyk, "--psm", "6"], capture_output=True, timeout=60)
     if p.returncode != 0:
         raise ValueError("Tesseract nie odczytał tego pliku. Czy to na pewno obraz (PNG albo JPG)?")
     return p.stdout.decode("utf-8", errors="replace")

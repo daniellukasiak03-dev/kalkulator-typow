@@ -53,3 +53,14 @@ def test_strona_tekst_i_brak_tesseracta(klient, monkeypatch):
     odp = klient.post("/api/zrzut", params=Q, content=b"\x89PNG....", headers={"Content-Type": "image/png"})
     assert odp.status_code == 400 and "Tesseract" in odp.json()["blad"]
     assert klient.post("/api/zrzut", params=Q, json={"tekst": "  "}).status_code == 400
+
+
+def test_wlasny_katalog_jezykow_tylko_gdy_ma_angielski(tmp_path, monkeypatch):
+    monkeypatch.setattr(zrzut, "WLASNE_JEZYKI", tmp_path / "brak")
+    assert zrzut.katalog_jezykow({}) is None
+    (tmp_path / "pol.traineddata").write_bytes(b"x")
+    assert zrzut.katalog_jezykow({"ocr": {"tessdata": str(tmp_path)}}) is None
+    (tmp_path / "eng.traineddata").write_bytes(b"x")
+    assert zrzut.katalog_jezykow({"ocr": {"tessdata": str(tmp_path)}}) == str(tmp_path)
+    monkeypatch.setattr(zrzut, "WLASNE_JEZYKI", tmp_path)
+    assert zrzut.katalog_jezykow({"ocr": {"tessdata": ""}}) == str(tmp_path)

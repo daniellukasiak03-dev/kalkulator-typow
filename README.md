@@ -317,10 +317,14 @@ i wypełnia pole tabeli. **Niczego nie zapisuje**: liga powstaje dopiero po „Z
 - Nazwy różniące się w obu tabelach pojedynczymi literami są łączone, a strona pokazuje, które połączyła.
 - Błędu w liczbie goli pojedynczy wiersz nie zdradzi; wyłapuje go dopiero sprawdzenie całej tabeli przy zakładaniu
   ligi (gole strzelone u siebie = gole stracone na wyjeździe). **Każdy wiersz porównaj z oryginałem.**
-- Z samym językiem angielskim w Tesseractcie polskie litery wychodzą źle („Orzeł" jako „Orzet"): nazwy trzeba
-  poprawić ręcznie albo doinstalować język polski (plik `pol.traineddata` do katalogu `tessdata`).
-- Sprawdzone na dwóch obrazach wygenerowanych (jasny i ciemny, 6 drużyn: wszystkie liczby odczytane dobrze,
-  nazwy z polskimi literami źle). **Na prawdziwych zdjęciach z telefonu nie było sprawdzane**; krzywe, nieostre
+- **Język polski.** Tesseract z winget ma tylko angielski i polskie litery wychodzą źle („Orzeł" jako „Orzet").
+  Język polski nie wymaga uprawnień administratora: utwórz katalog `dane/tessdata`, skopiuj do niego
+  `eng.traineddata` z `C:\Program Files\Tesseract-OCR\tessdata` i dołóż `pol.traineddata`
+  z https://github.com/tesseract-ocr/tessdata_fast. Gdy w `dane/tessdata` jest `eng.traineddata`, aplikacja czyta
+  języki tylko stamtąd (inny katalog: `config.toml`, `[ocr] tessdata`). Katalog nie jest w repozytorium.
+- Sprawdzone na dwóch obrazach wygenerowanych (jasny i ciemny, po 6 drużyn): wszystkie liczby odczytane dobrze.
+  Nazwy: z samym angielskim 4 z 6 źle; z polskim 10 z 12 dobrze (zostało „Orzet", „tysica" zamiast „Łysica"
+  i „Il" zamiast „II"). **Na prawdziwych zdjęciach z telefonu nie było sprawdzane**; krzywe, nieostre
   albo ciemne zdjęcie da gorszy odczyt. Zrzut ekranu jest dużo pewniejszy niż zdjęcie monitora.
 - Wyników i terminarza ze zdjęcia aplikacja nie czyta.
 
