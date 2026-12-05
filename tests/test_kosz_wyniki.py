@@ -231,3 +231,68 @@ def test_nowa_druzyna_dodawana_razem_z_meczem(con):
     obliczenia.dodaj_mecz("Liga H", dzis, "Sokoly", "Wilki", None)          # druga raz już jako znana
     obliczenia.wpisz_wynik(a, "2:5", None, None, None, None)
     assert "Sokoly" in [d["druzyna"] for d in obliczenia.tabela("Liga H")["druzyny"]]
+
+
+TABELA = ("druzyna;m_dom;z_dom;r_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;r_wyj;p_wyj;gz_wyj;gs_wyj\n"
+          "Unia;1;1;0;0;2;0;1;0;1;0;1;1\nOrzel;1;0;1;0;1;1;1;0;0;1;0;2\n")
+
+
+def test_zalozenie_ligi_pilkarskiej_z_tabeli_wynikow_i_terminarza(con):
+    w = obliczenia.zaloz_lige("  IV   liga ", "pilka", 40, TABELA, "2026-11-20", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;3:1\n",
+                              "data;godzina;gospodarz;gosc\n2026-12-01;18:30;Orzel;Unia\n2027-03-01;;Unia;Orzel\n")
+    assert (w["liga"], w["druzyny"], w["tabela"], w["wyniki"], w["terminarz"]) == ("IV liga", 2, 2, 1, 2)
+    t = obliczenia.tabela("IV liga")
+    assert t["wlasna"] and t["stan_tabeli_startowej"] == "2026-11-20" and t["druzyny"][0]["razem"]["pkt"] == 7
+    assert len(t["do_wpisania"]) == 1 and len(t["przyszle"]) == 1
+    assert [l for l in obliczenia.ligi() if l["liga"] == "IV liga"][0]["wlasna"]
+    with pytest.raises(obliczenia.Blad, match="już istnieje"):
+        obliczenia.zaloz_lige("iv liga", "pilka", 40, TABELA, "2026-11-20", "", "")
+    assert obliczenia.usun_lige("IV liga")["mecze"] == 1
+    with pytest.raises(obliczenia.Blad):
+        obliczenia.tabela("IV liga")
+    with pytest.raises(obliczenia.Blad):
+        obliczenia.usun_lige("IV liga")
+
+
+def test_zalozenie_ligi_wszystko_albo_nic(con):
+    zle = [
+        ("pilka", TABELA, "", "", "", "na który tabela jest aktualna"),
+        ("pilka", TABELA.replace("Unia;1;1;0;0;2;0", "Unia;1;1;0;0;3;0"), "2026-11-20", "", "", "tabela się nie zgadza"),
+        ("pilka", "", "", "", "", "wklej przynajmniej jedno"),
+        ("hokej", TABELA, "2026-11-20", "", "", "tylko w piłce"),
+        ("hokej", "", "", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;3:3\n2026-11-28;Orzel;Unia;2:1\n", "", "wyniki: wiersz 2"),
+        ("pilka", "", "", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;3:1\n", "data;gospodarz;gosc\n2026-12-12;Unia;Orzeł\n", "nieznana drużyna"),
+        ("pilka", "", "", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;3:1\n", "data;gospodarz;gosc\n2026-11-27;Unia;Orzel\n", "jest też w wynikach"),
+        ("pilka", TABELA, "2026-11-20", "", "data;gospodarz;gosc\n2026-11-15;Unia;Orzel\n", "stan tabeli"),
+        ("pilka", "", "", "", "data;gospodarz;gosc\n2026-12-12;Unia;Orzel\n2026-12-13;unia;Orzel\n", "wielkością liter"),
+        ("koszykowka", "", "", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;80:80\n", "", "remisu"),
+        ("pilka", "", "", "gospodarz;gosc\nUnia;Orzel\n", "", "brak kolumny"),
+    ]
+    for dysc, tab, stan, wyn, term, czego in zle:
+        with pytest.raises(obliczenia.Blad, match=czego):
+            obliczenia.zaloz_lige("Liga X", dysc, 40, tab, stan, wyn, term)
+        assert con.execute("SELECT (SELECT COUNT(*) FROM mecze) + (SELECT COUNT(*) FROM terminarz) + (SELECT COUNT(*) FROM tabele_startowe)").fetchone()[0] == 0
+    with pytest.raises(obliczenia.Blad, match="nazwę ligi"):
+        obliczenia.zaloz_lige("  ", "pilka", 40, "", "", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;3:1\n", "")
+
+
+def test_zalozenie_ligi_koszykarskiej_48_minut_z_samym_terminarzem(con):
+    dzis = date.today().isoformat()
+    obliczenia.zaloz_lige("Liga 48", "koszykowka", 48, "", "", "", f"data;gospodarz;gosc\n{dzis};Unia;Orzel\n")
+    t = obliczenia.tabela("Liga 48")
+    assert t["minuty"] == 48 and len(t["do_wpisania"]) == 1
+    obliczenia.wpisz_wynik(t["do_wpisania"][0]["id"], "101:99", None, None, None)
+    assert '"minuty": 48' in con.execute("SELECT staty FROM mecze WHERE liga='Liga 48'").fetchone()[0]
+    obliczenia.usun_lige("Liga 48")
+    obliczenia.zaloz_lige("Liga 48", "koszykowka", 40, "", "", "", f"data;gospodarz;gosc\n{dzis};Unia;Orzel\n")
+    assert obliczenia.tabela("Liga 48")["minuty"] == 40
+
+
+def test_ligi_ze_zrodla_nie_da_sie_usunac(con):
+    baza.zapisz_mecze(con, [dict(id="x1", dyscyplina="hokej", liga="NHL", sezon=2026, data="2026-10-01", gospodarz="A", gosc="B",
+                                 pkt_g=3, pkt_a=1, reg_g=3, reg_a=1, zakonczenie="REG", typ="zasadniczy", neutralny=0, zrodlo="nhl")])
+    with pytest.raises(obliczenia.Blad):
+        obliczenia.usun_lige("NHL")
+    with pytest.raises(obliczenia.Blad, match="już istnieje"):
+        obliczenia.zaloz_lige("nhl", "hokej", 40, "", "", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;3:1\n", "")
+    assert con.execute("SELECT COUNT(*) FROM mecze").fetchone()[0] == 1

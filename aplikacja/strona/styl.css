@@ -57,7 +57,7 @@ button, .przycisk { font: inherit; border: 0; border-radius: 9px; padding: 9px 1
 button.drugi { background: var(--znacznik); color: var(--tekst); border: 1px solid var(--linia); }
 button.maly { padding: 4px 9px; font-size: .85rem; }
 button:disabled { opacity: .55; cursor: default; }
-input, select { font: inherit; padding: 8px 9px; border: 1px solid var(--linia); border-radius: 9px; background: var(--karta);
+input, select, textarea { font: inherit; padding: 8px 9px; border: 1px solid var(--linia); border-radius: 9px; background: var(--karta);
   color: var(--tekst); min-width: 0; max-width: 100%; }
 label { font-size: .85rem; color: var(--cichy); display: grid; gap: 3px; }
 .formularz { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 8px; }

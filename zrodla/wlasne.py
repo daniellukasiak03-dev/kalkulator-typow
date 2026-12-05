@@ -30,9 +30,17 @@ import re
 import sys
 from datetime import datetime
 
-from dane import baza
+from dane import baza, reczne
 
 ZRODLO = "wlasne"
+
+
+class BladImportu(ValueError):
+    """Lista błędów w danych nowej ligi; nic nie zostało zapisane."""
+
+    def __init__(self, bledy: list[str]):
+        super().__init__("; ".join(bledy))
+        self.bledy = bledy
 
 
 def _data(t: str) -> str:
@@ -283,12 +291,104 @@ def usun_z_terminarza(con, mecz_id: str) -> None:
 
 
 def minuty_ligi(con, liga: str) -> int:
-    """Czas gry ligi koszykarskiej: z ostatniego meczu w bazie, a gdy liga nie ma jeszcze meczów, 40."""
+    """Czas gry ligi koszykarskiej: z ostatniego meczu w bazie, a gdy liga nie ma jeszcze meczów,
+    ten podany przy zakładaniu ligi na stronie (domyślnie 40)."""
     r = con.execute("SELECT staty FROM mecze WHERE liga=? AND staty IS NOT NULL ORDER BY data DESC LIMIT 1", (liga,)).fetchone()
     try:
         return int(json.loads(r[0])["minuty"])
     except (TypeError, KeyError, ValueError):
-        return 40
+        return int(reczne.wszystkie(con, "liga_minuty").get(liga) or 40)
+
+
+def jest_wlasna(con, liga: str) -> bool:
+    """Liga istnieje i wszystko, co w niej jest, zostało wpisane ręcznie (nic ze źródeł)."""
+    obce = con.execute("SELECT 1 FROM mecze WHERE liga=? AND zrodlo!=? UNION SELECT 1 FROM terminarz WHERE liga=? AND zrodlo!=?",
+                       (liga, ZRODLO, liga, ZRODLO)).fetchone()
+    jest = con.execute("SELECT 1 FROM tabele_startowe WHERE liga=? UNION SELECT 1 FROM mecze WHERE liga=? "
+                       "UNION SELECT 1 FROM terminarz WHERE liga=?", (liga, liga, liga)).fetchone()
+    return jest is not None and obce is None
+
+
+def zaloz_lige(con, liga: str, dyscyplina: str, minuty: int = 40, tabela_tekst: str = "", stan: str = "",
+               wyniki_tekst: str = "", terminarz_tekst: str = "") -> dict:
+    """Zakłada nową własną ligę z wklejonych danych: tabeli startowej (tylko piłka), listy wyników i terminarza.
+    Wszystko albo nic: przy jakimkolwiek błędzie rzuca BladImportu z listą błędów i niczego nie zapisuje."""
+    liga = " ".join(liga.split())
+    bledy = []
+    if not liga:
+        bledy.append("podaj nazwę ligi")
+    if dyscyplina not in ("pilka", "hokej", "koszykowka"):
+        raise BladImportu(["nieznana dyscyplina"])
+    klucz = lambda x: " ".join(x.casefold().split())
+    istniejace = {r[0] for r in con.execute("SELECT liga FROM mecze UNION SELECT liga FROM terminarz UNION SELECT liga FROM tabele_startowe")}
+    if any(klucz(x) == klucz(liga) for x in istniejace):
+        bledy.append(f"liga „{liga}\" już istnieje: wybierz inną nazwę albo najpierw usuń tamtą")
+    if dyscyplina == "koszykowka" and minuty not in (40, 48):
+        bledy.append("czas gry w koszykówce: 40 albo 48 minut")
+    tabela_tekst, wyniki_tekst, terminarz_tekst = (x.strip() for x in (tabela_tekst, wyniki_tekst, terminarz_tekst))
+    if not (tabela_tekst or wyniki_tekst or terminarz_tekst):
+        bledy.append("wklej przynajmniej jedno: " + ("tabelę, " if dyscyplina == "pilka" else "") + "wyniki albo terminarz")
+    wiersze, mecze, plan, dzien = [], [], [], None
+    if tabela_tekst:
+        if dyscyplina != "pilka":
+            bledy.append("start z tabeli działa tylko w piłce: w hokeju i koszykówce wklej listę wyników")
+        else:
+            try:
+                dzien = _data(stan)
+            except ValueError:
+                bledy.append("tabela: podaj dzień, na który tabela jest aktualna")
+            wiersze, b = parsuj_tabele(tabela_tekst)
+            bledy += [f"tabela: {x}" for x in b]
+            if not wiersze and not b:
+                bledy.append("tabela: nie ma w niej żadnego wiersza (sprawdź nagłówek)")
+    if wyniki_tekst:
+        mecze, b = parsuj(wyniki_tekst, liga, dyscyplina, minuty)
+        bledy += [f"wyniki: {x}" for x in b]
+        if not mecze and not b:
+            bledy.append("wyniki: nie ma w nich żadnego wiersza (sprawdź nagłówek)")
+        if len({m["id"] for m in mecze}) != len(mecze):
+            bledy.append("wyniki: ten sam mecz (dzień i drużyny) występuje dwa razy")
+    druzyny = {r["druzyna"] for r in wiersze} | {m[k] for m in mecze for k in ("gospodarz", "gosc")}
+    if terminarz_tekst:
+        plan, b = parsuj_terminarz(terminarz_tekst, liga, dyscyplina, druzyny or None)
+        bledy += [f"terminarz: {x}" for x in b]
+        if not plan and not b:
+            bledy.append("terminarz: nie ma w nim żadnego wiersza (sprawdź nagłówek)")
+        rozegrane = {m["id"] for m in mecze}
+        for m in plan:
+            if m["id"] in rozegrane:
+                bledy.append(f"terminarz: mecz {m['data']} {m['gospodarz']} – {m['gosc']} jest też w wynikach")
+            elif dzien and m["data"] <= dzien:
+                bledy.append(f"terminarz: mecz {m['data']} {m['gospodarz']} – {m['gosc']} ma datę nie późniejszą niż stan tabeli ({dzien}); "
+                             "jeśli jest zaległy, wpisz dzień, w którym będzie rozegrany")
+        if len({m["id"] for m in plan}) != len(plan):
+            bledy.append("terminarz: ten sam mecz (dzień i drużyny) występuje dwa razy")
+    nazwy = {}
+    for n in sorted(druzyny | {m[k] for m in plan for k in ("gospodarz", "gosc")}):
+        if klucz(n) in nazwy:
+            bledy.append(f"drużyny „{nazwy[klucz(n)]}\" i „{n}\" różnią się tylko wielkością liter albo odstępami: ujednolić nazwę")
+        nazwy[klucz(n)] = n
+    if bledy:
+        raise BladImportu(bledy)
+    if wiersze:
+        zapisz_tabele(con, liga, dyscyplina, dzien, wiersze)
+    baza.zapisz_mecze(con, mecze)
+    if plan:
+        zapisz_terminarz(con, liga, plan)
+    if dyscyplina == "koszykowka":
+        reczne.ustaw(con, "liga_minuty", liga, minuty)
+    con.commit()
+    return {"liga": liga, "druzyny": len(nazwy), "tabela": len(wiersze), "wyniki": len(mecze), "terminarz": len(plan)}
+
+
+def usun_lige(con, liga: str) -> dict:
+    """Usuwa całą własną ligę: tabelę startową, wyniki i terminarz. Lig pobieranych ze źródeł nie rusza."""
+    if not jest_wlasna(con, liga):
+        raise ValueError("można usunąć tylko własną ligę")
+    ile = {t: con.execute(f"DELETE FROM {t} WHERE liga=?", (liga,)).rowcount for t in ("mecze", "terminarz", "tabele_startowe")}
+    reczne.usun(con, "liga_minuty", liga)
+    con.commit()
+    return ile
 
 
 def wpisz_wynik(con, mecz_id: str, wynik: str, polowa: str | None = None, zakonczenie: str = "REG",

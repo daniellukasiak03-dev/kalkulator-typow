@@ -290,6 +290,18 @@ samym wynikiem; różnice są w granicach przypadku. Co naprawdę się traci:
   lub karnych; ligę z 2 punktami za każde zwycięstwo (jak NHL) dopisz w `config.toml`, `[tabele] hokej_2pkt`.
   To punktacja przyjęta domyślnie, nie sprawdzona dla Twojej ligi: porównaj tabelę z oficjalną.
 
+## Nowa liga zakładana na stronie
+
+Zakładka **Tabele**, na dole „Załóż nową ligę": nazwa, dyscyplina (w koszykówce także czas gry) i pola na wklejone dane
+albo plik CSV: tabela u siebie i na wyjeździe z dniem, na który jest aktualna (tylko piłka), rozegrane mecze z wynikami,
+terminarz. Wystarczy jedno z nich. Formaty są te same co w plikach dla `python -m zrodla.wlasne` (wzór nagłówka widać
+w pustym polu). Zasada: **wszystko albo nic**. Przy jakimkolwiek błędzie (tabela, która się nie sumuje, nieczytelny wiersz,
+drużyna z terminarza, której nie ma w tabeli ani w wynikach, dwie nazwy różniące się tylko wielkością liter, mecz
+w terminarzu i w wynikach naraz) nic się nie zapisuje, a strona pokazuje listę błędów. Nazwa nie może się pokrywać
+z istniejącą ligą. Własną ligę można tam też usunąć w całości („Usuń tę ligę", z potwierdzeniem przez wpisanie nazwy);
+lig pobieranych ze źródeł usunąć się nie da. Uwaga: liga hokejowa albo koszykarska założona z samym terminarzem nie ma
+z czego liczyć, dopóki nie wpiszesz wyników.
+
 ## Liga bez źródeł: start z tabeli
 
 Dla ligi piłkarskiej, której nie ma w żadnym źródle, wystarczą trzy rzeczy:
@@ -523,8 +535,8 @@ w hokeju, statystyki live, linie na zawodników.
 
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
-(strona pokazuje skróty ze źródeł), import własnej ligi ze strony, ściąganie prognozy do linii bukmachera,
-zakładanie na stronie całej nowej ligi, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+(strona pokazuje skróty ze źródeł), ściąganie prognozy do linii bukmachera,
+zakładanie ligi prosto ze zdjęcia tabeli (dane trzeba przepisać do pól), liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 

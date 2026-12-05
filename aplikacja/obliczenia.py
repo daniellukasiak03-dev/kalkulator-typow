@@ -546,6 +546,23 @@ def wpisz_wynik(mecz_id: str, wynik: str, polowa: str | None, kwarty: str | None
     return {"ok": True, "liga": m["liga"]}
 
 
+def zaloz_lige(liga: str, dyscyplina: str, minuty: int, tabela: str, stan: str, wyniki: str, terminarz: str) -> dict:
+    try:
+        w = wlasne.zaloz_lige(baza.polacz(), liga, dyscyplina, minuty, tabela, stan, wyniki, terminarz)
+    except wlasne.BladImportu as e:
+        reszta = len(e.bledy) - 15
+        raise Blad("Liga NIE została założona, nic nie zapisałem. Do poprawy:\n" + "\n".join(f"• {b}" for b in e.bledy[:15])
+                   + (f"\n… i jeszcze {reszta}" if reszta > 0 else "")) from None
+    return {"ok": True, **w}
+
+
+def usun_lige(liga: str) -> dict:
+    try:
+        return {"ok": True, **wlasne.usun_lige(baza.polacz(), liga)}
+    except ValueError as e:
+        raise Blad(f"Nie usunąłem ligi: {e}.") from None
+
+
 def dodaj_mecz(liga: str, data: str, gospodarz: str, gosc: str, godzina: str | None, nowe: list[str] | None = None) -> dict:
     try:
         m = wlasne.dodaj_mecz(baza.polacz(), liga.strip(), data.strip(), gospodarz.strip(), gosc.strip(), (godzina or "").strip() or None,

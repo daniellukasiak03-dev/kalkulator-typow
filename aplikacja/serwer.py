@@ -139,6 +139,25 @@ def wynik(w: Wynik):
     return obliczenia.wpisz_wynik(w.mecz_id, w.wynik, w.polowa, w.kwarty, w.po4, w.zakonczenie)
 
 
+class LigaWlasna(BaseModel):
+    liga: str
+    dyscyplina: str = "pilka"
+    minuty: int = 40
+    tabela: str = ""
+    stan: str = ""
+    wyniki: str = ""
+    terminarz: str = ""
+    usun: bool = False
+
+
+@app.post("/api/liga-wlasna")
+def liga_wlasna(l: LigaWlasna):
+    """Założenie nowej własnej ligi z wklejonych danych albo usunięcie całej własnej ligi."""
+    if l.usun:
+        return obliczenia.usun_lige(l.liga)
+    return obliczenia.zaloz_lige(l.liga, l.dyscyplina, l.minuty, l.tabela, l.stan, l.wyniki, l.terminarz)
+
+
 class MeczWlasny(BaseModel):
     liga: str | None = None
     data: str | None = None

@@ -687,8 +687,60 @@ async function widokTabele(nr, parametry) {
         return `<tr><td class="liczby male">${esc(m.data)}</td><td>${esc(m.gospodarz)} – ${esc(m.gosc)}</td><td class="liczby"><b>${kosz || hokej ? `${m.pkt_g}:${m.pkt_a}` : `${m.reg_g}:${m.reg_a}`}</b>${pol}</td>
           <td><button class="drugi" data-cofnij="${esc(m.id)}">Cofnij</button></td></tr>`; }).join("") + `</table></div>
         <p class="cicho male">Cofnięty mecz wraca na listę czekających, gdzie można wpisać poprawny wynik.</p></details>`;
+    h += `<details class="karta"><summary>Usuń tę ligę</summary>
+        <p class="cicho male">Usuwa całą ligę ${esc(liga)}: tabelę startową, wszystkie wpisane wyniki i terminarz. Tego nie da się cofnąć. Typy zapisane w dzienniku zostają.</p>
+        <button class="drugi" id="usun-lige">Usuń ligę ${esc(liga)}</button></details>`;
   }
+  const pole = (nazwa, opis) => `<label style="margin-top:10px">${opis}
+      <textarea name="${nazwa}" rows="5" style="width:100%;font-family:monospace;font-size:.8rem" spellcheck="false" autocomplete="off"></textarea></label>
+      <input type="file" data-do="${nazwa}" accept=".csv,.txt,text/plain" aria-label="Wczytaj z pliku: ${nazwa}">`;
+  h += `<details class="karta" id="nowa-liga"><summary>Załóż nową ligę</summary>
+      <form id="f-liga"><div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-top:8px">
+        <label>Nazwa ligi<input name="liga" required autocomplete="off" placeholder="np. IV liga, grupa 2"></label>
+        <label class="waski">Dyscyplina<select name="dyscyplina"><option value="pilka">piłka nożna</option><option value="hokej">hokej</option><option value="koszykowka">koszykówka</option></select></label>
+        <label class="waski" data-tylko="koszykowka" hidden>Czas gry<select name="minuty"><option value="40">40 minut</option><option value="48">48 minut</option></select></label></div>
+        <div data-tylko="pilka">${pole("tabela", "Tabela u siebie i na wyjeździe (tylko piłka; zamiast listy wyników albo razem z wynikami późniejszymi niż tabela)")}
+          <label class="waski" style="margin-top:6px;max-width:180px">Tabela aktualna na dzień<input name="stan" type="date"></label></div>
+        ${pole("wyniki", "Rozegrane mecze z wynikami")}
+        ${pole("terminarz", "Terminarz meczów, które jeszcze nie mają wyniku")}
+        <div style="margin-top:10px"><button>Załóż ligę</button></div></form>
+      <div class="blad" id="liga-blad" style="white-space:pre-wrap" hidden></div>
+      <p class="cicho male" id="liga-opis"></p></details>`;
   widok.innerHTML = h;
+  const WZORY = {
+    tabela: "druzyna;m_dom;z_dom;r_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;r_wyj;p_wyj;gz_wyj;gs_wyj\nUnia;8;5;2;1;14;6;7;3;1;3;9;10",
+    wyniki: { pilka: "data;gospodarz;gosc;wynik;polowa\n2026-11-28;Unia;Orzeł;2:1;1:0", hokej: "data;gospodarz;gosc;wynik;zakonczenie\n2026-11-28;Unia;Orzeł;3:2;OT",
+              koszykowka: "data;gospodarz;gosc;wynik;kwarty;po4\n2026-11-28;Unia;Orzeł;88:81;20:18 25:22 19:24 24:17;" },
+    terminarz: "data;godzina;gospodarz;gosc\n2026-12-12;18:30;Orzeł;Unia" };
+  const OPISY = {
+    pilka: "Pierwszy wiersz każdego pola to nagłówek z nazwami kolumn (wzór widać w pustym polu); kolumny dzieli średnik, przecinek albo tabulator. Tabela: mecze, zwycięstwa, remisy, porażki, gole zdobyte i stracone, osobno u siebie (dom) i na wyjeździe (wyj). W wynikach kolumna polowa (wynik do przerwy) nie jest wymagana.",
+    hokej: "Pierwszy wiersz każdego pola to nagłówek z nazwami kolumn (wzór widać w pustym polu); kolumny dzieli średnik, przecinek albo tabulator. Wynik to wynik końcowy; zakonczenie: REG, OT (dogrywka) albo SO (karne), puste oznacza REG. Start z samej tabeli w hokeju nie działa.",
+    koszykowka: "Pierwszy wiersz każdego pola to nagłówek z nazwami kolumn (wzór widać w pustym polu); kolumny dzieli średnik, przecinek albo tabulator. Wynik to wynik końcowy, z dogrywką. Kolumna kwarty nie jest wymagana; mecz z dogrywką wymaga kwart (dogrywki na końcu) albo kolumny po4 z wynikiem po 4 kwartach. Start z samej tabeli w koszykówce nie działa." };
+  const fl = document.getElementById("f-liga");
+  const ustawLige = () => {
+    const d = fl.dyscyplina.value;
+    fl.querySelectorAll("[data-tylko]").forEach(x => x.style.display = x.dataset.tylko === d ? "" : "none");
+    fl.tabela.placeholder = WZORY.tabela; fl.wyniki.placeholder = WZORY.wyniki[d]; fl.terminarz.placeholder = WZORY.terminarz;
+    document.getElementById("liga-opis").textContent = OPISY[d] + " Godzina w terminarzu nie jest wymagana. Data: RRRR-MM-DD albo DD.MM.RRRR. Przy jakimkolwiek błędzie nic się nie zapisuje, a lista błędów pokaże, co poprawić.";
+  };
+  fl.dyscyplina.onchange = ustawLige; ustawLige();
+  fl.querySelectorAll("input[type=file]").forEach(p => p.onchange = async () => { if (p.files[0]) fl[p.dataset.do].value = await p.files[0].text(); });
+  fl.onsubmit = async e => {
+    e.preventDefault();
+    const el = document.getElementById("liga-blad"), d = fl.dyscyplina.value;
+    try {
+      const w = await api("/api/liga-wlasna", { liga: fl.liga.value, dyscyplina: d, minuty: +fl.minuty.value, tabela: d === "pilka" ? fl.tabela.value : "",
+        stan: d === "pilka" ? fl.stan.value : "", wyniki: fl.wyniki.value, terminarz: fl.terminarz.value });
+      alert(`Założono ligę ${w.liga}: drużyn ${w.druzyny}, wierszy tabeli ${w.tabela}, wyników ${w.wyniki}, meczów w terminarzu ${w.terminarz}.`);
+      const cel = `#/tabele?${new URLSearchParams({ liga: w.liga, czesc: "razem" })}`;
+      if (location.hash === cel) trasa(); else location.hash = cel;
+    } catch (err) { el.textContent = err.message; el.hidden = false; }
+  };
+  const ul = document.getElementById("usun-lige");
+  if (ul) ul.onclick = async () => {
+    if (prompt(`Usunąć całą ligę ${liga} razem z wynikami i terminarzem? Tego nie da się cofnąć. Żeby potwierdzić, wpisz nazwę ligi:`) !== liga) return;
+    try { await api("/api/liga-wlasna", { liga, usun: true }); location.hash = "#/tabele"; trasa(); } catch (err) { alert(err.message); }
+  };
   widok.querySelectorAll("[data-dysc]").forEach(b => b.onclick = () => { location.hash = `#/tabele?${new URLSearchParams({ dysc: b.dataset.dysc })}`; });
   widok.querySelectorAll("[data-liga]").forEach(b => b.onclick = () => idz(b.dataset.liga, czesc));
   widok.querySelectorAll("[data-czesc]").forEach(b => b.onclick = () => idz(liga, b.dataset.czesc));
