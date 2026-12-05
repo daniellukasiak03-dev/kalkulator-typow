@@ -13,15 +13,20 @@ from aplikacja.mecze_zdjecie import _nazwa
 
 _LICZBA = re.compile(r"^[+\-]?\d+$")
 _GOLE = re.compile(r"^(\d+)[:\-](\d+)$")
+_SMIEC = re.compile(r"^(?:[^\W\d_]|.*[^\w.'\-].*)$")       # jedna litera albo słowo ze znakiem spoza liter, cyfr i . ' -
 
 
 def _wiersz(linia: str) -> dict | None | str:
     """Wiersz tabeli jako słownik; None dla linii bez liczb (nagłówek, śmieci); tekst linii, gdy nie da się jej odczytać."""
-    linia = linia.replace("|", " ").replace("—", "-").replace("–", "-").replace("−", "-")
+    linia = re.sub(r"[|«»#]", " ", linia).replace("—", "-").replace("–", "-").replace("−", "-")
     linia = re.sub(r"(\d)\s*:\s*(\d)", r"\1:\2", linia).strip()
     slowa = linia.split()
     if slowa and re.fullmatch(r"\d{1,2}[.)]?", slowa[0]):
         slowa = slowa[1:]
+    while len(slowa) > 1 and _SMIEC.match(slowa[0]):      # resztki herbu przed nazwą: „@", „($)", pojedyncza litera
+        slowa = slowa[1:]
+    if slowa:
+        slowa[0] = slowa[0].lstrip("[({&@©®$%*")
     ogon = []
     while slowa and (_LICZBA.match(slowa[-1]) or _GOLE.match(slowa[-1])):
         ogon.insert(0, slowa.pop())
@@ -55,9 +60,24 @@ def _wiersz(linia: str) -> dict | None | str:
         if len(liczby) < i + 5:
             return linia
         gz, gs = liczby[i + 3], liczby[i + 4]
-    if max(gz, gs) > 10 * max(m, 1):          # ponad 10 goli na mecz: zlepione liczby („8 12" odczytane jako „812")
+        osobno_pewne = len(liczby) > i + 5 and abs(gz - gs) == abs(liczby[i + 5]) and _mozliwe(m, z, p, gz, gs)
+        if not osobno_pewne:
+            # „41:9 32" odczytane bez dwukropka jako „419 32": gole rozdziela kolumna różnicy bramek (41 - 9 = 32)
+            cyfry, roznica = ogon[i + 3].lstrip("+-"), ogon[i + 4]
+            podzialy = {(int(cyfry[:k]), int(cyfry[k:])) for k in range(1, len(cyfry)) if cyfry[k] != "0" or k == len(cyfry) - 1}
+            pasuje = [(a, b) for a, b in podzialy if _mozliwe(m, z, p, a, b) and
+                      (a - b == int(roznica) if roznica[0] in "+-" else abs(a - b) == int(roznica))]
+            if len(pasuje) == 1:
+                gz, gs = pasuje[0]
+    if not _mozliwe(m, z, p, gz, gs):
         return linia
     return {"druzyna": nazwa, "m": m, "z": z, "r": r, "p": p, "gz": gz, "gs": gs}
+
+
+def _mozliwe(m: int, z: int, p: int, gz: int, gs: int) -> bool:
+    """Czy takie gole mogą być prawdziwe: najwyżej 10 na mecz, a każde zwycięstwo to co najmniej jeden gol strzelony
+    i każda porażka co najmniej jeden stracony. Odrzuca zlepione liczby („8 12" odczytane jako „812")."""
+    return max(gz, gs) <= 10 * max(m, 1) and gz >= z and gs >= p
 
 
 def parsuj(tekst: str) -> dict:

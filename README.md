@@ -387,16 +387,45 @@ Porównuje to, co aplikacja odczytała z obrazu, z wzorcem przepisanym ręcznie:
 
   | obrazy | wierszy | bezbłędnie | sama literówka w nazwie | źle albo brak | dodane przez odczyt |
   |---|---|---|---|---|---|
-  | wygenerowane (jak zrzut ekranu) | 40 | 32 | 6 | 2 | 1 |
-  | lekko zepsute (obrót 1,5°, lekkie rozmycie, cień) | 40 | 17 | 9 | 14 | 0 |
-  | mocno zepsute (obrót 4°, rozmycie, mocny cień) | 40 | 0 | 0 | 40 | 1 |
+  | wygenerowane (jak zrzut ekranu) | 40 | 33 | 6 | 1 | 1 |
+  | lekko zepsute (obrót 1,5°, lekkie rozmycie, cień) | 40 | 24 | 12 | 4 | 0 |
+  | mocno zepsute (obrót 4°, rozmycie, mocny cień) | 40 | 0 | 0 | 40 | 4 |
+
+  Przed dodaniem podwójnego odczytu (niżej) było odpowiednio 32/6/2, 17/9/14 i 0/0/40.
+- **Prawdziwe zrzuty ekranu ze strony z wynikami** (liga boliwijska, 5 grudnia 2026; to zrzuty, nie zdjęcia
+  z telefonu): dwie tabele po 16 drużyn i terminarz 14 meczów, w `sprawdzenie/zdjecia/boliwia` (poza repozytorium).
+
+  | obraz | wierszy | bezbłędnie | sama literówka w nazwie | źle albo brak | dodane przez odczyt |
+  |---|---|---|---|---|---|
+  | tabela u siebie (508 pikseli szerokości) | 16 | 9 | 5 | 2 | 0 |
+  | tabela na wyjeździe | 16 | 9 | 5 | 2 | 0 |
+  | terminarz (data w wierszu między drużynami) | 14 | 0 | 3 | 11 | 16 |
+
+  Przed poprawkami z obu tabel nie wchodził ani jeden wiersz. Teraz wchodzi po 14 z 16, wszystkie z dobrymi
+  liczbami; „literówka" to sklejone słowa („AlwaysReady", „SABulo Bulo") i resztki herbu przed nazwą
+  („JĄ Independiente"), które trzeba poprawić ręcznie. Odrzucone wiersze to zgubiona cyfra („11" zwycięstw
+  odczytane jako „1") albo sklejone kolumny („145" zamiast „14 5"): aplikacja ich nie zgaduje.
+  **Terminarza w takim układzie aplikacja nie rozumie**: data stoi w wierszu między gospodarzem a gościem,
+  a nie nad parą ani obok; odczyt daje tu głównie śmieci.
 
 - **Wniosek na dziś**: odczyt jest zrobiony pod zrzut ekranu. Już lekko krzywy i nieostry obraz gubi co trzeci
   wiersz, a mocno zepsuty jest nie do odczytania. Większość strat to wiersze odrzucone (widać je w „nieodczytane"),
   ale zdarzają się wiersze przyjęte z błędem: wynik do przerwy 0:0 zamiast 0:1 na czystym obrazie. Wiersz tabeli
-  „8 2 2 4 812 4" (zlepione gole) sprawdzian wyłapał i od tej pory wraca jako nieodczytany (ponad 10 goli na mecz).
-- Aplikacja **nie poprawia obrazu przed odczytem** (nie prostuje, nie wyrównuje jasności): nie ma do tego
-  biblioteki. Inne tryby Tesseracta nie pomogły: `--psm 4` na czystych 34 bezbłędnie, ale na lekko zepsutych 6
+  „8 2 2 4 812 4" (zlepione gole) sprawdzian wyłapał: teraz jest rozdzielany według różnicy bramek (8:12).
+- **Podwójny odczyt**: tabela, wyniki i terminarz są czytane dwa razy, w oryginalnej wielkości i po trzykrotnym
+  powiększeniu, a zostaje odczyt, z którego wychodzi więcej przyjętych wierszy (przy remisie oryginalny).
+  Drobne litery ze zrzutów stron czytają się po powiększeniu dużo lepiej, duże bywają gorzej, a po samej
+  szerokości obrazu nie da się tego poznać, stąd dwa odczyty. Powiększa Windows (System.Drawing przez PowerShell),
+  bez dodatkowych bibliotek; gdzie się nie da, zostaje sam odczyt oryginału. Odczyt trwa przez to około dwa razy
+  dłużej. „Więcej wierszy" nie zawsze znaczy „lepiej": na mocno zepsutych obrazach wybór dodał 3 śmieciowe wiersze.
+  Kursów ze zrzutu to nie dotyczy (czytane jak dotąd, raz).
+- **Zlepione gole w tabeli**: gdy odczyt zgubi dwukropek („41:9" → „419"), aplikacja rozdziela gole według kolumny
+  różnicy bramek (41 − 9 = 32) i przyjmuje wiersz tylko wtedy, gdy pasuje dokładnie jeden podział. Bez kolumny
+  różnicy wiersz wraca jako nieodczytany. Dodatkowo każdy wiersz tabeli musi być możliwy: najwyżej 10 goli na mecz,
+  goli strzelonych nie mniej niż zwycięstw, straconych nie mniej niż porażek.
+- **Resztki herbu przed nazwą** („@", „($)", pojedyncza litera) są obcinane. Dwuliterowych („YJ", „JĄ") nie da się
+  odróżnić od prawdziwych skrótów („KS", „GV"), więc zostają do ręcznej poprawki.
+- Aplikacja nadal **nie prostuje obrazu i nie wyrównuje jasności**. Inne tryby Tesseracta nie pomogły: `--psm 4` na czystych 34 bezbłędnie, ale na lekko zepsutych 6
   (zamiast 17); `--psm 3` i `11` gorsze wszędzie. Został `--psm 6`.
 
 ## Liga bez źródeł: start z tabeli
@@ -634,7 +663,8 @@ w hokeju, statystyki live, linie na zawodników.
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), ściąganie prognozy do linii bukmachera,
 wynik sprawdzianu odczytu na prawdziwych zdjęciach z telefonu (narzędzie jest, zdjęć nie ma),
-poprawianie zdjęcia przed odczytem (prostowanie, jasność), liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+prostowanie i wyrównywanie jasności zdjęcia przed odczytem, terminarz z datą w wierszu między drużynami,
+liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 

@@ -81,7 +81,8 @@ def sprawdz_katalog(katalog: Path, cfg: dict) -> list[dict]:
             continue
         try:
             opis, wzorzec = _wzorzec(wzor)
-            tekst = zrzut.odczytaj(obraz.read_bytes(), cfg)
+            # tak samo jak w aplikacji: dwa odczyty (zwykły i powiększony), zostaje ten z większą liczbą wierszy
+            tekst = zrzut.odczytaj_najlepiej(obraz.read_bytes(), cfg, lambda t: len(odczytaj_wiersze(t, opis)))
             wyniki.append({"plik": obraz.name, "opis": " / ".join(opis), **porownaj(odczytaj_wiersze(tekst, opis), wzorzec, opis)})
         except (ValueError, zrzut.BrakTesseracta) as e:
             wyniki.append({"plik": obraz.name, "blad": str(e)})

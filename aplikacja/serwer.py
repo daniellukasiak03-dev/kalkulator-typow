@@ -219,8 +219,9 @@ async def kursy_ze_zrzutu(request: Request, liga: str, gosp: str, gosc: str, dat
     return obliczenia.propozycje_kursow(liga, gosp, gosc, _data(data), neutralny, tekst[:20000])
 
 
-async def _tekst_z_zadania(request: Request, czego: str) -> str:
-    """Tekst z obrazu (treść żądania = plik) albo z JSON-u {"tekst": ...}."""
+async def _tekst_z_zadania(request: Request, czego: str, ocena) -> str:
+    """Tekst z obrazu (treść żądania = plik) albo z JSON-u {"tekst": ...}. Obraz jest czytany w dwóch wielkościach;
+    zostaje odczyt, z którego `ocena` (liczba przyjętych wierszy) wyciąga więcej."""
     tresc = await request.body()
     if request.headers.get("content-type", "").startswith("application/json"):
         import json
@@ -232,7 +233,7 @@ async def _tekst_z_zadania(request: Request, czego: str) -> str:
             raise obliczenia.Blad(f"Wklej tekst {czego}.")
         return tekst[:40000]
     try:
-        return zrzut.odczytaj(tresc, baza.konfiguracja())[:40000]
+        return zrzut.odczytaj_najlepiej(tresc, baza.konfiguracja(), ocena)[:40000]
     except (zrzut.BrakTesseracta, ValueError) as e:
         raise obliczenia.Blad(str(e)) from None
 
@@ -240,7 +241,7 @@ async def _tekst_z_zadania(request: Request, czego: str) -> str:
 @app.post("/api/tabela-ze-zdjecia")
 async def tabela_ze_zdjecia(request: Request):
     """Wiersze tabeli piłkarskiej z obrazu albo z tekstu. Niczego nie zapisuje."""
-    tekst = await _tekst_z_zadania(request, "tabeli")
+    tekst = await _tekst_z_zadania(request, "tabeli", lambda t: len(tabela_zdjecie.parsuj(t)["wiersze"]))
     return {**tabela_zdjecie.parsuj(tekst), "tekst": tekst}
 
 
@@ -249,7 +250,8 @@ async def mecze_ze_zdjecia(request: Request, rodzaj: str, dyscyplina: str, uklad
     """Wyniki albo terminarz (rodzaj) z obrazu albo z tekstu, jako wiersze CSV do formularza ligi. Niczego nie zapisuje."""
     if rodzaj not in ("wyniki", "terminarz") or dyscyplina not in ("pilka", "hokej", "koszykowka") or uklad not in ("jeden", "dwa"):
         raise obliczenia.Blad("Nieznany rodzaj danych, dyscyplina albo układ.")
-    tekst = await _tekst_z_zadania(request, "wyników" if rodzaj == "wyniki" else "terminarza")
+    tekst = await _tekst_z_zadania(request, "wyników" if rodzaj == "wyniki" else "terminarza",
+                                   lambda t: mecze_zdjecie.parsuj(t, rodzaj, dyscyplina, uklad=uklad)["wiersze"])
     return {**mecze_zdjecie.parsuj(tekst, rodzaj, dyscyplina, uklad=uklad), "tekst": tekst}
 
 

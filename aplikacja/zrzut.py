@@ -6,6 +6,7 @@ użytkownik zaznacza, co jest dobrze odczytane. Czego nie da się odczytać pewn
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -62,6 +63,53 @@ def odczytaj(obraz: bytes, cfg: dict | None = None) -> str:
     if p.returncode != 0:
         raise ValueError("Tesseract nie odczytał tego pliku. Czy to na pewno obraz (PNG albo JPG)?")
     return p.stdout.decode("utf-8", errors="replace")
+
+
+_POWIEKSZ = r"""
+Add-Type -AssemblyName System.Drawing
+$a = [System.Drawing.Image]::FromFile($env:KT_WE)
+$k = [double]$env:KT_RAZY
+if ($a.Width * $k -le 6000 -and $a.Height * $k -le 6000) {
+  $b = New-Object System.Drawing.Bitmap ([int]($a.Width * $k)), ([int]($a.Height * $k))
+  $g = [System.Drawing.Graphics]::FromImage($b)
+  $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+  $g.DrawImage($a, 0, 0, $b.Width, $b.Height)
+  $b.Save($env:KT_WY, [System.Drawing.Imaging.ImageFormat]::Png)
+}
+"""
+
+
+def powieksz(obraz: bytes, razy: int = 3) -> bytes | None:
+    """Obraz powiększony `razy` razy (PNG). Robi to Windows (System.Drawing przez PowerShell), bez dodatkowych bibliotek.
+    None, gdy się nie da: inny system, plik nie jest obrazem albo po powiększeniu miałby ponad 6000 pikseli."""
+    program = shutil.which("powershell")
+    if not program or not obraz:
+        return None
+    with tempfile.TemporaryDirectory() as kat:
+        we, wy = Path(kat) / "we", Path(kat) / "wy.png"
+        we.write_bytes(obraz)
+        try:
+            subprocess.run([program, "-NoProfile", "-NonInteractive", "-Command", _POWIEKSZ], capture_output=True, timeout=60,
+                           env={**os.environ, "KT_WE": str(we), "KT_WY": str(wy), "KT_RAZY": str(razy)})
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return wy.read_bytes() if wy.is_file() else None
+
+
+def odczytaj_najlepiej(obraz: bytes, cfg: dict | None, ocena) -> str:
+    """Tekst z obrazu czytanego dwa razy: w oryginalnej wielkości i powiększonego trzykrotnie (drobne litery ze zrzutów
+    stron czytają się wtedy dużo lepiej, ale duże bywają gorzej). Zwraca ten odczyt, który według `ocena(tekst)` daje
+    więcej; przy remisie oryginalny."""
+    tekst = odczytaj(obraz, cfg)
+    duzy = powieksz(obraz)
+    if duzy:
+        try:
+            tekst_duzy = odczytaj(duzy, cfg)
+        except ValueError:
+            return tekst
+        if ocena(tekst_duzy) > ocena(tekst):
+            return tekst_duzy
+    return tekst
 
 
 def _f(x: str) -> float:
