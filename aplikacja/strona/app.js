@@ -699,7 +699,15 @@ async function widokTabele(nr, parametry) {
         <label>Nazwa ligi<input name="liga" required autocomplete="off" placeholder="np. IV liga, grupa 2"></label>
         <label class="waski">Dyscyplina<select name="dyscyplina"><option value="pilka">piłka nożna</option><option value="hokej">hokej</option><option value="koszykowka">koszykówka</option></select></label>
         <label class="waski" data-tylko="koszykowka" hidden>Czas gry<select name="minuty"><option value="40">40 minut</option><option value="48">48 minut</option></select></label></div>
-        <div data-tylko="pilka">${pole("tabela", "Tabela u siebie i na wyjeździe (tylko piłka; zamiast listy wyników albo razem z wynikami późniejszymi niż tabela)")}
+        <div data-tylko="pilka"><div class="karta" style="margin-top:10px"><b>Tabela ze zdjęcia</b>
+            <p class="cicho male">Potrzebne są dwie tabele: mecze u siebie i mecze na wyjeździe (z samej tabeli ogólnej podziału nie da się odtworzyć). Wybierz zdjęcie albo zrzut ekranu każdej z nich,
+              albo wklej tekst skopiowany ze strony. Odczyt wypełni pole tabeli niżej i niczego nie zapisuje: porównaj każdy wiersz z oryginałem, popraw nazwy i liczby, dopiero potem załóż ligę.</p>
+            ${[["dom", "u siebie"], ["wyj", "na wyjeździe"]].map(([k, n]) => `<div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-top:6px">
+              <label>Tabela ${n}: zdjęcie<input type="file" accept="image/*" data-zdjecie="${k}"></label>
+              <label style="flex:1 1 200px">albo tekst<textarea data-tekst="${k}" rows="1" style="width:100%" autocomplete="off"></textarea></label>
+              <button type="button" class="drugi" data-czytaj="${k}">Odczytaj</button></div>`).join("")}
+            <div id="zdjecie-wynik" class="male" style="white-space:pre-wrap;margin-top:8px"></div></div>
+          ${pole("tabela", "Tabela u siebie i na wyjeździe (tylko piłka; zamiast listy wyników albo razem z wynikami późniejszymi niż tabela)")}
           <label class="waski" style="margin-top:6px;max-width:180px">Tabela aktualna na dzień<input name="stan" type="date"></label></div>
         ${pole("wyniki", "Rozegrane mecze z wynikami")}
         ${pole("terminarz", "Terminarz meczów, które jeszcze nie mają wyniku")}
@@ -724,6 +732,51 @@ async function widokTabele(nr, parametry) {
     document.getElementById("liga-opis").textContent = OPISY[d] + " Godzina w terminarzu nie jest wymagana. Data: RRRR-MM-DD albo DD.MM.RRRR. Przy jakimkolwiek błędzie nic się nie zapisuje, a lista błędów pokaże, co poprawić.";
   };
   fl.dyscyplina.onchange = ustawLige; ustawLige();
+  const odczyt = {}, kluczNazwy = n => n.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const zlozTabele = () => {
+    const el = document.getElementById("zdjecie-wynik"), uwagi = [];
+    for (const [k, n] of [["dom", "u siebie"], ["wyj", "na wyjeździe"]]) if (odczyt[k]) {
+      uwagi.push(`Tabela ${n}: odczytane drużyny: ${odczyt[k].wiersze.length}.` + (odczyt[k].nieodczytane.length
+        ? ` Wiersze, których nie umiem odczytać (dopisz je ręcznie):\n` + odczyt[k].nieodczytane.map(x => `   ${x}`).join("\n") : ""));
+      if (!odczyt[k].wiersze.length) uwagi.push(`Surowy odczyt (${n}):\n${odczyt[k].tekst.trim() || "(pusty)"}`);
+    }
+    if (odczyt.dom && odczyt.wyj) {
+      const wyj = new Map(odczyt.wyj.wiersze.map(w => [kluczNazwy(w.druzyna), w])), linie = [], bez = [], podobne = [];
+      const odleglosc = (a, b) => { let p = [...Array(b.length + 1).keys()];
+        for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(p[j] + 1, n[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = n; }
+        return p[b.length]; };
+      const pary = new Map();          // najpierw nazwy identyczne, potem bardzo podobne (odczyt myli pojedyncze litery)
+      for (const d of odczyt.dom.wiersze) { const k = kluczNazwy(d.druzyna); if (wyj.has(k)) { pary.set(d, wyj.get(k)); wyj.delete(k); } }
+      for (const d of odczyt.dom.wiersze) if (!pary.has(d)) {
+        const k = kluczNazwy(d.druzyna), kand = [...wyj.keys()].map(x => [odleglosc(k, x) / Math.max(k.length, x.length), x]).sort((x, y) => x[0] - y[0]);
+        if (kand.length && kand[0][0] <= 0.25 && (kand.length < 2 || kand[1][0] > kand[0][0] + 0.1)) {
+          const w = wyj.get(kand[0][1]); pary.set(d, w); wyj.delete(kand[0][1]); podobne.push(`${d.druzyna} = ${w.druzyna}`); }
+      }
+      for (const d of odczyt.dom.wiersze) {
+        const w = pary.get(d);
+        if (!w) { bez.push(`${d.druzyna} (tylko u siebie)`); continue; }
+        linie.push([d.druzyna, d.m, d.z, d.r, d.p, d.gz, d.gs, w.m, w.z, w.r, w.p, w.gz, w.gs].join(";"));
+      }
+      for (const w of wyj.values()) bez.push(`${w.druzyna} (tylko na wyjeździe)`);
+      fl.tabela.value = "druzyna;m_dom;z_dom;r_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;r_wyj;p_wyj;gz_wyj;gs_wyj\n" + linie.join("\n");
+      uwagi.push(`Pole tabeli wypełnione: ${linie.length} drużyn.` + (podobne.length ? ` Połączone mimo różnicy w odczytanej nazwie (sprawdź, czy to ta sama drużyna): ${podobne.join("; ")}.` : "") + (bez.length ? ` Bez pary w drugiej tabeli (inna nazwa w odczycie albo brak wiersza), dopisz ręcznie: ${bez.join(", ")}.` : "")
+        + ` Sprawdź każdy wiersz z oryginałem: odczyt bywa błędny${s.tesseract ? ", a polskie litery mogą wyjść bez ogonków" : ""}.`);
+    } else uwagi.push("Odczytaj jeszcze drugą tabelę: pole tabeli wypełnię, gdy będą obie.");
+    el.textContent = uwagi.join("\n");
+  };
+  fl.querySelectorAll("[data-czytaj]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.czytaj, plik = fl.querySelector(`[data-zdjecie="${k}"]`).files[0], tekst = fl.querySelector(`[data-tekst="${k}"]`).value, el = document.getElementById("zdjecie-wynik");
+    if (!plik && !tekst.trim()) { el.textContent = "Wybierz zdjęcie tabeli albo wklej jej tekst."; return; }
+    b.disabled = true;
+    try {
+      const odp = await fetch("/api/tabela-ze-zdjecia", tekst.trim() ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tekst }) }
+        : { method: "POST", headers: { "Content-Type": plik.type || "application/octet-stream" }, body: plik });
+      const j = await odp.json();
+      if (!odp.ok) throw new Error(j.blad || `Błąd serwera (${odp.status})`);
+      odczyt[k] = j; zlozTabele();
+    } catch (err) { el.textContent = err.message; }
+    b.disabled = false;
+  });
   fl.querySelectorAll("input[type=file]").forEach(p => p.onchange = async () => { if (p.files[0]) fl[p.dataset.do].value = await p.files[0].text(); });
   fl.onsubmit = async e => {
     e.preventDefault();

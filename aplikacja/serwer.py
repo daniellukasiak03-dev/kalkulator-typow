@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from aplikacja import obliczenia, zrzut
+from aplikacja import obliczenia, tabela_zdjecie, zrzut
 from dane import baza, reczne
 from dziennik import archiwum, wpisy
 
@@ -217,6 +217,26 @@ async def kursy_ze_zrzutu(request: Request, liga: str, gosp: str, gosc: str, dat
         except (zrzut.BrakTesseracta, ValueError) as e:
             raise obliczenia.Blad(str(e)) from None
     return obliczenia.propozycje_kursow(liga, gosp, gosc, _data(data), neutralny, tekst[:20000])
+
+
+@app.post("/api/tabela-ze-zdjecia")
+async def tabela_ze_zdjecia(request: Request):
+    """Wiersze tabeli piłkarskiej z obrazu (treść żądania = plik) albo z tekstu ({"tekst": ...}). Niczego nie zapisuje."""
+    tresc = await request.body()
+    if request.headers.get("content-type", "").startswith("application/json"):
+        import json
+        try:
+            tekst = str(json.loads(tresc).get("tekst") or "")
+        except (ValueError, AttributeError):
+            tekst = ""
+        if not tekst.strip():
+            raise obliczenia.Blad("Wklej tekst tabeli.")
+    else:
+        try:
+            tekst = zrzut.odczytaj(tresc, baza.konfiguracja())
+        except (zrzut.BrakTesseracta, ValueError) as e:
+            raise obliczenia.Blad(str(e)) from None
+    return {**tabela_zdjecie.parsuj(tekst[:20000]), "tekst": tekst[:20000]}
 
 
 @app.post("/api/reczne/usun")

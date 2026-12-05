@@ -302,6 +302,28 @@ z istniejącą ligą. Własną ligę można tam też usunąć w całości („Us
 lig pobieranych ze źródeł usunąć się nie da. Uwaga: liga hokejowa albo koszykarska założona z samym terminarzem nie ma
 z czego liczyć, dopóki nie wpiszesz wyników.
 
+### Tabela ze zdjęcia
+
+W formularzu nowej ligi piłkarskiej jest część „Tabela ze zdjęcia". Potrzebne są **dwie** tabele: u siebie i na wyjeździe
+(z samej tabeli ogólnej podziału nie da się odtworzyć). Dla każdej wybierasz zdjęcie albo zrzut ekranu, albo wklejasz
+tekst skopiowany ze strony, i naciskasz „Odczytaj". Gdy odczytane są obie, aplikacja łączy je po nazwach drużyn
+i wypełnia pole tabeli. **Niczego nie zapisuje**: liga powstaje dopiero po „Załóż ligę", po zwykłych sprawdzeniach.
+
+- Obraz czyta Tesseract (ten sam program co przy kursach ze zrzutu, patrz „Kursy ze zrzutu ekranu").
+- Wiersz jest przyjęty tylko wtedy, gdy mecze są sumą zwycięstw, remisów i porażek. Pozostałe wiersze strona
+  wypisuje jako nieodczytane: trzeba je dopisać ręcznie.
+- Rozumiane układy kolumn: mecze, potem zwycięstwa, remisy, porażki (punkty mogą stać przed nimi albo na końcu),
+  gole jako `14:6`, `14-6` albo dwie liczby.
+- Nazwy różniące się w obu tabelach pojedynczymi literami są łączone, a strona pokazuje, które połączyła.
+- Błędu w liczbie goli pojedynczy wiersz nie zdradzi; wyłapuje go dopiero sprawdzenie całej tabeli przy zakładaniu
+  ligi (gole strzelone u siebie = gole stracone na wyjeździe). **Każdy wiersz porównaj z oryginałem.**
+- Z samym językiem angielskim w Tesseractcie polskie litery wychodzą źle („Orzeł" jako „Orzet"): nazwy trzeba
+  poprawić ręcznie albo doinstalować język polski (plik `pol.traineddata` do katalogu `tessdata`).
+- Sprawdzone na dwóch obrazach wygenerowanych (jasny i ciemny, 6 drużyn: wszystkie liczby odczytane dobrze,
+  nazwy z polskimi literami źle). **Na prawdziwych zdjęciach z telefonu nie było sprawdzane**; krzywe, nieostre
+  albo ciemne zdjęcie da gorszy odczyt. Zrzut ekranu jest dużo pewniejszy niż zdjęcie monitora.
+- Wyników i terminarza ze zdjęcia aplikacja nie czyta.
+
 ## Liga bez źródeł: start z tabeli
 
 Dla ligi piłkarskiej, której nie ma w żadnym źródle, wystarczą trzy rzeczy:
@@ -536,7 +558,7 @@ w hokeju, statystyki live, linie na zawodników.
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), ściąganie prognozy do linii bukmachera,
-zakładanie ligi prosto ze zdjęcia tabeli (dane trzeba przepisać do pól), liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+czytanie wyników i terminarza ze zdjęcia, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 
