@@ -123,6 +123,12 @@ grzbiet = 3.0
 poprawki = ["b2b", "forma", "braki"]   # b2b = mecz dzień po dniu; forma = 5 ostatnich meczów ponad prognozę;
                                        # braki = zawodnicy rotacji, którzy nie grają (ważeni średnią punktów)
 kara_poprawek = 300
+# Doganianie poziomu ligi (suma punktów): 0 = wyłączone. Do średnich ligi dodawana jest średnia reszt z ostatnich
+# meczów, z wagą malejącą o połowę co `poziom_dni` dni, ściągnięta do zera wagą `poziom_k` meczów.
+# Sezon decyzji 2024/25: t = 2,1 (poniżej progu 2,5), dlatego wyłączone; w późniejszych sezonach t = 3,8-3,9.
+# Opis i liczby: README, „Sprawdzenie", oraz sprawdzenie/okres.md.
+poziom_dni = 0
+poziom_k = 50
 # Tryb live: jaka część dotychczasowej niespodzianki [w różnicy, w sumie punktów] utrzymuje się do końca meczu,
 # mnożona przez kwadrat części meczu, która minęła. Dobrane na sezonie 2024/25 (python -m sprawdzenie.live):
 # w różnicy nic się nie obroniło, w sumie tak (po 3 kwartach ok. 0,14 niespodzianki zostaje).

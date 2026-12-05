@@ -233,3 +233,24 @@ def test_strzaly_poprawiaja_ocene_sily():
     kol = [bez.indeks[f"D{i}"] for i in range(len(atak))]
     assert np.corrcoef(np.log(ze.atak[kol]), np.log(atak))[0, 1] > np.corrcoef(np.log(bez.atak[kol]), np.log(atak))[0, 1]
     assert ze.mu_g == pytest.approx(bez.mu_g)       # średnia goli ligi bez zmian
+
+
+def test_poziom_ligi_dogania_sume_i_nie_rusza_roznicy():
+    """Liga, w której od miesiąca pada mniej punktów: z doganianiem poziomu prognoza sumy spada, różnica zostaje."""
+    from datetime import date, timedelta
+    rng = np.random.default_rng(3)
+    druzyny, wiersze, start = ["A", "B", "C", "D"], [], date(2025, 1, 1)
+    for nr in range(240):
+        dzien = start + timedelta(days=nr)
+        g, a = rng.choice(4, 2, replace=False)
+        eff = 1.15 if nr < 200 else 1.05                       # ostatnie 40 dni: skuteczność całej ligi spada
+        pg, pa = round(100 * (eff + 0.02 + 0.03 * (g - a) / 3)), round(100 * (eff - 0.02 - 0.03 * (g - a) / 3))
+        wiersze.append(dict(data=dzien.isoformat(), gospodarz=druzyny[g], gosc=druzyny[a], pos=100.0, tempo48=100.0, pkt_g=pg, pkt_a=pa,
+                            t3m_g=12, t3m_a=12, ftm_g=17, ftm_a=17, neutralny=0))
+    df, dzien = pd.DataFrame(wiersze), (start + timedelta(days=240)).isoformat()
+    bez, z = dopasuj_kosz(df, dzien, 120, 3.0), dopasuj_kosz(df, dzien, 120, 3.0, poziom_dni=10, poziom_k=5)
+    pb, pz = bez.prognoza("A", "B"), z.prognoza("A", "B")
+    suma = lambda p: (p.eff_g + p.eff_a) * p.tempo
+    assert bez.poziom == (0.0, 0.0) and z.poziom[0] < -0.02
+    assert 210 < suma(pz) < suma(pb) - 4 and abs(suma(pz) - 210) < abs(suma(pb) - 210)
+    assert abs(pz.roznica() - pb.roznica()) < 1e-3

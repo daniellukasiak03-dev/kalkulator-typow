@@ -53,7 +53,8 @@ def prognozy_sprzed_meczu(mecze, par: dict, od_sezonu: int, prognoza_dnia, con, 
     Prognozy są zapamiętywane w bazie (tabela prognozy_bazowe), więc liczy się tylko nowe dni.
     `prognoza_dnia(dzien)` -> {id meczu: prognozowana różnica}.
     """
-    staly = {k: v for k, v in par.items() if k != "poprawki"}
+    # poziom ligi zmienia tylko sumę, a tu pamiętana jest różnica: jego ustawienia nie unieważniają zapamiętanych prognoz
+    staly = {k: v for k, v in par.items() if k not in ("poprawki", "poziom_dni", "poziom_k")}
     staly["poprawki"] = sorted(x for x in par.get("poprawki", ()) if x not in ("forma", "braki"))
     klucz = hashlib.sha1(json.dumps(staly, sort_keys=True, default=str).encode()).hexdigest()[:12]
     con.execute("CREATE TABLE IF NOT EXISTS prognozy_bazowe (id TEXT, klucz TEXT, roznica REAL, "

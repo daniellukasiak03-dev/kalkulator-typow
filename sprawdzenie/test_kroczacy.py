@@ -122,7 +122,8 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
     dni = sorted(df.loc[w_tescie, "data"].unique())
     for nr, dzien in enumerate(dni):
         if dysc == "koszykowka":
-            sila = dopasuj_kosz(df, dzien, par["polowiczny_czas_dni"], par["grzbiet"], **popr)
+            sila = dopasuj_kosz(df, dzien, par["polowiczny_czas_dni"], par["grzbiet"], **popr,
+                                poziom_dni=par.get("poziom_dni", 0.0), poziom_k=par.get("poziom_k", 100.0))
         else:
             sila = dopasuj_poisson(df, dzien, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej",
                                    waga_strzalow=par.get("waga_strzalow", 0.0), **popr)

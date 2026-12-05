@@ -624,6 +624,27 @@ Osobno uruchamiane (trwają kilkanaście minut): `python -m sprawdzenie.live` i 
 
 Ustawienia modelu dobrane są tylko na sezonie 2024/25. Sezony 2025/26 i 2026/27 służą do oceny.
 
+**Wybrany okres na tle wcześniejszych**: `python -m sprawdzenie.okres NBA NHL --od 2026-11-05 --do 2026-12-05`
+(najpierw `python -m sprawdzenie.test_kroczacy NHL NBA`). Wynik w `sprawdzenie\okres.md`: zwycięzcy, suma
+i różnica w okresie, w tym sezonie wcześniej i w poprzednim sezonie, kalibracja typów, działanie poprawek,
+największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215):
+
+- **NHL**: nic nie odstaje. Faworyt wygrał 56,3% meczów, model zapowiadał 57,1%; suma goli i wszystkie grupy typów
+  w granicach zwykłego rozrzutu.
+- **NBA, zwycięzcy i różnica**: w granicach rozrzutu (faworyt 63,6% przy zapowiadanych 67,8%, z = -1,3; średni błąd
+  różnicy +0,2 pkt). Poprawki (mecz dzień po dniu, forma, braki) w tym jednym miesiącu nie pomogły (błąd różnicy
+  11,14 z nimi, 10,82 bez), choć w całych sezonach pomagają (10,78 wobec 11,07 i 11,12 wobec 11,47).
+- **NBA, suma punktów: model zawyża**. W okresie średnio o 4,5 pkt (z = +3,5), od początku sezonu o 4,2. W poprzednim
+  sezonie zaniżał o 0,9, a miesiąc do miesiąca błąd wędruje od -6 do +6: poziom punktów w lidze zmienia się
+  szybciej, niż model go dogania (mecz waży połowę dopiero po 120 dniach, więc na początku sezonu liczy się
+  głównie poprzedni). Skutek: typy „poniżej" wchodzą częściej, niż mówi procent (typy z szansą 50-60%: weszło
+  56,9% przy zapowiadanych 52,4%).
+- **Doganianie poziomu ligi** (`poziom_dni`, `poziom_k` w `config.toml`) jest napisane, ale **wyłączone**:
+  na sezonie decyzji 2024/25 efekt ma t = 2,1, czyli poniżej progu 2,5, a błąd sumy prawie się nie zmienia
+  (14,67 → 14,66). W sezonach oceny działa wyraźnie (t = 3,9 i 3,8) i w ostatnim miesiącu zmniejszyłoby zawyżenie
+  z 4,5 do 2,6 pkt (ustawienie 10 dni / 50 meczów, najlepsze na 2024/25). To ta sama sytuacja co strzały w NHL:
+  nierozstrzygnięte według własnej reguły projektu, więc decyzja należy do użytkownika.
+
 ## Co pobiera się samo, co ręcznie, czego nie ma
 
 **Samo:**
@@ -689,5 +710,7 @@ prostowanie i wyrównywanie jasności zdjęcia przed odczytem, liga szwajcarska 
 - Tryb live w środku części gry (poza NHL) nie ma sprawdzianu na danych i nie zna zdarzeń meczu (kartki, kary, faule).
 - Rynki zawodników zakładają zwykłe minuty; największy błąd bierze się z minut, których przed meczem nie znamy.
 - Odczyt zrzutów ekranu sprawdzony tylko na obrazie testowym, nie na prawdziwych zrzutach od bukmachera.
+- Suma punktów w NBA: model goni zmiany poziomu ligi z opóźnieniem; w sezonie 2026/27 zawyża sumę średnio o 4 pkt
+  (patrz „Sprawdzenie"). Poprawka jest gotowa, ale wyłączona, bo nie przeszła progu na sezonie 2024/25.
 - Strzały w NHL: w sezonie 2024/25 nie pomagały, w późniejszych tak. Nierozstrzygnięte, więc nie są wliczone.
 - Rożne i kartki: nie ma takich rynków.

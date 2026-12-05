@@ -345,6 +345,8 @@ class SilaKosz:
     wsp_poprawek: dict = field(default_factory=dict)
     minuty: float = 48.0
     kwarty: bool = True
+    poziom: tuple = (0.0, 0.0)        # dogonienie poziomu ligi: (skuteczność na posiadanie drużyny, tempo); już wliczone
+    reszty_poziomu: tuple | None = None
 
     def _skala(self) -> float:
         q3 = float(self.q3.mean()) if len(self.q3) else 0.13
@@ -407,9 +409,20 @@ def _grzbiet(X, y, w, kara):
     return beta, np.linalg.inv(A) * sigma2, sigma2
 
 
+def przesuniecie_poziomu(wiek_dni: np.ndarray, reszty: np.ndarray, polowiczny: float, k: float) -> float:
+    """Średnia reszt ligi z wagą malejącą o połowę co `polowiczny` dni, ściągnięta do zera wagą `k` meczów."""
+    w = np.power(0.5, np.maximum(wiek_dni, 0.0) / polowiczny)
+    return float((w * reszty).sum() / (w.sum() + k))
+
+
 def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: float,
-                 poprawki: tuple = (), kara_poprawek: float = 300.0) -> SilaKosz:
+                 poprawki: tuple = (), kara_poprawek: float = 300.0,
+                 poziom_dni: float = 0.0, poziom_k: float = 100.0) -> SilaKosz:
     """Wymaga kolumn: pos (posiadania), tempo48, pkt_g, pkt_a, t3m_g/a, ftm_g/a (mecze bez statystyk pomija).
+
+    `poziom_dni` > 0: poziom ligi (skuteczność i tempo wszystkich drużyn razem) jest doganiany szybciej niż siła
+    drużyn: do średnich ligi dodawana jest średnia reszt z ostatnich meczów ważona z połowicznym czasem `poziom_dni`
+    i ściągnięta do zera wagą `poziom_k` meczów. Zmienia sumę punktów; różnica zmienia się tylko o tyle, o ile zmienia się tempo.
 
     Opcjonalnie kw_g / kw_a (listy punktów w kwartach) i zakonczenie: z nich liczony jest profil kwart,
     rozrzut w kwarcie, oddawanie przewagi i poprawka na dogrywki.
@@ -456,6 +469,14 @@ def dopasuj_kosz(mecze: pd.DataFrame, dzien: str, polowiczny: float, grzbiet: fl
                     np.bincount(ig, w, n) + np.bincount(ia, w, n), idx)
     if "minuty" in m:
         sila.minuty = float(m["minuty"].iloc[-1])
+    wiek = (pd.Timestamp(dzien) - pd.to_datetime(m["data"])).dt.days.to_numpy(dtype=float)
+    # reszty poziomu ligi: skuteczność obu drużyn razem (na posiadanie) i tempo, mecz po meczu
+    sila.reszty_poziomu = (wiek, (y[:G] + y[G:]) - (X[:G] @ beta + X[G:] @ beta), m["tempo48"].to_numpy(dtype=float) - Xt @ bt)
+    if poziom_dni > 0:
+        sila.poziom = (przesuniecie_poziomu(wiek, sila.reszty_poziomu[1], poziom_dni, poziom_k) / 2.0,
+                       przesuniecie_poziomu(wiek, sila.reszty_poziomu[2], poziom_dni, poziom_k))
+        sila.mu_eff += sila.poziom[0]
+        sila.mu_tempo += sila.poziom[1]
     if poprawki and len(m):
         reszta = (m["pkt_g"].to_numpy(dtype=float) - m["pkt_a"].to_numpy(dtype=float)) - (X[:G] @ beta - X[G:] @ beta) * pos
         _ucz_poprawki(sila, m, reszta, tuple(poprawki), kara_poprawek)

@@ -102,7 +102,8 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
     data_meczu = data_meczu or date.today().isoformat()
     info["data"] = data_meczu
     if dysc == "koszykowka":
-        sila = dopasuj_kosz(df, jutro, par["polowiczny_czas_dni"], par["grzbiet"], **popr)
+        sila = dopasuj_kosz(df, jutro, par["polowiczny_czas_dni"], par["grzbiet"], **popr,
+                            poziom_dni=par.get("poziom_dni", 0.0), poziom_k=par.get("poziom_k", 100.0))
     else:
         sila = dopasuj_poisson(df, jutro, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej",
                                waga_strzalow=par.get("waga_strzalow", 0.0), **popr,
