@@ -700,8 +700,23 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
   - od maja 2026 w ligach pada o 0,15-0,25 gola na mecz więcej, niż model zapowiada (w listopadzie 0,03-0,09).
     Doganianie poziomu ligi, takie jak w NBA, pomogłoby w 2026/27, ale na zakończonych sezonach 2024/25-2025/26
     nie poprawiało prognoz (t = 2,5-2,7 przy pogorszeniu straty), więc nie jest wprowadzone.
-- Hokej: sumy goli też są zbyt rozstrzelone (NHL: 0,41 ± 0,12), ale ściąganie nie było tam jeszcze sprawdzane
-  pełnym testem i jest wyłączone.
+- **Hokej: ściąganie sumy goli włączone** (`sciaganie_sumy = 0.6` w `[model.hokej]`, od 5 grudnia 2026).
+  Sumy goli były zbyt rozstrzelone tak jak w piłce (nachylenie wynik do prognozy 0,54 w 2024/25, 0,67 w 2025/26,
+  0,52 w 2026/27; po poprawce 0,85 / 1,06 / 0,83). Ustawienie 0,6 wybrane na 2024/25. Pełny test kroczący
+  dziewięciu lig (15 238 meczów), strata logarytmiczna przed → po i t zysku liczone mecz po meczu:
+
+    | | 2024/25 | 2025/26 | 2026/27 |
+    |---|---|---|---|
+    | suma goli (60 min) | 0,6339 → 0,6320 (t +3,2) | 0,6363 → 0,6357 (t +1,0) | 0,6377 → 0,6362 (t +1,6) |
+    | suma z dogrywką | 0,6179 → 0,6160 (t +3,4) | 0,6168 → 0,6161 (t +1,1) | 0,6180 → 0,6169 (t +1,3) |
+    | suma drużyny | 0,5997 → 0,5986 (t +4,0) | 0,6015 → 0,6009 (t +2,1) | 0,6083 → 0,6075 (t +1,9) |
+    | sumy tercji | 0,5580 → 0,5570 (t +3,5) | 0,5561 → 0,5561 (t -0,1) | 0,5520 → 0,5518 (t +0,4) |
+
+  **Zysk jest mały** (trzy razy mniejszy niż w piłce) i pewny tylko na 2024/25 oraz na dwóch sezonach razem
+  (t od +2,4 do +4,3); w 2025/26 i 2026/27 osobno kierunek ten sam, ale poniżej progu. Najwięcej zyskują AHL i NHL,
+  w Liidze, QMJHL i PWHL zysku nie widać. Zwycięzca, 1X2 i handicapy bez zmian (|t| < 2). Typy bramkowe
+  z zapowiadaną szansą 60-90% wchodziły o 0,3-0,4 pp rzadziej, teraz o 0,1-0,2 pp częściej. Błąd średniej sumy
+  się nie zmienia: „powyżej 4,5" nadal wchodzi o ok. 1 pp częściej, „powyżej 6,5" o ok. 1 pp rzadziej, niż mówi procent.
 
 ## Co pobiera się samo, co ręcznie, czego nie ma
 

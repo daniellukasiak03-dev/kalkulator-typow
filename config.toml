@@ -121,6 +121,7 @@ remis_bez_00 = true           # poprawka na remisy podnosi 1:1, 2:2 itd., ale ni
 polowiczny_czas_dni = 200
 k_prior = 30.0
 waga_strzalow = 0.0           # strzały w NHL nie poprawiły prognoz na sezonie 2024/25
+sciaganie_sumy = 0.6          # odchylenie sumy goli meczu od średniej ligi liczy się w 60% (1 = bez ściągania)
 poprawki = ["b2b"]            # czynniki zmieniające procenty: b2b = mecz dzień po dniu
 kara_poprawek = 300           # ściąganie poprawek do zera (liczba „meczów bez efektu")
 
