@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from aplikacja import obliczenia, tabela_zdjecie, zrzut
+from aplikacja import mecze_zdjecie, obliczenia, tabela_zdjecie, zrzut
 from dane import baza, reczne
 from dziennik import archiwum, wpisy
 
@@ -219,9 +219,8 @@ async def kursy_ze_zrzutu(request: Request, liga: str, gosp: str, gosc: str, dat
     return obliczenia.propozycje_kursow(liga, gosp, gosc, _data(data), neutralny, tekst[:20000])
 
 
-@app.post("/api/tabela-ze-zdjecia")
-async def tabela_ze_zdjecia(request: Request):
-    """Wiersze tabeli piłkarskiej z obrazu (treść żądania = plik) albo z tekstu ({"tekst": ...}). Niczego nie zapisuje."""
+async def _tekst_z_zadania(request: Request, czego: str) -> str:
+    """Tekst z obrazu (treść żądania = plik) albo z JSON-u {"tekst": ...}."""
     tresc = await request.body()
     if request.headers.get("content-type", "").startswith("application/json"):
         import json
@@ -230,13 +229,28 @@ async def tabela_ze_zdjecia(request: Request):
         except (ValueError, AttributeError):
             tekst = ""
         if not tekst.strip():
-            raise obliczenia.Blad("Wklej tekst tabeli.")
-    else:
-        try:
-            tekst = zrzut.odczytaj(tresc, baza.konfiguracja())
-        except (zrzut.BrakTesseracta, ValueError) as e:
-            raise obliczenia.Blad(str(e)) from None
-    return {**tabela_zdjecie.parsuj(tekst[:20000]), "tekst": tekst[:20000]}
+            raise obliczenia.Blad(f"Wklej tekst {czego}.")
+        return tekst[:40000]
+    try:
+        return zrzut.odczytaj(tresc, baza.konfiguracja())[:40000]
+    except (zrzut.BrakTesseracta, ValueError) as e:
+        raise obliczenia.Blad(str(e)) from None
+
+
+@app.post("/api/tabela-ze-zdjecia")
+async def tabela_ze_zdjecia(request: Request):
+    """Wiersze tabeli piłkarskiej z obrazu albo z tekstu. Niczego nie zapisuje."""
+    tekst = await _tekst_z_zadania(request, "tabeli")
+    return {**tabela_zdjecie.parsuj(tekst), "tekst": tekst}
+
+
+@app.post("/api/mecze-ze-zdjecia")
+async def mecze_ze_zdjecia(request: Request, rodzaj: str, dyscyplina: str):
+    """Wyniki albo terminarz (rodzaj) z obrazu albo z tekstu, jako wiersze CSV do formularza ligi. Niczego nie zapisuje."""
+    if rodzaj not in ("wyniki", "terminarz") or dyscyplina not in ("pilka", "hokej", "koszykowka"):
+        raise obliczenia.Blad("Nieznany rodzaj danych albo dyscyplina.")
+    tekst = await _tekst_z_zadania(request, "wyników" if rodzaj == "wyniki" else "terminarza")
+    return {**mecze_zdjecie.parsuj(tekst, rodzaj, dyscyplina), "tekst": tekst}
 
 
 @app.post("/api/reczne/usun")

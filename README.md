@@ -326,7 +326,30 @@ i wypełnia pole tabeli. **Niczego nie zapisuje**: liga powstaje dopiero po „Z
   Nazwy: z samym angielskim 4 z 6 źle; z polskim 10 z 12 dobrze (zostało „Orzet", „tysica" zamiast „Łysica"
   i „Il" zamiast „II"). **Na prawdziwych zdjęciach z telefonu nie było sprawdzane**; krzywe, nieostre
   albo ciemne zdjęcie da gorszy odczyt. Zrzut ekranu jest dużo pewniejszy niż zdjęcie monitora.
-- Wyników i terminarza ze zdjęcia aplikacja nie czyta.
+
+### Wyniki i terminarz ze zdjęcia
+
+Pod polami „Rozegrane mecze" i „Terminarz" jest rozwijana część „Odczytaj … ze zdjęcia albo z tekstu skopiowanego
+ze strony". Działa we wszystkich trzech dyscyplinach. Odczyt **dopisuje wiersze do pola** (bez powtórek) i niczego
+nie zapisuje; kolejne zdjęcia, np. następne kolejki, odczytuje się po jednym.
+
+- **Mecz musi być w jednym wierszu**: „28.11.2026 Unia - Orzeł 2:1 (1:0)", „Unia 2:1 Orzeł", w terminarzu
+  „12.12.2026 18:30 Orzeł - Unia". Układu, w którym drużyny stoją jedna pod drugą, aplikacja nie rozumie.
+- **Data** w wierszu meczu albo w osobnym wierszu nad meczami (nagłówek kolejki): `28.11.2026`, `2026-11-28`,
+  `28 listopada 2026`. Przy dacie bez roku dopisywany jest rok, w którym dzień wypada najbliżej dzisiejszego,
+  i strona to zaznacza. Mecz bez żadnej daty nad sobą wraca jako nieodczytany.
+- **Piłka**: wynik w nawiasie to wynik do przerwy. **Hokej**: „pd.", „po dogr.", „OT" to dogrywka, „k.", „po karnych",
+  „SO" to karne. **Koszykówka**: cztery lub więcej wyników w nawiasie to kwarty (przyjęte tylko, gdy sumują się
+  do wyniku); mecz z dogrywką bez kwart dostaje oznaczenie OT i puste `po4`, które trzeba dopisać.
+- **Nazwy drużyn** to najsłabsze miejsce: literówka odczytu tworzy osobną drużynę. Po każdym odczycie strona wypisuje
+  drużyny z liczbą meczów i liczbę drużyn w całym polu: **porównaj ją z liczbą drużyn w lidze**. Nazwę odczytaną
+  rzadziej aplikacja zamienia na bardzo podobną odczytaną częściej (i mówi o tym); podobnych nazw o tej samej
+  liczbie wystąpień nie łączy, tylko je wskazuje. Końcowe „Il" poprawia na „II".
+- Wiersz, w którym odczyt zgubił dwukropek wyniku („21" zamiast „2:1"), wraca jako nieodczytany.
+  Wyniku przekręconego na inny poprawny wynik (np. 3:1 zamiast 8:1) nic nie wykryje.
+- Sprawdzone na trzech obrazach wygenerowanych (18 meczów): 17 wierszy odczytanych z dobrymi wynikami, datami
+  i godzinami, 1 odrzucony (zgubiony dwukropek), 2 nazwy z 36 z literówką (obie wskazane jako podobne).
+  **Na prawdziwych zdjęciach z telefonu ani na zrzutach konkretnych stron nie było sprawdzane.**
 
 ## Liga bez źródeł: start z tabeli
 
@@ -562,7 +585,7 @@ w hokeju, statystyki live, linie na zawodników.
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), ściąganie prognozy do linii bukmachera,
-czytanie wyników i terminarza ze zdjęcia, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+odczyt meczów zapisanych w dwóch wierszach (drużyna pod drużyną), liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 

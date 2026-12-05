@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from aplikacja.mecze_zdjecie import _nazwa
+
 _LICZBA = re.compile(r"^[+\-]?\d+$")
 _GOLE = re.compile(r"^(\d+)[:\-](\d+)$")
 
@@ -23,7 +25,7 @@ def _wiersz(linia: str) -> dict | None | str:
     ogon = []
     while slowa and (_LICZBA.match(slowa[-1]) or _GOLE.match(slowa[-1])):
         ogon.insert(0, slowa.pop())
-    nazwa = " ".join(slowa).strip(" .,;:-")
+    nazwa = _nazwa(" ".join(slowa))
     if len(ogon) < 4:
         return None if not re.search(r"\d", linia) else linia if re.search(r"[^\W\d_]{2}", linia) and len(ogon) >= 2 else None
     if not re.search(r"[^\W\d_]{2}", nazwa):

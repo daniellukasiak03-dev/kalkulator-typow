@@ -693,7 +693,15 @@ async function widokTabele(nr, parametry) {
   }
   const pole = (nazwa, opis) => `<label style="margin-top:10px">${opis}
       <textarea name="${nazwa}" rows="5" style="width:100%;font-family:monospace;font-size:.8rem" spellcheck="false" autocomplete="off"></textarea></label>
-      <input type="file" data-do="${nazwa}" accept=".csv,.txt,text/plain" aria-label="Wczytaj z pliku: ${nazwa}">`;
+      <input type="file" data-do="${nazwa}" accept=".csv,.txt,text/plain" aria-label="Wczytaj z pliku: ${nazwa}">` + (nazwa === "tabela" ? "" : `
+      <details style="margin-top:6px"><summary class="male">Odczytaj ${nazwa} ze zdjęcia albo z tekstu skopiowanego ze strony</summary>
+        <div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-top:6px">
+          <label>Zdjęcie albo zrzut ekranu<input type="file" accept="image/*" data-mzdjecie="${nazwa}"></label>
+          <label style="flex:1 1 200px">albo tekst<textarea data-mtekst="${nazwa}" rows="1" style="width:100%" autocomplete="off"></textarea></label>
+          <button type="button" class="drugi" data-mczytaj="${nazwa}">Odczytaj</button></div>
+        <p class="cicho male">Każdy mecz w jednym wierszu, np. ${nazwa === "wyniki" ? "„28.11.2026 Unia - Orzeł 2:1 (1:0)” albo „Unia 2:1 Orzeł”" : "„12.12.2026 18:30 Orzeł - Unia”"}; data może stać w osobnym wierszu nad meczami.
+          Odczyt dopisuje wiersze do pola wyżej i niczego nie zapisuje. Kolejne zdjęcia (następne kolejki) odczytuj po jednym.</p>
+        <div data-mwynik="${nazwa}" class="male" style="white-space:pre-wrap"></div></details>`);
   h += `<details class="karta" id="nowa-liga"><summary>Załóż nową ligę</summary>
       <form id="f-liga"><div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-top:8px">
         <label>Nazwa ligi<input name="liga" required autocomplete="off" placeholder="np. IV liga, grupa 2"></label>
@@ -764,6 +772,32 @@ async function widokTabele(nr, parametry) {
     } else uwagi.push("Odczytaj jeszcze drugą tabelę: pole tabeli wypełnię, gdy będą obie.");
     el.textContent = uwagi.join("\n");
   };
+  fl.querySelectorAll("[data-mczytaj]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.mczytaj, wyb = fl.querySelector(`[data-mzdjecie="${k}"]`), wkl = fl.querySelector(`[data-mtekst="${k}"]`), el = fl.querySelector(`[data-mwynik="${k}"]`);
+    const plik = wyb.files[0], tekst = wkl.value;
+    if (!plik && !tekst.trim()) { el.textContent = "Wybierz zdjęcie albo wklej tekst."; return; }
+    b.disabled = true; el.textContent = "Czytam…";
+    try {
+      const odp = await fetch(`/api/mecze-ze-zdjecia?${new URLSearchParams({ rodzaj: k, dyscyplina: fl.dyscyplina.value })}`,
+        tekst.trim() ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tekst }) }
+        : { method: "POST", headers: { "Content-Type": plik.type || "application/octet-stream" }, body: plik });
+      const j = await odp.json();
+      if (!odp.ok) throw new Error(j.blad || `Błąd serwera (${odp.status})`);
+      if (j.wiersze) {
+        const jest = fl[k].value.trim(), nowe = j.csv.split("\n").slice(1);
+        if (jest && jest.split("\n")[0].trim() === j.naglowek) { const mam = new Set(jest.split("\n")); fl[k].value = jest + "\n" + nowe.filter(x => !mam.has(x)).join("\n"); }
+        else if (!jest || confirm("Pole ma już dane w innym układzie kolumn. Zastąpić je odczytem?")) fl[k].value = j.csv;
+        wyb.value = ""; wkl.value = "";
+      }
+      const dr = Object.entries(j.druzyny);
+      el.textContent = [`Odczytane mecze: ${j.wiersze}.` + (dr.length ? ` Drużyny w tym odczycie (${dr.length}): ${dr.map(([n, ile]) => `${n} (${ile})`).join(", ")}. Sprawdź, czy liczba drużyn się zgadza: literówka w nazwie tworzy osobną drużynę.` : ""),
+        (() => { const w = fl[k].value.trim().split("\n").slice(1).map(x => x.split(";")).filter(x => x.length > 3), i = k === "terminarz" ? 2 : 1;
+          return w.length ? `W całym polu po tym odczycie: meczów ${w.length}, drużyn ${new Set(w.flatMap(x => [x[i], x[i + 1]])).size}.` : ""; })(),
+        ...j.uwagi, j.nieodczytane.length ? "Wiersze, których nie umiem odczytać (dopisz je ręcznie):\n" + j.nieodczytane.map(x => `   ${x}`).join("\n") : "",
+        j.wiersze ? "Porównaj każdy wiersz w polu z oryginałem: odczyt bywa błędny." : `Surowy odczyt:\n${j.tekst.trim() || "(pusty)"}`].filter(Boolean).join("\n");
+    } catch (err) { el.textContent = err.message; }
+    b.disabled = false;
+  });
   fl.querySelectorAll("[data-czytaj]").forEach(b => b.onclick = async () => {
     const k = b.dataset.czytaj, plik = fl.querySelector(`[data-zdjecie="${k}"]`).files[0], tekst = fl.querySelector(`[data-tekst="${k}"]`).value, el = document.getElementById("zdjecie-wynik");
     if (!plik && !tekst.trim()) { el.textContent = "Wybierz zdjęcie tabeli albo wklej jej tekst."; return; }
