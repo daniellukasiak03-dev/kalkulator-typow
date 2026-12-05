@@ -128,7 +128,12 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
             grane = pd.concat([wszystkie[["data", "gospodarz", "gosc"]], plan[["data", "gospodarz", "gosc"]]])
             b2b = float(gral_wczoraj(grane, gosc, data_meczu)) - float(gral_wczoraj(grane, gosp, data_meczu))
     p = sila.prognoza(gosp, gosc, neutralny, b2b=b2b)
-    info["braki"] = {d: reczne.braki_druzyny(con, liga, d) for d in (gosp, gosc)}
+    if dysc == "koszykowka" and any(sila.poziom):
+        pkt = 2 * sila.poziom[0] * p.tempo + sila.poziom[1] * (p.eff_g + p.eff_a)
+        ostrz.append(f"Poziom ligi: suma punktów jest przesunięta o {pkt:+.1f} pkt".replace(".", ",") +
+                     f", bo w ostatnich tygodniach liga zdobywa {'mniej' if pkt < 0 else 'więcej'} punktów, niż wynika "
+                     "z ocen drużyn. To już jest wliczone w procenty; różnicy punktów nie zmienia.")
+    info["braki"] ={d: reczne.braki_druzyny(con, liga, d) for d in (gosp, gosc)}
     info["braki_wliczone"] = False
     if dysc == "koszykowka" and set(poprawki) & set(online.CECHY):
         sezon = df["sezon"].max()

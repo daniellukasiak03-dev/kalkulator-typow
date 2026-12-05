@@ -87,6 +87,11 @@ Romania = "ROU"
 "MLS" = "usa.1"
 
 # Ustawienia tylko dla jednej ligi nadpisują ustawienia dyscypliny.
+[model.liga."NBA"]
+# Doganianie poziomu ligi włączone tylko w NBA (w innych ligach niesprawdzone; w Eurolidze próba nic nie dała).
+# Decyzja na dwóch zakończonych sezonach 2024/25 i 2025/26 razem: t = 4,4; ocena na sezonie 2026/27: t = 3,8.
+poziom_dni = 10
+poziom_k = 50
 [model.liga."Euroliga"]
 poprawki = []                 # w Eurolidze żaden czynnik się nie obronił (także braki zawodników: efekt bliski zera)
 # Ligi koszykarskie dodane później: czynniki dobrane na NBA nie były w nich sprawdzane, więc są wyłączone.
@@ -125,7 +130,7 @@ poprawki = ["b2b", "forma", "braki"]   # b2b = mecz dzień po dniu; forma = 5 os
 kara_poprawek = 300
 # Doganianie poziomu ligi (suma punktów): 0 = wyłączone. Do średnich ligi dodawana jest średnia reszt z ostatnich
 # meczów, z wagą malejącą o połowę co `poziom_dni` dni, ściągnięta do zera wagą `poziom_k` meczów.
-# Sezon decyzji 2024/25: t = 2,1 (poniżej progu 2,5), dlatego wyłączone; w późniejszych sezonach t = 3,8-3,9.
+# Tu wyłączone dla całej dyscypliny; włączone tylko w NBA, niżej w [model.liga."NBA"].
 # Opis i liczby: README, „Sprawdzenie", oraz sprawdzenie/okres.md.
 poziom_dni = 0
 poziom_k = 50

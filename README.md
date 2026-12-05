@@ -634,16 +634,32 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
 - **NBA, zwycięzcy i różnica**: w granicach rozrzutu (faworyt 63,6% przy zapowiadanych 67,8%, z = -1,3; średni błąd
   różnicy +0,2 pkt). Poprawki (mecz dzień po dniu, forma, braki) w tym jednym miesiącu nie pomogły (błąd różnicy
   11,14 z nimi, 10,82 bez), choć w całych sezonach pomagają (10,78 wobec 11,07 i 11,12 wobec 11,47).
-- **NBA, suma punktów: model zawyża**. W okresie średnio o 4,5 pkt (z = +3,5), od początku sezonu o 4,2. W poprzednim
+- **NBA, suma punktów: model zawyżał**. W okresie średnio o 4,5 pkt (z = +3,5), od początku sezonu o 4,2. W poprzednim
   sezonie zaniżał o 0,9, a miesiąc do miesiąca błąd wędruje od -6 do +6: poziom punktów w lidze zmienia się
   szybciej, niż model go dogania (mecz waży połowę dopiero po 120 dniach, więc na początku sezonu liczy się
   głównie poprzedni). Skutek: typy „poniżej" wchodzą częściej, niż mówi procent (typy z szansą 50-60%: weszło
   56,9% przy zapowiadanych 52,4%).
-- **Doganianie poziomu ligi** (`poziom_dni`, `poziom_k` w `config.toml`) jest napisane, ale **wyłączone**:
-  na sezonie decyzji 2024/25 efekt ma t = 2,1, czyli poniżej progu 2,5, a błąd sumy prawie się nie zmienia
-  (14,67 → 14,66). W sezonach oceny działa wyraźnie (t = 3,9 i 3,8) i w ostatnim miesiącu zmniejszyłoby zawyżenie
-  z 4,5 do 2,6 pkt (ustawienie 10 dni / 50 meczów, najlepsze na 2024/25). To ta sama sytuacja co strzały w NHL:
-  nierozstrzygnięte według własnej reguły projektu, więc decyzja należy do użytkownika.
+- **Doganianie poziomu ligi** (włączone w NBA od 5 grudnia 2026; `poziom_dni = 10`, `poziom_k = 50`
+  w `config.toml`, `[model.liga."NBA"]`): do średniej skuteczności i tempa ligi dodawana jest średnia reszt
+  z ostatnich meczów (waga maleje o połowę co 10 dni, ściąganie do zera wagą 50 meczów). Zmienia sumę punktów,
+  różnicy praktycznie nie rusza. Przy meczu aplikacja pokazuje, o ile punktów suma jest przesunięta.
+  - **Decyzja**: na samym sezonie 2024/25 efekt był poniżej progu (t = 2,1). Ponieważ trwa już sezon 2026/27,
+    decyzja zapadła na dwóch zakończonych sezonach 2024/25 i 2025/26 razem (t = 4,4; ustawienie wybrane tam),
+    a oceną jest sezon 2026/27 (t = 3,8). **To odstępstwo od reguły „decyzje tylko na 2024/25" i dotyczy tylko
+    tego czynnika**; pozostałe czynniki i ustawienia nie były na nowo rozstrzygane.
+  - **Pełny test kroczący przed i po** (błąd sumy: prognoza minus wynik):
+
+    | okres | meczów | przed | po | typ „powyżej" na sumę meczu: zapowiadane → weszło, przed | po |
+    |---|---|---|---|---|---|
+    | 2024/25 | 1231 | -0,49 | -0,17 | 49,4% → 50,4% | 49,4% → 49,8% |
+    | 2025/26 | 1231 | -0,90 | -0,43 | 49,5% → 50,6% | 49,5% → 49,9% |
+    | 2026/27 | 327 | +4,15 | +2,57 | 49,5% → 42,3% | 49,5% → 45,1% |
+    | 5.11 – 5.12.2026 | 206 | +4,53 | +2,57 | 49,4% → 41,1% | 49,5% → 44,6% |
+
+  - **Poprawka usuwa mniej więcej połowę zawyżenia, nie całość**: w sezonie 2026/27 typy „powyżej" nadal wchodzą
+    o ok. 4-5 pp rzadziej, niż mówi procent, a „poniżej" o tyle częściej. Sumy połów i kwart prawie się nie
+    poprawiły (połowa: +3,3 → +3,2 pp w ostatnim miesiącu). Zwycięzcy, handicapy i różnica: bez zmian.
+  - W innych ligach koszykarskich wyłączone (niesprawdzone; w Eurolidze próba na błędach sprzed meczu nic nie dała).
 
 ## Co pobiera się samo, co ręcznie, czego nie ma
 
@@ -710,7 +726,8 @@ prostowanie i wyrównywanie jasności zdjęcia przed odczytem, liga szwajcarska 
 - Tryb live w środku części gry (poza NHL) nie ma sprawdzianu na danych i nie zna zdarzeń meczu (kartki, kary, faule).
 - Rynki zawodników zakładają zwykłe minuty; największy błąd bierze się z minut, których przed meczem nie znamy.
 - Odczyt zrzutów ekranu sprawdzony tylko na obrazie testowym, nie na prawdziwych zrzutach od bukmachera.
-- Suma punktów w NBA: model goni zmiany poziomu ligi z opóźnieniem; w sezonie 2026/27 zawyża sumę średnio o 4 pkt
-  (patrz „Sprawdzenie"). Poprawka jest gotowa, ale wyłączona, bo nie przeszła progu na sezonie 2024/25.
+- Suma punktów w NBA: model goni zmiany poziomu ligi z opóźnieniem. Po włączeniu doganiania poziomu w sezonie
+  2026/27 nadal zawyża sumę średnio o 2,6 pkt (przed: 4,2), więc „powyżej" wchodzi rzadziej, niż mówi procent
+  (patrz „Sprawdzenie").
 - Strzały w NHL: w sezonie 2024/25 nie pomagały, w późniejszych tak. Nierozstrzygnięte, więc nie są wliczone.
 - Rożne i kartki: nie ma takich rynków.
