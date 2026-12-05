@@ -41,9 +41,13 @@ class Symulacja:
         return self.reg_a + self.dogr_a
 
 
-def macierz_wynikow(lam_g: float, lam_a: float, mnoznik_remisow: float = 1.0) -> np.ndarray:
+def macierz_wynikow(lam_g: float, lam_a: float, mnoznik_remisow: float = 1.0, bez_00: bool = False) -> np.ndarray:
+    """`bez_00`: mnożnik remisów obejmuje 1:1, 2:2 itd., ale nie 0:0."""
     m = np.outer(_pmf(lam_g)[0], _pmf(lam_a)[0])
+    p00 = m[0, 0]
     m[np.diag_indices_from(m)] *= mnoznik_remisow
+    if bez_00:
+        m[0, 0] = p00
     return m / m.sum()
 
 
@@ -55,14 +59,14 @@ MIESZAJ_PARAMETRY = True
 def macierz_z_niepewnoscia(p: PrognozaPoisson) -> np.ndarray:
     """Macierz wyników uśredniona po niepewności oceny drużyn (szersza przy małej liczbie danych)."""
     if not MIESZAJ_PARAMETRY:
-        return macierz_wynikow(p.lam_g, p.lam_a, p.mnoznik_remisow)
+        return macierz_wynikow(p.lam_g, p.lam_a, p.mnoznik_remisow, p.remis_bez_00)
     m = np.zeros((MAKS_GOLI + 1, MAKS_GOLI + 1))
     for zg, wg in zip(_WEZLY, _WAGI_WEZLOW):
         for za, wa in zip(_WEZLY, _WAGI_WEZLOW):
             # exp(z*sd - sd^2/2): średnia lambdy zostaje bez zmian
             lg = p.lam_g * np.exp(zg * p.sd_log_g - 0.5 * p.sd_log_g ** 2)
             la = p.lam_a * np.exp(za * p.sd_log_a - 0.5 * p.sd_log_a ** 2)
-            m += wg * wa * macierz_wynikow(lg, la, p.mnoznik_remisow)
+            m += wg * wa * macierz_wynikow(lg, la, p.mnoznik_remisow, p.remis_bez_00)
     return m
 
 
@@ -92,7 +96,7 @@ def symuluj_poisson(p: PrognozaPoisson, dyscyplina: str, n: int = 20000,
         za = rng.standard_normal(LICZBA_WARIANTOW) * p.sd_log_a
         baza = m[g, a]
         for j in range(LICZBA_WARIANTOW):
-            mj = macierz_wynikow(p.lam_g * np.exp(zg[j]), p.lam_a * np.exp(za[j]), p.mnoznik_remisow)
+            mj = macierz_wynikow(p.lam_g * np.exp(zg[j]), p.lam_a * np.exp(za[j]), p.mnoznik_remisow, p.remis_bez_00)
             wagi[j] = mj[g, a] / baza
     return Symulacja(dyscyplina, okr_g, okr_a, dogr_g, dogr_a, karne, wagi)
 

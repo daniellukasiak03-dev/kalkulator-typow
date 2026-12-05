@@ -254,3 +254,27 @@ def test_poziom_ligi_dogania_sume_i_nie_rusza_roznicy():
     assert bez.poziom == (0.0, 0.0) and z.poziom[0] < -0.02
     assert 210 < suma(pz) < suma(pb) - 4 and abs(suma(pz) - 210) < abs(suma(pb) - 210)
     assert abs(pz.roznica() - pb.roznica()) < 1e-3
+
+
+def test_mnoznik_remisow_bez_00_nie_podnosi_wyniku_0_0():
+    m0, m1, m2 = macierz_wynikow(1.5, 1.2), macierz_wynikow(1.5, 1.2, 1.15), macierz_wynikow(1.5, 1.2, 1.15, bez_00=True)
+    assert m2.sum() == pytest.approx(1)
+    # 0:0 zachowuje proporcję do wyniku nieremisowego (1:0), 1:1 jest podniesione; zwykły mnożnik podnosi też 0:0
+    assert m2[0, 0] / m2[1, 0] == pytest.approx(m0[0, 0] / m0[1, 0])
+    assert m2[1, 1] / m2[1, 0] == pytest.approx(1.15 * m0[1, 1] / m0[1, 0])
+    assert m1[0, 0] / m1[1, 0] == pytest.approx(1.15 * m0[0, 0] / m0[1, 0])
+    # szansa „obie strzelą" rośnie względem zwykłego mnożnika
+    assert m2[1:, 1:].sum() > m1[1:, 1:].sum()
+
+
+def test_sciaganie_sumy_zmienia_sume_a_nie_proporcje():
+    df, _, _ = sztuczna_liga(np.random.default_rng(5))
+    a = dopasuj_poisson(df, "2026-01-01", 5000, 1.0)
+    b = dopasuj_poisson(df, "2026-01-01", 5000, 1.0, sciaganie_sumy=0.7, remis_bez_00=True)
+    for g, h in (("D0", "D1"), ("D3", "D7"), ("D10", "D2")):
+        p, q = a.prognoza(g, h), b.prognoza(g, h)
+        s0 = a.mu_g + a.mu_a
+        assert q.lam_g + q.lam_a == pytest.approx(s0 + 0.7 * (p.lam_g + p.lam_a - s0))
+        assert q.lam_g / q.lam_a == pytest.approx(p.lam_g / p.lam_a)
+        assert q.sciagniecie_sumy == pytest.approx(q.lam_g + q.lam_a - p.lam_g - p.lam_a)
+        assert q.remis_bez_00 and not p.remis_bez_00

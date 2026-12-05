@@ -78,7 +78,10 @@ def symuluj_poisson_live(p: PrognozaPoisson, dyscyplina: str, stan: StanMeczu, n
             m += wg * wa * np.outer(_pmf(lg)[0], _pmf(la)[0])
     # poprawka na remisy sprzed meczu słabnie z upływem czasu (na starcie jest taka sama jak przed meczem)
     i, j = np.indices(m.shape)
-    m[stan.wynik[0] + i == stan.wynik[1] + j] *= p.mnoznik_remisow ** r
+    remis = stan.wynik[0] + i == stan.wynik[1] + j
+    if p.remis_bez_00:
+        remis &= (stan.wynik[0] + i) > 0
+    m[remis] *= p.mnoznik_remisow ** r
     m /= m.sum()
     los = np.minimum(np.searchsorted(np.cumsum(m.ravel()), rng.random(n)), m.size - 1)
     g, a = np.divmod(los, MAKS_GOLI + 1)

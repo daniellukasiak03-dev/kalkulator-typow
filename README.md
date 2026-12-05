@@ -558,7 +558,9 @@ licz.py       szanse wszystkich typów dla jednego meczu
 - **Siła drużyn** z wyników czasu regulaminowego, z poprawką na rywali, większą wagą nowszych meczów
   i ściąganiem do średniej ligi przy małej liczbie danych. Dogrywki nie są doliczane drugi raz.
 - **Piłka i hokej**: gole z rozkładu Poissona, poprawka na remisy dopasowywana do danych ligi.
-  W piłce siła liczona z mieszanki goli i strzałów celnych.
+  W piłce siła liczona z mieszanki goli i strzałów celnych. W piłce dodatkowo (od 5 grudnia 2026):
+  poprawka na remisy podnosi 1:1, 2:2 itd., ale nie 0:0 (`remis_bez_00`), a prognozowana suma goli meczu
+  jest ściągana do średniej ligi (`sciaganie_sumy = 0.7`); uzasadnienie w „Sprawdzenie".
 - **Hokej**: osobno 60 minut, osobno dogrywka i karne (szansa w dogrywce zależy od siły drużyn tylko tyle,
   ile widać w danych).
 - **Koszykówka**: posiadania i skuteczność obu drużyn, każde posiadanie kończy się 3, 2, 1 lub 0 punktami,
@@ -661,6 +663,46 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
     poprawiły (połowa: +3,3 → +3,2 pp w ostatnim miesiącu). Zwycięzcy, handicapy i różnica: bez zmian.
   - W innych ligach koszykarskich wyłączone (niesprawdzone; w Eurolidze próba na błędach sprzed meczu nic nie dała).
 
+**Piłka nożna w ostatnim miesiącu**: `python -m sprawdzenie.okres pilka --od 2026-11-05 --do 2026-12-05`
+(wszystkie ligi piłkarskie razem, wynik w `sprawdzenie\okres_pilka.md`). Sprawdzian z 5 grudnia 2026
+(797 meczów, 30 lig):
+
+- **Sam miesiąc mieści się w zwykłym rozrzucie.** Najbardziej prawdopodobny wynik 1X2 według modelu wszedł
+  w 52,1% meczów przy zapowiadanych 49,4%; remisów było 22,7% przy zapowiadanych 25,2% (z = -1,6); suma goli
+  bez przesunięcia (-0,03). Kursy zamknięcia były dokładniejsze od modelu (strata log. 0,97 wobec 1,00), jak zawsze.
+  W pojedynczych ligach są odchylenia powyżej progu (La Liga, Serie A, Ligue 2, Szkocja), ale to po 20-40 meczów
+  na ligę i przy 30 ligach kilka takich trafia się z samego przypadku.
+- **Przy okazji wyszły dwie stałe wady typów bramkowych**, widoczne we wszystkich sezonach, także 2024/25:
+  1. Nadwyżka remisów ponad rozkład Poissona to wyniki 1:1 i 2:2 (o 8% i 21% częstsze, z = +3,9 i +6,4
+     w sezonach 2024/25-2025/26), a nie 0:0 (o 3% rzadsze). Model mnożył całą przekątną, więc zawyżał 0:0,
+     a przez to zaniżał „obie strzelą" i „powyżej 1,5".
+  2. Prognozowane sumy goli były zbyt rozstrzelone: gdy model zapowiadał o 1 gola więcej niż średnia ligi,
+     naprawdę padało o 0,67 gola więcej (±0,02; w każdym sezonie podobnie).
+- **Poprawki** (`[model.pilka]` w `config.toml`): `remis_bez_00 = true` i `sciaganie_sumy = 0.7`. Pełny test
+  kroczący przed i po, strata logarytmiczna (mniej = lepiej) i różnica „weszło minus zapowiadane":
+
+    | | 2024/25 | 2025/26 | 2026/27 |
+    |---|---|---|---|
+    | typy na sumę goli, strata przed → po | 0,6111 → 0,6078 | 0,6094 → 0,6062 | 0,6100 → 0,6072 |
+    | obie strzelą, strata przed → po | 0,6914 → 0,6880 | 0,6889 → 0,6858 | 0,6896 → 0,6864 |
+    | suma drużyny, strata przed → po | 0,5980 → 0,5960 | 0,5977 → 0,5957 | 0,5939 → 0,5922 |
+    | 1X2, strata przed → po | 0,5940 → 0,5938 | 0,5943 → 0,5942 | 0,5922 → 0,5922 |
+    | „obie strzelą": różnica przed → po | +3,8 → +2,7 pp | +3,6 → +2,7 pp | +4,8 → +4,1 pp |
+    | „powyżej 1,5": różnica przed → po | +1,9 → +0,6 pp | +2,1 → +1,1 pp | +3,9 → +3,0 pp |
+    | „powyżej 2,5": różnica przed → po | +2,1 → +1,6 pp | +2,5 → +2,2 pp | +4,7 → +4,5 pp |
+
+  Zysk liczony mecz po meczu: t = +9,6 (suma), +8,9 (obie strzelą), +10,5 (suma drużyny) w sezonach 2024/25-2025/26
+  i +4,9 / +5,4 / +5,4 w 2026/27. Ustawienie 0,7 wybrane na 2024/25 (tam najlepsze było 0,5-0,7, różnice małe).
+  Typy 1X2 i handicapy praktycznie bez zmian. Żadna grupa typów się nie pogorszyła.
+- **Co zostało, uczciwie**: typy bramkowe nadal wchodzą częściej, niż mówi procent. „Obie strzelą" o ok. 2,7 pp
+  (w sezonie 2026/27 o 4,1), „powyżej 2,5" o ok. 2 pp (2026/27: 4,5). Dwie przyczyny:
+  - gole obu drużyn w meczu nie są niezależne (za dużo 2:1 i 1:2, za mało 0:1, 2:0, 0:2), czego model nie opisuje;
+  - od maja 2026 w ligach pada o 0,15-0,25 gola na mecz więcej, niż model zapowiada (w listopadzie 0,03-0,09).
+    Doganianie poziomu ligi, takie jak w NBA, pomogłoby w 2026/27, ale na zakończonych sezonach 2024/25-2025/26
+    nie poprawiało prognoz (t = 2,5-2,7 przy pogorszeniu straty), więc nie jest wprowadzone.
+- Hokej: sumy goli też są zbyt rozstrzelone (NHL: 0,41 ± 0,12), ale ściąganie nie było tam jeszcze sprawdzane
+  pełnym testem i jest wyłączone.
+
 ## Co pobiera się samo, co ręcznie, czego nie ma
 
 **Samo:**
@@ -729,5 +771,8 @@ prostowanie i wyrównywanie jasności zdjęcia przed odczytem, liga szwajcarska 
 - Suma punktów w NBA: model goni zmiany poziomu ligi z opóźnieniem. Po włączeniu doganiania poziomu w sezonie
   2026/27 nadal zawyża sumę średnio o 2,6 pkt (przed: 4,2), więc „powyżej" wchodzi rzadziej, niż mówi procent
   (patrz „Sprawdzenie").
+- Piłka, typy bramkowe: „obie strzelą", „powyżej 1,5 / 2,5" i „drużyna strzeli" wchodzą o 1-3 pp częściej,
+  niż mówi procent (w sezonie 2026/27 o 3-4,5 pp), a „poniżej" i „nie strzelą obie" o tyle rzadziej.
+  Handicap -1,5 wchodzi o 1-1,7 pp rzadziej. Poprawki z grudnia 2026 zmniejszyły to, nie usunęły (patrz „Sprawdzenie").
 - Strzały w NHL: w sezonie 2024/25 nie pomagały, w późniejszych tak. Nierozstrzygnięte, więc nie są wliczone.
 - Rożne i kartki: nie ma takich rynków.

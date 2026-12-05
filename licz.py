@@ -107,6 +107,7 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
     else:
         sila = dopasuj_poisson(df, jutro, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej",
                                waga_strzalow=par.get("waga_strzalow", 0.0), **popr,
+                               sciaganie_sumy=par.get("sciaganie_sumy", 1.0), remis_bez_00=par.get("remis_bez_00", False),
                                **(dict(start=start[0], start_dzien=start[1]) if start else {}))
     ostrz = []
     ostatnia = max([d for d in (wszystkie["data"].max() if len(wszystkie) else None, start[1] if start else None) if d])
@@ -133,6 +134,10 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
         ostrz.append(f"Poziom ligi: suma punktów jest przesunięta o {pkt:+.1f} pkt".replace(".", ",") +
                      f", bo w ostatnich tygodniach liga zdobywa {'mniej' if pkt < 0 else 'więcej'} punktów, niż wynika "
                      "z ocen drużyn. To już jest wliczone w procenty; różnicy punktów nie zmienia.")
+    if dysc != "koszykowka" and abs(p.sciagniecie_sumy) >= 0.15:
+        ostrz.append(f"Suma goli: prognoza jest ściągnięta do średniej ligi o {p.sciagniecie_sumy:+.2f} gola".replace(".", ",") +
+                     ", bo mecze drużyn z bardzo wysoką lub bardzo niską sumą goli kończą się zwykle bliżej średniej, "
+                     "niż wynika z samych ocen. To już jest wliczone w procenty; proporcji sił nie zmienia.")
     info["braki"] ={d: reczne.braki_druzyny(con, liga, d) for d in (gosp, gosc)}
     info["braki_wliczone"] = False
     if dysc == "koszykowka" and set(poprawki) & set(online.CECHY):

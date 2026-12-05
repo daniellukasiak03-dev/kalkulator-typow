@@ -2,6 +2,7 @@
 
     python -m sprawdzenie.okres NBA NHL                    (ostatnie 30 dni z danych testu kroczącego)
     python -m sprawdzenie.okres NBA NHL --od 2026-11-05 --do 2026-12-05
+    python -m sprawdzenie.okres pilka --od 2026-11-05 --do 2026-12-05     (wszystkie ligi piłkarskie razem; wynik: okres_pilka.md)
 
 Czyta dane/prognozy_mecze.csv i dane/prognozy_typy.csv, czyli wynik `python -m sprawdzenie.test_kroczacy`
 (każdy mecz policzony wyłącznie z meczów sprzed jego dnia). Najpierw uruchom tamten test dla tych lig.
@@ -112,21 +113,97 @@ def raport_ligi(liga: str, m: pd.DataFrame, t: pd.DataFrame, od: str, do: str) -
     return "\n".join(linie)
 
 
+def _pilka_mecze(m: pd.DataFrame) -> dict:
+    """Miary 1X2 i goli dla piłki. „Typ modelu" to najbardziej prawdopodobny z trzech wyników."""
+    P = m[["p1", "px", "p2"]].to_numpy(dtype=float)
+    P = P / P.sum(axis=1, keepdims=True)
+    wynik = np.where(m["real_g"] > m["real_a"], 0, np.where(m["real_g"] == m["real_a"], 1, 2))
+    n = len(m)
+    naj = P.max(axis=1)
+    traf = (P.argmax(axis=1) == wynik).astype(float)
+    bs = (m["prog_g"] + m["prog_a"]) - (m["real_g"] + m["real_a"])
+    br = (m["prog_g"] - m["prog_a"]) - (m["real_g"] - m["real_a"])
+    w = {"mecze": n, "typ modelu wszedł": traf.mean(), "model zapowiadał": naj.mean(),
+         "z typu": (traf.sum() - naj.sum()) / np.sqrt((naj * (1 - naj)).sum()),
+         "strata log. 1X2": float(-np.log(np.clip(P[np.arange(n), wynik], 1e-9, 1)).mean())}
+    for i, nazwa in enumerate(("1", "X", "2")):
+        p = P[:, i]
+        w[f"{nazwa}: zapowiadane"], w[f"{nazwa}: było"] = p.mean(), (wynik == i).mean()
+        w[f"z {nazwa}"] = ((wynik == i).sum() - p.sum()) / np.sqrt((p * (1 - p)).sum())
+    w.update({"gole: prognoza - wynik": bs.mean(), "z goli": bs.mean() / (bs.std(ddof=1) / np.sqrt(n)), "gole: błąd bezwzgl.": bs.abs().mean(),
+              "różnica: prognoza - wynik": br.mean(), "z różnicy": br.mean() / (br.std(ddof=1) / np.sqrt(n))})
+    return w
+
+
+def _kody(t: pd.DataFrame, kody: tuple) -> pd.DataFrame:
+    """Kalibracja wybranych typów: średnia szansa wg modelu i częstość wejścia."""
+    g = t[t["kod"].isin(kody)].groupby("kod").agg(typow=("p", "size"), prognoza=("p", "mean"), weszlo=("trafiony", "mean"),
+                                                  war=("p", lambda p: float((p * (1 - p)).sum())))
+    g["roznica_pp"] = (g["weszlo"] - g["prognoza"]) * 100
+    g["z"] = (g["weszlo"] - g["prognoza"]) * g["typow"] / np.sqrt(g["war"])
+    return g.drop(columns="war").reindex([k for k in kody if k in g.index])
+
+
+KODY_PILKI = ("reg:1", "reg:X", "reg:2", "reg:suma>1.5", "reg:suma>2.5", "reg:suma>3.5", "reg:obie_tak", "reg:hcp1(-1.5)", "reg:hcp2(-1.5)",
+              "reg:suma1>1.5", "reg:suma2>1.5", "1p:suma>0.5", "1p:suma>1.5", "2p:suma>1.5", "1p:1", "1p:X", "1p:2", "2p:1", "2p:X", "2p:2")
+
+
+def raport_pilki(m: pd.DataFrame, t: pd.DataFrame, od: str, do: str) -> str:
+    from sprawdzenie.raport import _kursy_1x2
+    w = (m["data"] >= od) & (m["data"] <= do)
+    rok = lambda d, ile: f"{int(d[:4]) - ile}{d[4:]}"
+    okresy = {f"okres {od} – {do}": w,
+              "90 dni przed okresem": (m["data"] < od) & (m["data"] >= str(date.fromisoformat(od) - timedelta(days=90))),
+              "rok przed okresem": (m["data"] < od) & (m["data"] >= rok(od, 1)),
+              "te same dni rok wcześniej": (m["data"] >= rok(od, 1)) & (m["data"] <= rok(do, 1))}
+    kol = pd.DataFrame({k: _pilka_mecze(m[v]) for k, v in okresy.items() if v.sum() >= 20}).T
+    kol["mecze"] = kol["mecze"].astype(int)
+    proc = {c: ".1%" for c in kol.columns if "zapowiad" in c or "było" in c or "wszedł" in c}
+    fmt = {**proc, **{c: "+.2f" for c in kol.columns if c.startswith("z ") or "prognoza - wynik" in c}, "strata log. 1X2": ".4f"}
+    linie = [f"## Piłka nożna: {m['liga'].nunique()} lig razem", "", "### 1X2", "",
+             _tab(kol[["mecze", "typ modelu wszedł", "model zapowiadał", "z typu", "strata log. 1X2"]], fmt), "",
+             _tab(kol[["1: zapowiadane", "1: było", "z 1", "X: zapowiadane", "X: było", "z X", "2: zapowiadane", "2: było", "z 2"]], fmt), "",
+             "### Gole", "", _tab(kol[["gole: prognoza - wynik", "z goli", "gole: błąd bezwzgl.", "różnica: prognoza - wynik", "z różnicy"]], fmt), ""]
+    tw = t[(t["data"] >= od) & (t["data"] <= do)]
+    fk = {"prognoza": ".1%", "weszlo": ".1%", "roznica_pp": "+.1f", "z": "+.2f"}
+    linie += ["### Wybrane typy w okresie: szansa według modelu i ile weszło", "", _tab(_kody(tw, KODY_PILKI), fk), "",
+              "### Te same typy w roku przed okresem (tło)", "", _tab(_kody(t[(t["data"] < od) & (t["data"] >= rok(od, 1))], KODY_PILKI), fk), "",
+              "### Typy z szansą co najmniej 50% w okresie, według grup", "", _tab(_grupy(tw), fk), "",
+              "### Te same typy według pewności", "", _tab(_pewnosc(tw), fk), ""]
+    linie += ["### Model kontra kursy zamknięcia (1X2, marża usunięta)", ""]
+    for nazwa, maska in list(okresy.items())[:3]:
+        k = _kursy_1x2(m[maska])
+        if k is not None:
+            n = k["meczow"].sum()
+            sr = lambda c: float((k[c] * k["meczow"]).sum() / n)
+            linie.append(f"- {nazwa}: {n} meczów z kursami; strata log. modelu {sr('logloss_model'):.4f}, rynku {sr('logloss_rynek'):.4f}; "
+                         f"trafność modelu {sr('trafnosc_model'):.1%}, rynku {sr('trafnosc_rynek'):.1%}".replace(".", ","))
+    linie += ["", "### Ligi w okresie (uwaga przy |z| >= 2,5)", ""]
+    ligi = pd.DataFrame({l: _pilka_mecze(g) for l, g in m[w].groupby("liga") if len(g) >= 15}).T
+    ligi["mecze"] = ligi["mecze"].astype(int)
+    ligi["uwaga"] = np.where(ligi[["z typu", "z 1", "z X", "z 2", "z goli", "z różnicy"]].abs().max(axis=1) >= PROG, "tak", "")
+    linie += [_tab(ligi.sort_values("z goli")[["mecze", "typ modelu wszedł", "model zapowiadał", "z typu", "strata log. 1X2", "z 1", "z X", "z 2",
+                                                "gole: prognoza - wynik", "z goli", "z różnicy", "uwaga"]], fmt), ""]
+    return "\n".join(linie)
+
+
 def main(argv: list[str]) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     arg = {a: argv[i + 1] for i, a in enumerate(argv[:-1]) if a.startswith("--")}
     ligi = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or not argv[i - 1].startswith("--"))]
     m = pd.read_csv(baza.KATALOG / "dane" / "prognozy_mecze.csv", low_memory=False)
     ligi = ligi or ["NBA", "NHL"]
-    m = m[m["liga"].isin(ligi)]
-    t = pd.concat(c[c["liga"].isin(ligi)] for c in pd.read_csv(baza.KATALOG / "dane" / "prognozy_typy.csv", chunksize=500_000))
+    pilka = ligi == ["pilka"]
+    m = m[(m["dyscyplina"] == "pilka") if pilka else m["liga"].isin(ligi)]
+    wybor = (lambda c: c["dyscyplina"] == "pilka") if pilka else (lambda c: c["liga"].isin(ligi))
+    t = pd.concat(c[wybor(c)] for c in pd.read_csv(baza.KATALOG / "dane" / "prognozy_typy.csv", chunksize=500_000))
     do = arg.get("--do") or str(m["data"].max())
     od = arg.get("--od") or str(date.fromisoformat(do) - timedelta(days=30))
     tekst = "\n".join([f"# Model w okresie {od} – {do} na tle wcześniejszych", "",
                        "Każdy mecz policzony wyłącznie z meczów sprzed jego dnia (test kroczący). „z\" to odchylenie w błędach "
                        f"standardowych; uwagi wymaga |z| >= {PROG:.1f}. Typy z jednego meczu są zależne, więc „z\" grup typów jest zawyżone.".replace("2.5", "2,5"),
-                       "", *[raport_ligi(l, m, t, od, do) for l in ligi]])
-    (baza.KATALOG / "sprawdzenie" / "okres.md").write_text(tekst + "\n", encoding="utf-8", newline="\n")
+                       "", *([raport_pilki(m, t, od, do)] if pilka else [raport_ligi(l, m, t, od, do) for l in ligi])])
+    (baza.KATALOG / "sprawdzenie" / ("okres_pilka.md" if pilka else "okres.md")).write_text(tekst + "\n", encoding="utf-8", newline="\n")
     print(tekst)
     return 0
 
