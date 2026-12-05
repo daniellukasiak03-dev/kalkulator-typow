@@ -333,8 +333,17 @@ Pod polami „Rozegrane mecze" i „Terminarz" jest rozwijana część „Odczyt
 ze strony". Działa we wszystkich trzech dyscyplinach. Odczyt **dopisuje wiersze do pola** (bez powtórek) i niczego
 nie zapisuje; kolejne zdjęcia, np. następne kolejki, odczytuje się po jednym.
 
-- **Mecz musi być w jednym wierszu**: „28.11.2026 Unia - Orzeł 2:1 (1:0)", „Unia 2:1 Orzeł", w terminarzu
-  „12.12.2026 18:30 Orzeł - Unia". Układu, w którym drużyny stoją jedna pod drugą, aplikacja nie rozumie.
+- **Dwa układy do wyboru** (lista „Układ" przy przycisku; aplikacja nie zgaduje go sama):
+  - *mecz w jednym wierszu*: „28.11.2026 Unia - Orzeł 2:1 (1:0)", „Unia 2:1 Orzeł", w terminarzu
+    „12.12.2026 18:30 Orzeł - Unia";
+  - *drużyna pod drużyną*: gospodarz w jednym wierszu, gość w następnym. W wynikach zaraz po nazwie stoi wynik,
+    a za nim ewentualnie części gry („Unia 2 (1)" i pod spodem „Orzeł 1 (0)"; w koszykówce „Astoria 88 20 25 19 24").
+    Data i godzina mogą stać w osobnym wierszu nad parą albo w lewej kolumnie obok drużyn. „Po dogrywce" /
+    „po karnych" może być przy drużynie albo w osobnym wierszu.
+- **Układ „drużyna pod drużyną" jest mniej pewny**: pary powstają z kolejnych wierszy, więc zgubiony wiersz przesuwa
+  następne pary aż do najbliższego wiersza z samą datą albo godziną (wtedy niesparowana drużyna wraca jako
+  nieodczytana). Sprawdź, kto jest gospodarzem. Liczba na końcu nazwy („Sokół 11") zostanie wzięta za wynik;
+  zostają w nazwie tylko liczby z zerem na początku („Schalke 04") i dłuższe niż trzy cyfry.
 - **Data** w wierszu meczu albo w osobnym wierszu nad meczami (nagłówek kolejki): `28.11.2026`, `2026-11-28`,
   `28 listopada 2026`. Przy dacie bez roku dopisywany jest rok, w którym dzień wypada najbliżej dzisiejszego,
   i strona to zaznacza. Mecz bez żadnej daty nad sobą wraca jako nieodczytany.
@@ -349,6 +358,9 @@ nie zapisuje; kolejne zdjęcia, np. następne kolejki, odczytuje się po jednym.
   Wyniku przekręconego na inny poprawny wynik (np. 3:1 zamiast 8:1) nic nie wykryje.
 - Sprawdzone na trzech obrazach wygenerowanych (18 meczów): 17 wierszy odczytanych z dobrymi wynikami, datami
   i godzinami, 1 odrzucony (zgubiony dwukropek), 2 nazwy z 36 z literówką (obie wskazane jako podobne).
+  Układ „drużyna pod drużyną": dwa obrazy (6 wyników, 4 mecze terminarza): wszystkie pary, wyniki, daty i godziny
+  dobrze, 1 nazwa z literówką (wskazana), ale **1 z 6 wyników do przerwy odczytany źle** (0:0 zamiast 0:1)
+  i tego nic nie wykryło.
   **Na prawdziwych zdjęciach z telefonu ani na zrzutach konkretnych stron nie było sprawdzane.**
 
 ## Liga bez źródeł: start z tabeli
@@ -585,7 +597,7 @@ w hokeju, statystyki live, linie na zawodników.
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), ściąganie prognozy do linii bukmachera,
-odczyt meczów zapisanych w dwóch wierszach (drużyna pod drużyną), liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+sprawdzenie odczytu ze zdjęć na prawdziwych zdjęciach z telefonu, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 

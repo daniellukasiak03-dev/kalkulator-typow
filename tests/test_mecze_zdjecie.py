@@ -83,3 +83,36 @@ def test_bledy_prawdziwego_odczytu():
     assert "Sok6t" in podobne and "Legia" not in podobne
     assert mecze_zdjecie._nazwa("Orzeł Biały Il") == "Orzeł Biały II" and mecze_zdjecie._nazwa("Unia lll") == "Unia III"
     assert mecze_zdjecie._nazwa("Sokół 11") == "Sokół 11" and mecze_zdjecie._nazwa("Il") == "Il"
+
+
+def test_uklad_druzyna_pod_druzyna_wyniki():
+    w = mecze_zdjecie.parsuj(
+        "Kolejka 14\n"
+        "28.11.2026 18:00\nUnia Tarnów 2 (1)\nOrzeł Biały Il 1 (0)\n"
+        "20:30\nKS 1920 Mosina 0\nSokół 0\n"
+        "29.11. Wisła 3 (2)\n15:00 Łysica 2 2)\n"                 # data i godzina w lewej kolumnie obok drużyn
+        "Koniec\nSchalke 04 1\nSokół 4\n", "wyniki", "pilka", DZIS, "dwa")
+    assert w["nieodczytane"] == []
+    assert w["csv"].splitlines() == [
+        "data;gospodarz;gosc;wynik;polowa",
+        "2026-11-28;Unia Tarnów;Orzeł Biały II;2:1;1:0", "2026-11-28;KS 1920 Mosina;Sokół;0:0;",
+        "2026-11-29;Wisła;Łysica;3:2;2:2", "2026-11-29;Schalke 04;Sokół;1:4;"]
+    assert any("drużyna pod drużyną" in u for u in w["uwagi"]) and any("bez roku" in u for u in w["uwagi"])
+
+
+def test_uklad_druzyna_pod_druzyna_hokej_koszykowka_terminarz():
+    h = mecze_zdjecie.parsuj("28.11.2026\nOrły 3 1 1 0\nRysie 2 0 1 1\nPo dogrywce\nRysie 2\nWilki 3 po karnych\nWilki 4\nOrły 1\n",
+                             "wyniki", "hokej", DZIS, "dwa")
+    assert h["csv"].splitlines()[1:] == ["2026-11-28;Orły;Rysie;3:2;OT", "2026-11-28;Rysie;Wilki;2:3;SO", "2026-11-28;Wilki;Orły;4:1;REG"]
+    k = mecze_zdjecie.parsuj("28.11.2026 19:00\nAstoria 88 20 25 19 24\nEnea 81 18 22 24 17\n", "wyniki", "koszykowka", DZIS, "dwa")
+    assert k["csv"].splitlines()[1:] == ["2026-11-28;Astoria;Enea;88:81;20:18 25:22 19:24 24:17;;"]
+    t = mecze_zdjecie.parsuj("Kolejka 15\n12.12.2026 18:30\nOrzeł Biały II\nUnia Tarnów\n15:00\nSokół\nKS 1920 Mosina\n13.12.2026\nWisła\n",
+                             "terminarz", "pilka", DZIS, "dwa")
+    assert t["csv"].splitlines()[1:] == ["2026-12-12;18:30;Orzeł Biały II;Unia Tarnów", "2026-12-12;15:00;Sokół;KS 1920 Mosina"]
+    assert t["nieodczytane"] == ["Wisła   (brak drugiej drużyny)"]
+
+
+def test_uklad_dwa_zgubiony_wiersz_nie_przesuwa_par_za_godzine():
+    w = mecze_zdjecie.parsuj("28.11.2026 15:00\nUnia 2\nOrzeł\n18:00\nSokół 1\nWisła 1\nŁysica 0\n", "wyniki", "pilka", DZIS, "dwa")
+    assert w["csv"].splitlines()[1:] == ["2026-11-28;Sokół;Wisła;1:1;"]
+    assert w["nieodczytane"] == ["Unia 2   (brak drugiej drużyny)", "Orzeł   (brak wyniku po nazwie)", "Łysica 0   (brak drugiej drużyny)"]

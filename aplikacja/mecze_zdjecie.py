@@ -104,6 +104,82 @@ def _mecz(linia: str, rodzaj: str, dzis: date) -> dict:
     return wynik
 
 
+_NAGLOWEK = re.compile(r"^\W*(kolejka|runda|seria|tabela|grupa|sezon|wyniki|terminarz|mecze|round|strona|koniec|zako[nń]czon\w*|dzisiaj|jutro|wczoraj)\b", re.I)
+_ZNAK_OT = re.compile(r"\b(po\s+dogr\w*|dogrywk\w*|pd\.|OT|AET)(?!\w)", re.I)
+_ZNAK_SO = re.compile(r"\b(po\s+karnych|po\s+rz\w*\.?\s*k\w*\.?|karne|rz\.\s?k\.|SO)(?!\w)", re.I)
+
+
+def _dwa_wiersze(tekst: str, rodzaj: str, dzis: date) -> tuple[list[dict], list[str], bool]:
+    """Układ „drużyna pod drużyną": gospodarz w jednym wierszu, gość w następnym; w wynikach po nazwie stoi wynik
+    (a za nim ewentualnie części gry). Zwraca (mecze, nieodczytane, czy dopisano rok)."""
+    mecze, zle, dopisane = [], [], False
+    biezaca, rok_tej, godzina, czeka, koniec_dla_nastepnego, po_meczu = None, False, None, None, None, False
+
+    def porzuc():
+        nonlocal czeka
+        if czeka:
+            zle.append(f"{czeka['linia']}   (brak drugiej drużyny)")
+        czeka = None
+
+    for linia in tekst.splitlines():
+        if not linia.strip():
+            continue
+        surowa = linia.strip()
+        nowy_blok = False
+        t = re.sub(r"[—–−]", "-", linia.replace("|", " "))
+        d, dop, t = _wytnij_date(t, dzis)
+        if d:
+            nowy_blok = True
+            biezaca, rok_tej, godzina, po_meczu = d, dop, None, False
+        t = _DZIEN_TYG.sub(" ", t)
+        m = _GODZINA.search(t) if rodzaj == "terminarz" else re.match(r"^\W*([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d:])", t)
+        if m:
+            nowy_blok = True
+            godzina, t, po_meczu = f"{int(m[1]):02d}:{m[2]}", t[:m.start()] + " " + t[m.end():], False
+        znak = "OT" if _ZNAK_OT.search(t) else "SO" if _ZNAK_SO.search(t) else None
+        t = _ZNAK_SO.sub(" ", _ZNAK_OT.sub(" ", t))
+        w_nawiasach = [int(x) for grupa in re.findall(r"\(([^)]*)\)", t) for x in re.findall(r"\d+", grupa)]
+        slowa = re.sub(r"\([^)]*\)", " ", t).replace(",", " ").replace("(", " ").replace(")", " ").split()     # odczyt gubi czasem jeden nawias
+        liczby = []
+        while slowa and re.fullmatch(r"\d{1,3}", slowa[-1]) and not (len(slowa[-1]) > 1 and slowa[-1][0] == "0"):
+            liczby.insert(0, int(slowa.pop()))
+        nazwa = _nazwa(" ".join(slowa))
+        if not _LITERY.search(nazwa) or _NAGLOWEK.match(nazwa):
+            if nowy_blok:                           # sama data albo godzina: zaczyna się następny mecz
+                porzuc()
+            if znak and rodzaj == "wyniki":          # samo „po dogrywce" w osobnym wierszu
+                if po_meczu and mecze and not czeka:
+                    mecze[-1]["koniec"] = znak
+                elif czeka:
+                    czeka["koniec"] = znak
+                else:
+                    koniec_dla_nastepnego = znak
+            continue
+        if rodzaj == "wyniki" and not liczby:
+            porzuc()
+            zle.append(f"{surowa}   (brak wyniku po nazwie)")
+            po_meczu = False
+            continue
+        strona = {"nazwa": nazwa, "liczby": liczby + w_nawiasach, "koniec": znak, "linia": surowa}
+        if czeka is None:
+            czeka, po_meczu = strona, False
+            continue
+        gosp, czeka = czeka, None
+        if biezaca is None:
+            zle.append(f"{gosp['linia']} / {surowa}   (brak daty)")
+            continue
+        dopisane = dopisane or rok_tej
+        mecz = {"data": biezaca, "gospodarz": gosp["nazwa"], "gosc": nazwa, "godzina": godzina}
+        if rodzaj == "wyniki":
+            a, b = gosp["liczby"], strona["liczby"]
+            mecz.update(g=a[0], a=b[0], pary=list(zip(a[1:], b[1:])) if len(a) == len(b) else [],
+                        koniec=gosp["koniec"] or znak or koniec_dla_nastepnego)
+        koniec_dla_nastepnego, po_meczu = None, True
+        mecze.append(mecz)
+    porzuc()
+    return mecze, zle, dopisane
+
+
 def _ujednolic(mecze: list[dict]) -> tuple[list[str], list[str]]:
     """Nazwę odczytaną rzadziej zastępuje bardzo podobną, odczytaną częściej (OCR myli pojedyncze litery).
     Zwraca (połączone, podobne o tej samej liczbie wystąpień: do sprawdzenia)."""
@@ -132,13 +208,16 @@ NAGLOWKI = {("wyniki", "pilka"): "data;gospodarz;gosc;wynik;polowa", ("wyniki", 
             ("wyniki", "koszykowka"): "data;gospodarz;gosc;wynik;kwarty;po4;zakonczenie"}
 
 
-def parsuj(tekst: str, rodzaj: str, dyscyplina: str, dzis: date | None = None) -> dict:
-    """{"csv", "wiersze", "druzyny": {nazwa: ile meczów}, "nieodczytane", "uwagi"} z tekstu wyników albo terminarza."""
-    if rodzaj not in ("wyniki", "terminarz") or dyscyplina not in ("pilka", "hokej", "koszykowka"):
-        raise ValueError("nieznany rodzaj danych albo dyscyplina")
+def parsuj(tekst: str, rodzaj: str, dyscyplina: str, dzis: date | None = None, uklad: str = "jeden") -> dict:
+    """{"csv", "wiersze", "druzyny": {nazwa: ile meczów}, "nieodczytane", "uwagi"} z tekstu wyników albo terminarza.
+    `uklad`: "jeden" (mecz w jednym wierszu) albo "dwa" (drużyna pod drużyną)."""
+    if rodzaj not in ("wyniki", "terminarz") or dyscyplina not in ("pilka", "hokej", "koszykowka") or uklad not in ("jeden", "dwa"):
+        raise ValueError("nieznany rodzaj danych, dyscyplina albo układ")
     dzis = dzis or date.today()
     mecze, zle, bez_wyniku, biezaca, dopisane = [], [], 0, None, False
-    for linia in tekst.splitlines():
+    if uklad == "dwa":
+        mecze, zle, dopisane = _dwa_wiersze(tekst, rodzaj, dzis)
+    for linia in ([] if uklad == "dwa" else tekst.splitlines()):
         if not linia.strip():
             continue
         w = _mecz(linia, rodzaj, dzis)
@@ -176,6 +255,9 @@ def parsuj(tekst: str, rodzaj: str, dyscyplina: str, dzis: date | None = None) -
             kwarty = " ".join(f"{x}:{y}" for x, y in pary) if zgodne else ""
             linie.append(f"{poczatek};{kwarty};;{'OT' if m['koniec'] and not kwarty else ''}")
     uwagi = []
+    if uklad == "dwa" and mecze:
+        uwagi.append("Układ „drużyna pod drużyną\": pary powstają z kolejnych wierszy, więc jeden zgubiony wiersz przesuwa "
+                     "następne pary aż do najbliższej daty albo godziny. Sprawdź zwłaszcza, kto jest gospodarzem, a kto gościem.")
     if dopisane:
         uwagi.append("W odczycie były daty bez roku: dopisałem rok, w którym dzień wypada najbliżej dzisiejszego. Sprawdź daty.")
     if polaczone:

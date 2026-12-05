@@ -245,12 +245,12 @@ async def tabela_ze_zdjecia(request: Request):
 
 
 @app.post("/api/mecze-ze-zdjecia")
-async def mecze_ze_zdjecia(request: Request, rodzaj: str, dyscyplina: str):
+async def mecze_ze_zdjecia(request: Request, rodzaj: str, dyscyplina: str, uklad: str = "jeden"):
     """Wyniki albo terminarz (rodzaj) z obrazu albo z tekstu, jako wiersze CSV do formularza ligi. Niczego nie zapisuje."""
-    if rodzaj not in ("wyniki", "terminarz") or dyscyplina not in ("pilka", "hokej", "koszykowka"):
-        raise obliczenia.Blad("Nieznany rodzaj danych albo dyscyplina.")
+    if rodzaj not in ("wyniki", "terminarz") or dyscyplina not in ("pilka", "hokej", "koszykowka") or uklad not in ("jeden", "dwa"):
+        raise obliczenia.Blad("Nieznany rodzaj danych, dyscyplina albo układ.")
     tekst = await _tekst_z_zadania(request, "wyników" if rodzaj == "wyniki" else "terminarza")
-    return {**mecze_zdjecie.parsuj(tekst, rodzaj, dyscyplina), "tekst": tekst}
+    return {**mecze_zdjecie.parsuj(tekst, rodzaj, dyscyplina, uklad=uklad), "tekst": tekst}
 
 
 @app.post("/api/reczne/usun")
