@@ -361,7 +361,43 @@ nie zapisuje; kolejne zdjęcia, np. następne kolejki, odczytuje się po jednym.
   Układ „drużyna pod drużyną": dwa obrazy (6 wyników, 4 mecze terminarza): wszystkie pary, wyniki, daty i godziny
   dobrze, 1 nazwa z literówką (wskazana), ale **1 z 6 wyników do przerwy odczytany źle** (0:0 zamiast 0:1)
   i tego nic nie wykryło.
-  **Na prawdziwych zdjęciach z telefonu ani na zrzutach konkretnych stron nie było sprawdzane.**
+  **Na prawdziwych zdjęciach z telefonu ani na zrzutach konkretnych stron nie było sprawdzane**
+  (narzędzie do tego: niżej).
+
+### Sprawdzian odczytu ze zdjęć
+
+Porównuje to, co aplikacja odczytała z obrazu, z wzorcem przepisanym ręcznie:
+
+    python -m sprawdzenie.odczyt_zdjec
+
+- **Twoje zdjęcia**: włóż je do `sprawdzenie/zdjecia` (katalog poza repozytorium; mogą być podkatalogi). Do każdego
+  zdjęcia dopisz plik `.txt` o tej samej nazwie. Pierwszy wiersz mówi, co jest na zdjęciu: `tabela` albo
+  `wyniki;pilka;jeden` albo `terminarz;hokej;dwa` (rodzaj; dyscyplina; układ: `jeden` = mecz w jednym wierszu,
+  `dwa` = drużyna pod drużyną). Kolejne wiersze to to, co POWINNO się odczytać, w zapisie pól formularza:
+  tabela `druzyna;m;z;r;p;gz;gs`, wyniki `data;gospodarz;gosc;wynik;polowa` (w hokeju i koszykówce kolumny jak
+  w polu „Rozegrane mecze"), terminarz `data;godzina;gospodarz;gosc`. Wiersz zaczynający się od `#` to komentarz.
+  Przykłady plików: `sprawdzenie/zdjecia_probne/czyste`.
+- **Wynik**: `sprawdzenie/odczyt_zdjec.md`. Dla każdego obrazu: ile wierszy wzorca odczytano bezbłędnie, ile z samą
+  literówką w nazwie drużyny (liczby dobre), ile źle albo wcale, ile wierszy odczyt dodał od siebie; pod tabelą
+  wypisane są konkretne wiersze.
+- **Prawdziwych zdjęć z telefonu w projekcie nie ma, więc na nich sprawdzian jeszcze nie był uruchomiony.**
+  To, co jest w `sprawdzenie/zdjecia_probne`, to 7 obrazów wygenerowanych (40 wierszy) i ich dwie przeróbki
+  **udające** zdjęcie (obrót, rozmycie, cień, kompresja JPG). Przeróbka to nie zdjęcie: nie ma w niej mory
+  z monitora, odblasków ani perspektywy, więc liczby niżej są tylko wskazówką.
+
+  | obrazy | wierszy | bezbłędnie | sama literówka w nazwie | źle albo brak | dodane przez odczyt |
+  |---|---|---|---|---|---|
+  | wygenerowane (jak zrzut ekranu) | 40 | 32 | 6 | 2 | 1 |
+  | lekko zepsute (obrót 1,5°, lekkie rozmycie, cień) | 40 | 17 | 9 | 14 | 0 |
+  | mocno zepsute (obrót 4°, rozmycie, mocny cień) | 40 | 0 | 0 | 40 | 1 |
+
+- **Wniosek na dziś**: odczyt jest zrobiony pod zrzut ekranu. Już lekko krzywy i nieostry obraz gubi co trzeci
+  wiersz, a mocno zepsuty jest nie do odczytania. Większość strat to wiersze odrzucone (widać je w „nieodczytane"),
+  ale zdarzają się wiersze przyjęte z błędem: wynik do przerwy 0:0 zamiast 0:1 na czystym obrazie. Wiersz tabeli
+  „8 2 2 4 812 4" (zlepione gole) sprawdzian wyłapał i od tej pory wraca jako nieodczytany (ponad 10 goli na mecz).
+- Aplikacja **nie poprawia obrazu przed odczytem** (nie prostuje, nie wyrównuje jasności): nie ma do tego
+  biblioteki. Inne tryby Tesseracta nie pomogły: `--psm 4` na czystych 34 bezbłędnie, ale na lekko zepsutych 6
+  (zamiast 17); `--psm 3` i `11` gorsze wszędzie. Został `--psm 6`.
 
 ## Liga bez źródeł: start z tabeli
 
@@ -597,7 +633,8 @@ w hokeju, statystyki live, linie na zawodników.
 **Jeszcze nie ma:** pogoda dla Ekstraklasy (nie ma jej w ESPN, więc nie znamy miejsc meczów), kupon i typy zawodników
 w dzienniku, wpływ braków poza NBA, wpływ statusu „niepewny", pełne nazwy drużyn w NBA, NHL i Eurolidze
 (strona pokazuje skróty ze źródeł), ściąganie prognozy do linii bukmachera,
-sprawdzenie odczytu ze zdjęć na prawdziwych zdjęciach z telefonu, liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
+wynik sprawdzianu odczytu na prawdziwych zdjęciach z telefonu (narzędzie jest, zdjęć nie ma),
+poprawianie zdjęcia przed odczytem (prostowanie, jasność), liga szwajcarska w piłce, linie ćwiartkowe, rynki rożnych i kartek.
 
 ## Gdzie model jest najsłabszy
 

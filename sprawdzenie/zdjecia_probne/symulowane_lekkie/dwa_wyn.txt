@@ -1,0 +1,8 @@
+# symulacja zdjecia z telefonu (obrot, rozmycie, cien, kompresja JPEG); to NIE jest prawdziwe zdjecie
+wyniki;pilka;dwa
+2026-11-28;Unia Tarnów;Orzeł Biały II;2:1;1:0
+2026-11-28;KS Mosina;Sokół Kleczew;0:0;0:0
+2026-11-29;Wisła Sandomierz;Łysica Bodzentyn;3:2;1:2
+2026-11-21;Orzeł Biały II;KS Mosina;1:1;0:1
+2026-11-21;Sokół Kleczew;Wisła Sandomierz;4:0;2:0
+2026-11-22;Łysica Bodzentyn;Unia Tarnów;0:3;0:1

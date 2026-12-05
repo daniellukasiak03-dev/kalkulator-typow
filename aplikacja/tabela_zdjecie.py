@@ -55,6 +55,8 @@ def _wiersz(linia: str) -> dict | None | str:
         if len(liczby) < i + 5:
             return linia
         gz, gs = liczby[i + 3], liczby[i + 4]
+    if max(gz, gs) > 10 * max(m, 1):          # ponad 10 goli na mecz: zlepione liczby („8 12" odczytane jako „812")
+        return linia
     return {"druzyna": nazwa, "m": m, "z": z, "r": r, "p": p, "gz": gz, "gs": gs}
 
 

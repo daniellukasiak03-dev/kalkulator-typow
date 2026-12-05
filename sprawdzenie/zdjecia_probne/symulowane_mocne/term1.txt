@@ -1,0 +1,8 @@
+# symulacja zdjecia z telefonu (obrot, rozmycie, cien, kompresja JPEG); to NIE jest prawdziwe zdjecie
+terminarz;pilka;jeden
+2026-12-12;15:00;Orzeł Biały II;Unia Tarnów
+2026-12-12;18:30;Sokół Kleczew;KS Mosina
+2026-12-13;12:15;Łysica Bodzentyn;Wisła Sandomierz
+2026-12-19;15:00;Unia Tarnów;KS Mosina
+2026-12-19;17:00;Wisła Sandomierz;Orzeł Biały II
+2026-12-20;13:00;Sokół Kleczew;Łysica Bodzentyn

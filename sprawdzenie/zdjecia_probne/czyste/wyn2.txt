@@ -1,0 +1,8 @@
+# obraz wygenerowany (nie zdjęcie); wzorzec = dane, z których go narysowano
+wyniki;pilka;jeden
+2026-11-14;Unia Tarnów;Sokół Kleczew;2:0;
+2026-11-14;KS Mosina;Wisła Sandomierz;1:3;
+2026-11-15;Orzeł Biały II;Łysica Bodzentyn;5:1;
+2026-11-07;Wisła Sandomierz;Unia Tarnów;0:0;
+2026-11-07;Sokół Kleczew;Orzeł Biały II;2:2;
+2026-11-08;Łysica Bodzentyn;KS Mosina;1:2;
