@@ -56,7 +56,7 @@ async function odswiezPasek() {
 
 // ---------- lista meczów ----------
 async function widokMecze(nr) {
-  const { mecze } = await api(`/api/mecze?dni=${stanStrony.dni}`);
+  const [{ mecze }, stanBazy] = await Promise.all([api(`/api/mecze?dni=${stanStrony.dni}`), api("/api/stan").catch(() => null)]);
   if (nr !== licznikWidokow) return;
   const ZAKLADKI = [["", "Wszystkie"], ["pilka", "Piłka nożna"], ["hokej", "Hokej"], ["koszykowka", "Koszykówka"]];
   if (!ZAKLADKI.some(z => z[0] === stanStrony.dysc)) stanStrony.dysc = "";
@@ -74,6 +74,9 @@ async function widokMecze(nr) {
       <span class="ile">${mecze.filter(m => !k || m.dyscyplina === k).length}</span></button>`).join("") + `</div>
     <div class="zetony"><button class="zeton ${stanStrony.liga ? "" : "tu"}" data-liga="">Wszystkie ligi</button>` +
     ligi.map(l => `<button class="zeton ${stanStrony.liga === l ? "tu" : ""}" data-liga="${esc(l)}">${esc(l)}</button>`).join("") + `</div>`;
+  // ligi, które są w bazie, ale nie mają meczów w wybranym okresie (np. po sezonie): bez tego wygląda, jakby ich nie było
+  const bezMeczow = stanBazy ? stanBazy.ligi.filter(l => (!stanStrony.dysc || l.dyscyplina === stanStrony.dysc) && !ligi.includes(l.liga)).map(l => l.liga).sort() : [];
+  if (bezMeczow.length) h += `<p class="cicho male">W bazie, ale bez meczów w terminarzu na najbliższe ${stanStrony.dni} dni: ${bezMeczow.map(esc).join(", ")}. Mecz takiej ligi policzysz w zakładce Własny mecz.</p>`;
   if (!wybrane.length) h += `<p class="cicho">Brak meczów${stanStrony.dysc ? " tej dyscypliny" : ""} w terminarzu na najbliższe ${stanStrony.dni} dni. Odśwież dane w zakładce Dane albo policz mecz w zakładce Własny mecz.</p>`;
   for (const [d, lista] of [...dni.entries()].sort()) {
     h += `<div class="dzien">${esc(opisDnia(d))}</div><div class="lista">` + lista.map(m => {
