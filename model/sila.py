@@ -220,6 +220,9 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
         gole_g += float(kol["gz_dom"].sum())
         gole_a += float(kol["gs_dom"].sum())
         w_tab = t_dom + t_wyj > 0
+        start_remisy = (it, ws * start["m_dom"].to_numpy(dtype=float),
+                        start["r_dom"].to_numpy(dtype=float) / np.maximum(start["m_dom"].to_numpy(dtype=float), 1.0)) \
+            if "r_dom" in start and start["r_dom"].notna().all() else None
     mu_g, mu_a = gole_g / w_m, gole_a / w_m
     rozciagnij = False
     sg, sa = gg, ga       # sygnał do oceny siły: gole albo mieszanka goli i strzałów
@@ -268,8 +271,18 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
     if sciaganie_sumy != 1.0 and len(m):
         s1 = (mu_g + mu_a) + sciaganie_sumy * (lg + la - mu_g - mu_a)
         lg, la = lg * s1 / (lg + la), la * s1 / (lg + la)
-    sila.mnoznik_remisow = _mnoznik_remisow(szansa_remisu_poisson(lg, la), (gg == ga).astype(float), w,
-                                            p00=np.exp(-lg - la) if remis_bez_00 else 0.0)
+    lg_r, la_r, remis_r, w_r = lg, la, (gg == ga).astype(float), w
+    if start is not None and start_remisy is not None:
+        # remisy z tabeli startowej: mecze u siebie każdej drużyny liczone jak mecze z przeciętnym rywalem
+        it, wt, udzial = start_remisy
+        lt_g, lt_a = mu_g * atak[it], mu_a * obrona[it]
+        if sciaganie_sumy != 1.0:
+            s1 = (mu_g + mu_a) + sciaganie_sumy * (lt_g + lt_a - mu_g - mu_a)
+            lt_g, lt_a = lt_g * s1 / (lt_g + lt_a), lt_a * s1 / (lt_g + lt_a)
+        lg_r, la_r = np.concatenate([lg, lt_g]), np.concatenate([la, lt_a])
+        remis_r, w_r = np.concatenate([remis_r, udzial]), np.concatenate([w, wt])
+    sila.mnoznik_remisow = _mnoznik_remisow(szansa_remisu_poisson(lg_r, la_r), remis_r, w_r,
+                                            p00=np.exp(-lg_r - la_r) if remis_bez_00 else 0.0)
     # udział goli w okresach (połowy / tercje)
     if "okresy_g" in m:
         ma = m["okresy_g"].notna().to_numpy()

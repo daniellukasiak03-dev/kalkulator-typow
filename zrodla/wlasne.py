@@ -138,6 +138,7 @@ def parsuj(tekst: str, liga: str, dyscyplina: str, minuty: int = 40) -> tuple[li
 
 
 KOL_TABELI = ["m_dom", "z_dom", "r_dom", "p_dom", "gz_dom", "gs_dom", "m_wyj", "z_wyj", "r_wyj", "p_wyj", "gz_wyj", "gs_wyj"]
+KOL_DOGRYWEK = ["zd_dom", "pd_dom", "zd_wyj", "pd_wyj"]     # hokej: zwycięstwa i porażki po dogrywce lub karnych
 
 
 def _wiersze(tekst: str):
@@ -152,18 +153,31 @@ def _sezon(d: str) -> int:
     return int(d[:4]) if int(d[5:7]) >= 7 else int(d[:4]) - 1
 
 
-def parsuj_tabele(tekst: str) -> tuple[list[dict], list[str]]:
+def parsuj_tabele(tekst: str, dyscyplina: str = "pilka") -> tuple[list[dict], list[str]]:
     """Tabela u siebie i na wyjeździe. Kolumny: druzyna oraz dla „dom" i „wyj": m, z, r, p, gz, gs
     (mecze, zwycięstwa, remisy, porażki, gole zdobyte, gole stracone), np. m_dom, z_dom, ..., gs_wyj.
     Zwraca (wiersze, błędy). Błędy obejmują też niezgodności całej tabeli: każdy gol strzelony u siebie
-    jest golem straconym na wyjeździe, więc sumy muszą się zgadzać (to wyłapuje pomyłki przy przepisywaniu)."""
+    jest golem straconym na wyjeździe, więc sumy muszą się zgadzać (to wyłapuje pomyłki przy przepisywaniu).
+
+    Hokej: zamiast remisów kolumny zd i pd (zwycięstwa i porażki po dogrywce lub karnych), a gole takie jak
+    w tabeli ligi, czyli z golem z dogrywki lub za wygrane karne. Zwycięzca po dogrywce ma zawsze dokładnie jeden
+    gol więcej, więc gole z 60 minut to gz - zd i gs - pd, a mecze z dogrywką to remisy po 60 minutach.
+    W wierszach wynikowych gz, gs i r dotyczą już 60 minut; zd i pd są zachowane do tabeli."""
     wiersze, bledy = [], []
+    hokej = dyscyplina == "hokej"
     for nr, w in _wiersze(tekst):
         try:
             if not w.get("druzyna"):
                 raise ValueError("brak nazwy drużyny")
-            r = {"druzyna": w["druzyna"], **{k: int(w[k]) for k in KOL_TABELI}}
-            if min(r[k] for k in KOL_TABELI) < 0:
+            if hokej:
+                r = {"druzyna": w["druzyna"], **{k: int(w[k]) for k in KOL_TABELI if k[0] != "r"}, **{k: int(w[k]) for k in KOL_DOGRYWEK}}
+                for s_ in ("dom", "wyj"):
+                    r[f"r_{s_}"] = r[f"zd_{s_}"] + r[f"pd_{s_}"]
+                    r[f"gz_{s_}"] -= r[f"zd_{s_}"]
+                    r[f"gs_{s_}"] -= r[f"pd_{s_}"]
+            else:
+                r = {"druzyna": w["druzyna"], **{k: int(w[k]) for k in KOL_TABELI}}
+            if min(r[k] for k in r if k != "druzyna") < 0:
                 raise ValueError("liczba ujemna")
             for s_ in ("dom", "wyj"):
                 if r[f"m_{s_}"] != r[f"z_{s_}"] + r[f"r_{s_}"] + r[f"p_{s_}"]:
@@ -175,7 +189,9 @@ def parsuj_tabele(tekst: str) -> tuple[list[dict], list[str]]:
         bledy.append("ta sama drużyna występuje w tabeli dwa razy")
     suma = lambda k: sum(r[k] for r in wiersze)
     for a_, b_, opis in (("gz_dom", "gs_wyj", "gole gospodarzy"), ("gs_dom", "gz_wyj", "gole gości"), ("m_dom", "m_wyj", "liczba meczów"),
-                         ("z_dom", "p_wyj", "zwycięstwa gospodarzy"), ("r_dom", "r_wyj", "remisy"), ("p_dom", "z_wyj", "zwycięstwa gości")):
+                         ("z_dom", "p_wyj", "zwycięstwa gospodarzy"), ("r_dom", "r_wyj", "remisy"), ("p_dom", "z_wyj", "zwycięstwa gości"),
+                         *((("zd_dom", "pd_wyj", "zwycięstwa gospodarzy po dogrywce"), ("pd_dom", "zd_wyj", "zwycięstwa gości po dogrywce"))
+                           if hokej else ())):
         if wiersze and suma(a_) != suma(b_):
             bledy.append(f"tabela się nie zgadza ({opis}): u siebie {suma(a_)}, na wyjeździe {suma(b_)}")
     return wiersze, bledy
@@ -185,9 +201,9 @@ def zapisz_tabele(con, liga: str, dyscyplina: str, stan: str, wiersze: list[dict
     """Zastępuje tabelę startową ligi. Mecze ligi z dnia `stan` i wcześniejsze przestają liczyć się do siły (są w tabeli)."""
     con.execute("DELETE FROM tabele_startowe WHERE liga=?", (liga,))
     con.executemany(
-        f"INSERT INTO tabele_startowe (liga, dyscyplina, sezon, stan, druzyna, {', '.join(KOL_TABELI)}, pobrano) "
-        f"VALUES (?,?,?,?,?,{','.join('?' * len(KOL_TABELI))},?)",
-        [(liga, dyscyplina, _sezon(stan), stan, r["druzyna"], *(r[k] for k in KOL_TABELI), baza.teraz()) for r in wiersze])
+        f"INSERT INTO tabele_startowe (liga, dyscyplina, sezon, stan, druzyna, {', '.join(KOL_TABELI + KOL_DOGRYWEK)}, pobrano) "
+        f"VALUES (?,?,?,?,?,{','.join('?' * len(KOL_TABELI + KOL_DOGRYWEK))},?)",
+        [(liga, dyscyplina, _sezon(stan), stan, r["druzyna"], *(r.get(k) for k in KOL_TABELI + KOL_DOGRYWEK), baza.teraz()) for r in wiersze])
     con.commit()
     return len(wiersze)
 
@@ -311,7 +327,7 @@ def jest_wlasna(con, liga: str) -> bool:
 
 def zaloz_lige(con, liga: str, dyscyplina: str, minuty: int = 40, tabela_tekst: str = "", stan: str = "",
                wyniki_tekst: str = "", terminarz_tekst: str = "") -> dict:
-    """Zakłada nową własną ligę z wklejonych danych: tabeli startowej (tylko piłka), listy wyników i terminarza.
+    """Zakłada nową własną ligę z wklejonych danych: tabeli startowej (piłka i hokej), listy wyników i terminarza.
     Wszystko albo nic: przy jakimkolwiek błędzie rzuca BladImportu z listą błędów i niczego nie zapisuje."""
     liga = " ".join(liga.split())
     bledy = []
@@ -327,17 +343,17 @@ def zaloz_lige(con, liga: str, dyscyplina: str, minuty: int = 40, tabela_tekst: 
         bledy.append("czas gry w koszykówce: 40 albo 48 minut")
     tabela_tekst, wyniki_tekst, terminarz_tekst = (x.strip() for x in (tabela_tekst, wyniki_tekst, terminarz_tekst))
     if not (tabela_tekst or wyniki_tekst or terminarz_tekst):
-        bledy.append("wklej przynajmniej jedno: " + ("tabelę, " if dyscyplina == "pilka" else "") + "wyniki albo terminarz")
+        bledy.append("wklej przynajmniej jedno: " + ("tabelę, " if dyscyplina != "koszykowka" else "") + "wyniki albo terminarz")
     wiersze, mecze, plan, dzien = [], [], [], None
     if tabela_tekst:
-        if dyscyplina != "pilka":
-            bledy.append("start z tabeli działa tylko w piłce: w hokeju i koszykówce wklej listę wyników")
+        if dyscyplina == "koszykowka":
+            bledy.append("start z tabeli działa tylko w piłce i hokeju: w koszykówce wklej listę wyników")
         else:
             try:
                 dzien = _data(stan)
             except ValueError:
                 bledy.append("tabela: podaj dzień, na który tabela jest aktualna")
-            wiersze, b = parsuj_tabele(tabela_tekst)
+            wiersze, b = parsuj_tabele(tabela_tekst, dyscyplina)
             bledy += [f"tabela: {x}" for x in b]
             if not wiersze and not b:
                 bledy.append("tabela: nie ma w niej żadnego wiersza (sprawdź nagłówek)")
@@ -459,6 +475,14 @@ def tabela(con, liga: str, pkt_zwyciestwo: int = 3) -> dict | None:
         if r["sezon"] == sezon:
             for k in KOL_TABELI:
                 w(r["druzyna"])[k] += r[k] or 0
+            if r["dyscyplina"] == "hokej":      # w bazie gole i remisy z 60 minut; tabela pokazuje wynik końcowy
+                x = w(r["druzyna"])
+                for s_ in ("dom", "wyj"):
+                    zd, pd_ = r[f"zd_{s_}"] or 0, r[f"pd_{s_}"] or 0
+                    x[f"zd_{s_}"], x[f"pd_{s_}"] = x.get(f"zd_{s_}", 0) + zd, x.get(f"pd_{s_}", 0) + pd_
+                    x[f"gz_{s_}"] += zd
+                    x[f"gs_{s_}"] += pd_
+                    x[f"r_{s_}"] = 0
     mecze = con.execute("SELECT * FROM mecze WHERE liga=? AND sezon=? AND typ='zasadniczy' AND data>? ORDER BY data",
                         (liga, sezon, stan if start and start[0]["sezon"] == sezon else "")).fetchall()
     dysc = start[0]["dyscyplina"] if start else con.execute("SELECT dyscyplina FROM mecze WHERE liga=? LIMIT 1", (liga,)).fetchone()[0]
@@ -513,10 +537,10 @@ def main(argv: list[str]) -> int:
         print(f"Liga „{a.liga}\" już istnieje z innego źródła lub w innej dyscyplinie. Wybierz inną nazwę.")
         return 1
     if a.tabela:
-        if a.dyscyplina != "pilka":
-            print("Start z tabeli działa tylko w piłce: tabela hokejowa miesza gole z dogrywek i karnych z regulaminowymi.")
+        if a.dyscyplina == "koszykowka":
+            print("Start z tabeli działa tylko w piłce i hokeju.")
             return 1
-        wiersze, bledy = parsuj_tabele(tekst)
+        wiersze, bledy = parsuj_tabele(tekst, a.dyscyplina)
         for b in bledy:
             print(f"  ! {b}")
         if bledy or not wiersze:

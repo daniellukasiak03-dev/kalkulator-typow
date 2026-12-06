@@ -457,6 +457,22 @@ druzyna;m_dom;z_dom;r_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;r_wyj;p_wyj;gz_wyj;gs_
 Orzeł;3;3;0;0;9;1;3;2;1;0;6;3
 ```
 
+**Hokej** (od 6 grudnia 2026; na razie tylko z wiersza poleceń, formularz na stronie przyjmuje tabelę tylko dla piłki):
+zamiast remisów kolumny `zd` i `pd`, czyli zwycięstwa i porażki po dogrywce lub karnych, a gole takie jak w tabeli ligi:
+
+```
+druzyna;m_dom;z_dom;zd_dom;pd_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;zd_wyj;pd_wyj;p_wyj;gz_wyj;gs_wyj
+Orzeł;13;8;2;0;3;59;34;12;9;0;1;2;38;24
+```
+
+Zwycięzca po dogrywce lub karnych ma w tabeli zawsze dokładnie jeden gol więcej, więc aplikacja odejmuje te gole
+(`gz - zd`, `gs - pd`) i liczy siłę z samych 60 minut, a mecze z dogrywką traktuje jak remisy po 60 minutach.
+Czego w takiej lidze nie ma: szansa w dogrywce to 50/50 (brak danych, kto wygrywa dogrywki), udział karnych przyjęty
+jak przeciętnie (30%), typów na tercje nie ma. Tak założona jest liga „Czechy Extraliga".
+
+Częstość remisów (w piłce i w hokeju) jest dopasowywana także do remisów z tabeli startowej: mecze u siebie każdej
+drużyny liczone są jak mecze z przeciętnym rywalem. Przy małej tabeli poprawka jest ściągana do zera.
+
 ```
 data;godzina;gospodarz;gosc
 2026-12-12;15:00;Orzeł;Sokół

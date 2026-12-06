@@ -259,7 +259,7 @@ def test_zalozenie_ligi_wszystko_albo_nic(con):
         ("pilka", TABELA, "", "", "", "na który tabela jest aktualna"),
         ("pilka", TABELA.replace("Unia;1;1;0;0;2;0", "Unia;1;1;0;0;3;0"), "2026-11-20", "", "", "tabela się nie zgadza"),
         ("pilka", "", "", "", "", "wklej przynajmniej jedno"),
-        ("hokej", TABELA, "2026-11-20", "", "", "tylko w piłce"),
+        ("koszykowka", TABELA, "2026-11-20", "", "", "tylko w piłce i hokeju"),
         ("hokej", "", "", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;3:3\n2026-11-28;Orzel;Unia;2:1\n", "", "wyniki: wiersz 2"),
         ("pilka", "", "", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;3:1\n", "data;gospodarz;gosc\n2026-12-12;Unia;Orzeł\n", "nieznana drużyna"),
         ("pilka", "", "", "data;gospodarz;gosc;wynik\n2026-11-27;Unia;Orzel;3:1\n", "data;gospodarz;gosc\n2026-11-27;Unia;Orzel\n", "jest też w wynikach"),

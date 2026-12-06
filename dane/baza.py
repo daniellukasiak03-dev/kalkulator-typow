@@ -100,6 +100,11 @@ def polacz(sciezka: str | Path | None = None) -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMAT)
+    # hokej: zwycięstwa i porażki po dogrywce lub karnych w tabeli startowej (starsze bazy nie mają tych kolumn)
+    kolumny = {r[1] for r in con.execute("PRAGMA table_info(tabele_startowe)")}
+    for k in ("zd_dom", "pd_dom", "zd_wyj", "pd_wyj"):
+        if k not in kolumny:
+            con.execute(f"ALTER TABLE tabele_startowe ADD COLUMN {k} INTEGER")
     return con
 
 
