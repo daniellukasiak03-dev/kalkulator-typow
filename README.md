@@ -717,6 +717,19 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
   - od maja 2026 w ligach pada o 0,15-0,25 gola na mecz więcej, niż model zapowiada (w listopadzie 0,03-0,09).
     Doganianie poziomu ligi, takie jak w NBA, pomogłoby w 2026/27, ale na zakończonych sezonach 2024/25-2025/26
     nie poprawiało prognoz (t = 2,5-2,7 przy pogorszeniu straty), więc nie jest wprowadzone.
+- **Hokej: siła ściągania do średniej ligi zostaje jedna dla wszystkich lig** (`k_prior = 30`; sprawdzone
+  6 grudnia 2026). Pytanie: czy w ligach europejskich, a zwłaszcza w ligach założonych z samej tabeli (Czechy, Niemcy,
+  Austria, Słowacja, Szwajcaria), słabsze ściąganie nie byłoby lepsze. Sprawdzone wartości 5, 10, 15, 20, 30, 45
+  na Liidze i SHL, dobór na 2024/25, ocena na 2025/26 i 2026/27, strata logarytmiczna 1X2, t liczone mecz po meczu:
+  - pełna historia meczów: słabsze ściąganie jest gorsze w 2024/25 (k = 10 wobec 30: t -3,0), w późniejszych
+    sezonach bez różnicy (|t| < 1);
+  - start z tabeli po ok. 45% sezonu, potem dopisywane wyniki (tak działają nowe ligi): k = 10 wobec 30 gorsze
+    w 2024/25 (t -2,9) i w późniejszych sezonach (t -1,2); k = 45 nie jest pewnie lepsze (t +2,2 i +0,1).
+
+  W pozostałych ligach z pełną historią (NHL, AHL, ECHL, OHL, WHL, QMJHL) obraz ten sam: żadna wartość nie jest
+  pewnie lepsza od 30, a słabsze ściąganie bywa wyraźnie gorsze. Jedyny ślad w drugą stronę to ligi juniorskie
+  WHL i QMJHL w wariancie z tabelą (k = 10-20 lepsze, t od +1,0 do +1,9), poniżej progu, więc bez zmiany.
+  Przypuszczenie, że model spłaszcza różnice w nierównych ligach europejskich, nie potwierdziło się.
 - **Hokej: ściąganie sumy goli włączone** (`sciaganie_sumy = 0.6` w `[model.hokej]`, od 5 grudnia 2026).
   Sumy goli były zbyt rozstrzelone tak jak w piłce (nachylenie wynik do prognozy 0,54 w 2024/25, 0,67 w 2025/26,
   0,52 w 2026/27; po poprawce 0,85 / 1,06 / 0,83). Ustawienie 0,6 wybrane na 2024/25. Pełny test kroczący
