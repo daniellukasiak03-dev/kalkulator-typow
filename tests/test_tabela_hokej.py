@@ -34,3 +34,12 @@ def test_remisy_z_tabeli_startowej_podnosza_mnoznik():
     assert duzo.mnoznik_remisow > 1.2 > 1.0 > malo.mnoznik_remisow
     p = duzo.prognoza("D0", "D1")
     assert np.isclose(p.lam_g, 2.5, atol=0.05) and p.dogr_gosp is not None
+
+
+def test_odczyt_wiersza_tabeli_hokejowej():
+    from aplikacja import tabela_zdjecie
+    t = tabela_zdjecie.parsuj("# DRUŻYNA M Z ZPD PPD P B P\n1. Pardubice 25 17 2 1 5 97:58 56\n4. @ Pilzno 25 7 10 1 7 65 : 57 42\n"
+                              "13. Vitkovice 25 5 3 3 15 55:81 24\n", "hokej")
+    assert [w["druzyna"] for w in t["wiersze"]] == ["Pardubice", "Pilzno"]
+    assert t["wiersze"][1] == {"druzyna": "Pilzno", "m": 25, "z": 7, "zd": 10, "pd": 1, "p": 7, "gz": 65, "gs": 57}
+    assert t["nieodczytane"] == ["13. Vitkovice 25 5 3 3 15 55:81 24"]      # mecze to nie suma: wiersz do ręcznej poprawki

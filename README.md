@@ -457,7 +457,8 @@ druzyna;m_dom;z_dom;r_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;r_wyj;p_wyj;gz_wyj;gs_
 Orzeł;3;3;0;0;9;1;3;2;1;0;6;3
 ```
 
-**Hokej** (od 6 grudnia 2026; na razie tylko z wiersza poleceń, formularz na stronie przyjmuje tabelę tylko dla piłki):
+**Hokej** (od 6 grudnia 2026; w formularzu „Załóż nową ligę” na stronie i z wiersza poleceń; formularz odczyta tabelę ze zdjęcia
+albo wklejonego tekstu, a gdy podasz tabelę ogólną i jedną z dwóch pozostałych, trzecią policzy z różnicy, także w piłce):
 zamiast remisów kolumny `zd` i `pd`, czyli zwycięstwa i porażki po dogrywce lub karnych, a gole takie jak w tabeli ligi:
 
 ```

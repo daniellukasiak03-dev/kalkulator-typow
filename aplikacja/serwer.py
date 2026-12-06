@@ -239,10 +239,12 @@ async def _tekst_z_zadania(request: Request, czego: str, ocena) -> str:
 
 
 @app.post("/api/tabela-ze-zdjecia")
-async def tabela_ze_zdjecia(request: Request):
-    """Wiersze tabeli piłkarskiej z obrazu albo z tekstu. Niczego nie zapisuje."""
-    tekst = await _tekst_z_zadania(request, "tabeli", lambda t: len(tabela_zdjecie.parsuj(t)["wiersze"]))
-    return {**tabela_zdjecie.parsuj(tekst), "tekst": tekst}
+async def tabela_ze_zdjecia(request: Request, dyscyplina: str = "pilka"):
+    """Wiersze tabeli piłkarskiej albo hokejowej z obrazu albo z tekstu. Niczego nie zapisuje."""
+    if dyscyplina not in ("pilka", "hokej"):
+        raise obliczenia.Blad("Tabelę da się odczytać tylko dla piłki i hokeja.")
+    tekst = await _tekst_z_zadania(request, "tabeli", lambda t: len(tabela_zdjecie.parsuj(t, dyscyplina)["wiersze"]))
+    return {**tabela_zdjecie.parsuj(tekst, dyscyplina), "tekst": tekst}
 
 
 @app.post("/api/mecze-ze-zdjecia")

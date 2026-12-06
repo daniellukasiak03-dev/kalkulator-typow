@@ -711,15 +711,15 @@ async function widokTabele(nr, parametry) {
         <label>Nazwa ligi<input name="liga" required autocomplete="off" placeholder="np. IV liga, grupa 2"></label>
         <label class="waski">Dyscyplina<select name="dyscyplina"><option value="pilka">piłka nożna</option><option value="hokej">hokej</option><option value="koszykowka">koszykówka</option></select></label>
         <label class="waski" data-tylko="koszykowka" hidden>Czas gry<select name="minuty"><option value="40">40 minut</option><option value="48">48 minut</option></select></label></div>
-        <div data-tylko="pilka"><div class="karta" style="margin-top:10px"><b>Tabela ze zdjęcia</b>
-            <p class="cicho male">Potrzebne są dwie tabele: mecze u siebie i mecze na wyjeździe (z samej tabeli ogólnej podziału nie da się odtworzyć). Wybierz zdjęcie albo zrzut ekranu każdej z nich,
-              albo wklej tekst skopiowany ze strony. Odczyt wypełni pole tabeli niżej i niczego nie zapisuje: porównaj każdy wiersz z oryginałem, popraw nazwy i liczby, dopiero potem załóż ligę.</p>
-            ${[["dom", "u siebie"], ["wyj", "na wyjeździe"]].map(([k, n]) => `<div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-top:6px">
+        <div data-tylko="pilka hokej"><div class="karta" style="margin-top:10px"><b>Tabela ze zdjęcia</b>
+            <p class="cicho male">Potrzebne są dwie z trzech tabel: u siebie, na wyjeździe, ogółem (z samej tabeli ogólnej podziału nie da się odtworzyć; gdy podasz ogólną i jedną z pozostałych, trzecią policzę z różnicy). Wybierz zdjęcie albo zrzut ekranu każdej z nich,
+              albo wklej tekst skopiowany ze strony. Hokej: tabela z kolumnami mecze, zwycięstwa, zwycięstwa po dogrywce lub karnych, takie porażki, porażki, bramki. Odczyt wypełni pole tabeli niżej i niczego nie zapisuje: porównaj każdy wiersz z oryginałem, popraw nazwy i liczby, dopiero potem załóż ligę.</p>
+            ${[["dom", "u siebie"], ["wyj", "na wyjeździe"], ["razem", "ogółem"]].map(([k, n]) => `<div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-top:6px">
               <label>Tabela ${n}: zdjęcie<input type="file" accept="image/*" data-zdjecie="${k}"></label>
               <label style="flex:1 1 200px">albo tekst<textarea data-tekst="${k}" rows="1" style="width:100%" autocomplete="off"></textarea></label>
               <button type="button" class="drugi" data-czytaj="${k}">Odczytaj</button></div>`).join("")}
             <div id="zdjecie-wynik" class="male" style="white-space:pre-wrap;margin-top:8px"></div></div>
-          ${pole("tabela", "Tabela u siebie i na wyjeździe (tylko piłka; zamiast listy wyników albo razem z wynikami późniejszymi niż tabela)")}
+          ${pole("tabela", "Tabela u siebie i na wyjeździe (piłka i hokej; zamiast listy wyników albo razem z wynikami późniejszymi niż tabela)")}
           <label class="waski" style="margin-top:6px;max-width:180px">Tabela aktualna na dzień<input name="stan" type="date"></label></div>
         ${pole("wyniki", "Rozegrane mecze z wynikami")}
         ${pole("terminarz", "Terminarz meczów, które jeszcze nie mają wyniku")}
@@ -728,52 +728,77 @@ async function widokTabele(nr, parametry) {
       <p class="cicho male" id="liga-opis"></p></details>`;
   widok.innerHTML = h;
   const WZORY = {
-    tabela: "druzyna;m_dom;z_dom;r_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;r_wyj;p_wyj;gz_wyj;gs_wyj\nUnia;8;5;2;1;14;6;7;3;1;3;9;10",
+    tabela: { pilka: "druzyna;m_dom;z_dom;r_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;r_wyj;p_wyj;gz_wyj;gs_wyj\nUnia;8;5;2;1;14;6;7;3;1;3;9;10",
+              hokej: "druzyna;m_dom;z_dom;zd_dom;pd_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;zd_wyj;pd_wyj;p_wyj;gz_wyj;gs_wyj\nUnia;13;8;2;0;3;59;34;12;9;0;1;2;38;24", koszykowka: "" },
     wyniki: { pilka: "data;gospodarz;gosc;wynik;polowa\n2026-11-28;Unia;Orzeł;2:1;1:0", hokej: "data;gospodarz;gosc;wynik;zakonczenie\n2026-11-28;Unia;Orzeł;3:2;OT",
               koszykowka: "data;gospodarz;gosc;wynik;kwarty;po4\n2026-11-28;Unia;Orzeł;88:81;20:18 25:22 19:24 24:17;" },
     terminarz: "data;godzina;gospodarz;gosc\n2026-12-12;18:30;Orzeł;Unia" };
   const OPISY = {
     pilka: "Pierwszy wiersz każdego pola to nagłówek z nazwami kolumn (wzór widać w pustym polu); kolumny dzieli średnik, przecinek albo tabulator. Tabela: mecze, zwycięstwa, remisy, porażki, gole zdobyte i stracone, osobno u siebie (dom) i na wyjeździe (wyj). W wynikach kolumna polowa (wynik do przerwy) nie jest wymagana.",
-    hokej: "Pierwszy wiersz każdego pola to nagłówek z nazwami kolumn (wzór widać w pustym polu); kolumny dzieli średnik, przecinek albo tabulator. Wynik to wynik końcowy; zakonczenie: REG, OT (dogrywka) albo SO (karne), puste oznacza REG. Start z samej tabeli w hokeju nie działa.",
+    hokej: "Pierwszy wiersz każdego pola to nagłówek z nazwami kolumn (wzór widać w pustym polu); kolumny dzieli średnik, przecinek albo tabulator. Wynik to wynik końcowy; zakonczenie: REG, OT (dogrywka) albo SO (karne), puste oznacza REG. Tabela: mecze, zwycięstwa w 60 minut (z), zwycięstwa po dogrywce lub karnych (zd), takie porażki (pd), porażki w 60 minut (p), bramki zdobyte i stracone tak jak w tabeli ligi, osobno u siebie (dom) i na wyjeździe (wyj). Bramki z dogrywek i za karne aplikacja odejmuje sama. Przy starcie z tabeli model nie wie, kto wygrywa dogrywki (liczy 50/50), i nie liczy typów na tercje.",
     koszykowka: "Pierwszy wiersz każdego pola to nagłówek z nazwami kolumn (wzór widać w pustym polu); kolumny dzieli średnik, przecinek albo tabulator. Wynik to wynik końcowy, z dogrywką. Kolumna kwarty nie jest wymagana; mecz z dogrywką wymaga kwart (dogrywki na końcu) albo kolumny po4 z wynikiem po 4 kwartach. Start z samej tabeli w koszykówce nie działa." };
   const fl = document.getElementById("f-liga");
   const ustawLige = () => {
     const d = fl.dyscyplina.value;
-    fl.querySelectorAll("[data-tylko]").forEach(x => x.style.display = x.dataset.tylko === d ? "" : "none");
-    fl.tabela.placeholder = WZORY.tabela; fl.wyniki.placeholder = WZORY.wyniki[d]; fl.terminarz.placeholder = WZORY.terminarz;
+    fl.querySelectorAll("[data-tylko]").forEach(x => x.style.display = x.dataset.tylko.split(" ").includes(d) ? "" : "none");
+    fl.tabela.placeholder = WZORY.tabela[d]; fl.wyniki.placeholder = WZORY.wyniki[d]; fl.terminarz.placeholder = WZORY.terminarz;
     document.getElementById("liga-opis").textContent = OPISY[d] + " Godzina w terminarzu nie jest wymagana. Data: RRRR-MM-DD albo DD.MM.RRRR. Przy jakimkolwiek błędzie nic się nie zapisuje, a lista błędów pokaże, co poprawić.";
   };
   fl.dyscyplina.onchange = ustawLige; ustawLige();
   const odczyt = {}, kluczNazwy = n => n.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const zlozTabele = () => {
-    const el = document.getElementById("zdjecie-wynik"), uwagi = [];
-    for (const [k, n] of [["dom", "u siebie"], ["wyj", "na wyjeździe"]]) if (odczyt[k]) {
+    const el = document.getElementById("zdjecie-wynik"), uwagi = [], d = fl.dyscyplina.value;
+    const POLA = d === "hokej" ? ["m", "z", "zd", "pd", "p", "gz", "gs"] : ["m", "z", "r", "p", "gz", "gs"];
+    const NAZWY = [["dom", "u siebie"], ["wyj", "na wyjeździe"], ["razem", "ogółem"]];
+    for (const [k] of NAZWY) if (odczyt[k] && odczyt[k].dysc !== d) delete odczyt[k];      // odczyt z innej dyscypliny ma inne kolumny
+    for (const [k, n] of NAZWY) if (odczyt[k]) {
       uwagi.push(`Tabela ${n}: odczytane drużyny: ${odczyt[k].wiersze.length}.` + (odczyt[k].nieodczytane.length
         ? ` Wiersze, których nie umiem odczytać (dopisz je ręcznie):\n` + odczyt[k].nieodczytane.map(x => `   ${x}`).join("\n") : ""));
       if (!odczyt[k].wiersze.length) uwagi.push(`Surowy odczyt (${n}):\n${odczyt[k].tekst.trim() || "(pusty)"}`);
     }
-    if (odczyt.dom && odczyt.wyj) {
-      const wyj = new Map(odczyt.wyj.wiersze.map(w => [kluczNazwy(w.druzyna), w])), linie = [], bez = [], podobne = [];
-      const odleglosc = (a, b) => { let p = [...Array(b.length + 1).keys()];
-        for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(p[j] + 1, n[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = n; }
-        return p[b.length]; };
-      const pary = new Map();          // najpierw nazwy identyczne, potem bardzo podobne (odczyt myli pojedyncze litery)
-      for (const d of odczyt.dom.wiersze) { const k = kluczNazwy(d.druzyna); if (wyj.has(k)) { pary.set(d, wyj.get(k)); wyj.delete(k); } }
-      for (const d of odczyt.dom.wiersze) if (!pary.has(d)) {
-        const k = kluczNazwy(d.druzyna), kand = [...wyj.keys()].map(x => [odleglosc(k, x) / Math.max(k.length, x.length), x]).sort((x, y) => x[0] - y[0]);
+    const odleglosc = (a, b) => { let p = [...Array(b.length + 1).keys()];
+      for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(p[j] + 1, n[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = n; }
+      return p[b.length]; };
+    const podobne = [];
+    // pary wierszy dwóch tabel: najpierw nazwy identyczne, potem bardzo podobne (odczyt myli pojedyncze litery)
+    const paruj = (A, B) => {
+      const wolne = new Map(B.map(w => [kluczNazwy(w.druzyna), w])), pary = new Map();
+      for (const a of A) { const k = kluczNazwy(a.druzyna); if (wolne.has(k)) { pary.set(a, wolne.get(k)); wolne.delete(k); } }
+      for (const a of A) if (!pary.has(a)) {
+        const k = kluczNazwy(a.druzyna), kand = [...wolne.keys()].map(x => [odleglosc(k, x) / Math.max(k.length, x.length), x]).sort((x, y) => x[0] - y[0]);
         if (kand.length && kand[0][0] <= 0.25 && (kand.length < 2 || kand[1][0] > kand[0][0] + 0.1)) {
-          const w = wyj.get(kand[0][1]); pary.set(d, w); wyj.delete(kand[0][1]); podobne.push(`${d.druzyna} = ${w.druzyna}`); }
+          const w = wolne.get(kand[0][1]); pary.set(a, w); wolne.delete(kand[0][1]); podobne.push(`${a.druzyna} = ${w.druzyna}`); }
       }
-      for (const d of odczyt.dom.wiersze) {
-        const w = pary.get(d);
-        if (!w) { bez.push(`${d.druzyna} (tylko u siebie)`); continue; }
-        linie.push([d.druzyna, d.m, d.z, d.r, d.p, d.gz, d.gs, w.m, w.z, w.r, w.p, w.gz, w.gs].join(";"));
+      return [pary, [...wolne.values()]];
+    };
+    let dom = odczyt.dom && odczyt.dom.wiersze, wyj = odczyt.wyj && odczyt.wyj.wiersze;
+    const bez = [];
+    if (odczyt.razem && !!dom !== !!wyj) {       // tabela ogólna i jedna z pozostałych: brakująca to różnica
+      const znana = dom || wyj, [pary, reszta] = paruj(znana, odczyt.razem.wiersze), brak = [], ujemne = [];
+      for (const z of znana) {
+        const r = pary.get(z);
+        if (!r) { bez.push(`${z.druzyna} (nie ma jej w tabeli ogólnej)`); continue; }
+        const w = { druzyna: z.druzyna };
+        for (const k of POLA) w[k] = r[k] - z[k];
+        if (POLA.some(k => w[k] < 0)) ujemne.push(z.druzyna); else brak.push(w);
       }
-      for (const w of wyj.values()) bez.push(`${w.druzyna} (tylko na wyjeździe)`);
-      fl.tabela.value = "druzyna;m_dom;z_dom;r_dom;p_dom;gz_dom;gs_dom;m_wyj;z_wyj;r_wyj;p_wyj;gz_wyj;gs_wyj\n" + linie.join("\n");
+      for (const r of reszta) bez.push(`${r.druzyna} (tylko w tabeli ogólnej)`);
+      if (dom) wyj = brak; else dom = brak;
+      uwagi.push(`Tabela ${odczyt.dom ? "na wyjeździe" : "u siebie"} policzona jako różnica: ogółem minus ${odczyt.dom ? "u siebie" : "na wyjeździe"}.`
+        + (ujemne.length ? ` Liczby się nie zgadzają (wyszła wartość ujemna), sprawdź i dopisz ręcznie: ${ujemne.join(", ")}.` : ""));
+    }
+    if (dom && wyj) {
+      const [pary, reszta] = paruj(dom, wyj), linie = [];
+      for (const a of dom) {
+        const w = pary.get(a);
+        if (!w) { bez.push(`${a.druzyna} (tylko u siebie)`); continue; }
+        linie.push([a.druzyna, ...POLA.map(k => a[k]), ...POLA.map(k => w[k])].join(";"));
+      }
+      for (const w of reszta) bez.push(`${w.druzyna} (tylko na wyjeździe)`);
+      fl.tabela.value = ["druzyna", ...POLA.map(k => `${k}_dom`), ...POLA.map(k => `${k}_wyj`)].join(";") + "\n" + linie.join("\n");
       uwagi.push(`Pole tabeli wypełnione: ${linie.length} drużyn.` + (podobne.length ? ` Połączone mimo różnicy w odczytanej nazwie (sprawdź, czy to ta sama drużyna): ${podobne.join("; ")}.` : "") + (bez.length ? ` Bez pary w drugiej tabeli (inna nazwa w odczycie albo brak wiersza), dopisz ręcznie: ${bez.join(", ")}.` : "")
         + ` Sprawdź każdy wiersz z oryginałem: odczyt bywa błędny${s.tesseract ? ", a polskie litery mogą wyjść bez ogonków" : ""}.`);
-    } else uwagi.push("Odczytaj jeszcze drugą tabelę: pole tabeli wypełnię, gdy będą obie.");
+    } else uwagi.push("Odczytaj jeszcze drugą tabelę: pole tabeli wypełnię, gdy będą dwie z trzech.");
     el.textContent = uwagi.join("\n");
   };
   fl.querySelectorAll("[data-mczytaj]").forEach(b => b.onclick = async () => {
@@ -807,11 +832,11 @@ async function widokTabele(nr, parametry) {
     if (!plik && !tekst.trim()) { el.textContent = "Wybierz zdjęcie tabeli albo wklej jej tekst."; return; }
     b.disabled = true;
     try {
-      const odp = await fetch("/api/tabela-ze-zdjecia", tekst.trim() ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tekst }) }
+      const odp = await fetch(`/api/tabela-ze-zdjecia?dyscyplina=${fl.dyscyplina.value}`, tekst.trim() ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tekst }) }
         : { method: "POST", headers: { "Content-Type": plik.type || "application/octet-stream" }, body: plik });
       const j = await odp.json();
       if (!odp.ok) throw new Error(j.blad || `Błąd serwera (${odp.status})`);
-      odczyt[k] = j; zlozTabele();
+      odczyt[k] = { ...j, dysc: fl.dyscyplina.value }; zlozTabele();
     } catch (err) { el.textContent = err.message; }
     b.disabled = false;
   });
@@ -820,8 +845,8 @@ async function widokTabele(nr, parametry) {
     e.preventDefault();
     const el = document.getElementById("liga-blad"), d = fl.dyscyplina.value;
     try {
-      const w = await api("/api/liga-wlasna", { liga: fl.liga.value, dyscyplina: d, minuty: +fl.minuty.value, tabela: d === "pilka" ? fl.tabela.value : "",
-        stan: d === "pilka" ? fl.stan.value : "", wyniki: fl.wyniki.value, terminarz: fl.terminarz.value });
+      const w = await api("/api/liga-wlasna", { liga: fl.liga.value, dyscyplina: d, minuty: +fl.minuty.value, tabela: d !== "koszykowka" ? fl.tabela.value : "",
+        stan: d !== "koszykowka" ? fl.stan.value : "", wyniki: fl.wyniki.value, terminarz: fl.terminarz.value });
       alert(`Założono ligę ${w.liga}: drużyn ${w.druzyny}, wierszy tabeli ${w.tabela}, wyników ${w.wyniki}, meczów w terminarzu ${w.terminarz}.`);
       const cel = `#/tabele?${new URLSearchParams({ liga: w.liga, czesc: "razem" })}`;
       if (location.hash === cel) trasa(); else location.hash = cel;
