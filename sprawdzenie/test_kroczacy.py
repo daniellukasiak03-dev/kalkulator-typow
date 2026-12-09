@@ -119,6 +119,8 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
     sklady = online.sklady_meczow(baza.polacz(), liga) if stan is not None and stan.sklady is not None else {}
     typy, mecze = [], []
     w_tescie = (df["sezon"] >= od_sezonu) & (df["sezon"] <= (do_sezonu or 9999))
+    if "w_lidze" in df:      # europejski puchar: ligi krajowe służą tylko do oceny siły, sprawdzane są mecze pucharu
+        w_tescie &= df["w_lidze"]
     dni = sorted(df.loc[w_tescie, "data"].unique())
     for nr, dzien in enumerate(dni):
         if dysc == "koszykowka":
@@ -127,9 +129,10 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
         else:
             sila = dopasuj_poisson(df, dzien, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej",
                                    waga_strzalow=par.get("waga_strzalow", 0.0), **popr,
-                                   sciaganie_sumy=par.get("sciaganie_sumy", 1.0), remis_bez_00=par.get("remis_bez_00", False))
+                                   sciaganie_sumy=par.get("sciaganie_sumy", 1.0), remis_bez_00=par.get("remis_bez_00", False),
+                                   remisy_z="puchar" if "puchar" in df else None)
         po_dniu = []
-        for w in df[df["data"] == dzien].itertuples():
+        for w in df[(df["data"] == dzien) & w_tescie].itertuples():
             rng = np.random.default_rng(zlib.crc32(w.id.encode()))
             p = sila.prognoza(w.gospodarz, w.gosc, bool(w.neutralny), b2b=float(w.b2b_r))
             if stan is not None:

@@ -88,7 +88,8 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
     jutro = (date.today() + timedelta(days=1)).isoformat()
     poprawki = tuple(par.get("poprawki", ()))
     popr = dict(poprawki=tuple(x for x in poprawki if x not in online.CECHY), kara_poprawek=par.get("kara_poprawek", 300.0))
-    ostatni_sezon = df[df["sezon"] == df["sezon"].max()]
+    wlasne_mecze = df[df["zrodlo"] == "espn-puchar"] if "w_lidze" in df else df    # puchar: drużyny grające w pucharach
+    ostatni_sezon = wlasne_mecze[wlasne_mecze["sezon"] == wlasne_mecze["sezon"].max()]
     druzyny = sorted(set(ostatni_sezon["gospodarz"]) | set(ostatni_sezon["gosc"]) | (set(start[0]["druzyna"]) if start else set()))
     gosp, gosc = znajdz_druzyne(gosp, druzyny), znajdz_druzyne(gosc, druzyny)
     con = baza.polacz()
@@ -108,6 +109,7 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
         sila = dopasuj_poisson(df, jutro, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej",
                                waga_strzalow=par.get("waga_strzalow", 0.0), **popr,
                                sciaganie_sumy=par.get("sciaganie_sumy", 1.0), remis_bez_00=par.get("remis_bez_00", False),
+                               remisy_z="puchar" if "puchar" in df else None,
                                **(dict(start=start[0], start_dzien=start[1]) if start else {}))
     ostrz = []
     ostatnia = max([d for d in (wszystkie["data"].max() if len(wszystkie) else None, start[1] if start else None) if d])
@@ -116,6 +118,13 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
         ostrz.append(f"Liga startuje z tabeli z dnia {start[1]} (potem wpisano {po} wyników). Z tabeli model zna gole u siebie "
                      "i na wyjeździe, ale nie zna rywali ani kolejności meczów, więc nie widzi formy. "
                      "Kalibracji tej ligi nie da się sprawdzić na jej historii.")
+    if "puchar" in df:
+        ostrz.append("Europejski puchar: siła drużyn liczona z lig krajowych i meczów pucharowych razem, poprawka na remisy "
+                     "z samych pucharów. Podział goli na połowy pochodzi z lig krajowych (wyników połów w pucharach nie mam).")
+        for d in (gosp, gosc):
+            if not ((df["gospodarz"] == d) | (df["gosc"] == d))[~df["puchar"]].any():
+                ostrz.append(f"{d}: ligi krajowej tej drużyny nie ma w bazie, więc jej siła to szacunek z samych meczów "
+                             "pucharowych (kilka-kilkanaście w sezonie). Procenty tego meczu są mniej pewne.")
     b2b = 0.0
     if "b2b" in poprawki:
         wczoraj = (date.fromisoformat(data_meczu) - timedelta(days=1)).isoformat()

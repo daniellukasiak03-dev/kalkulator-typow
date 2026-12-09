@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 
 import numpy as np
 import pandas as pd
@@ -40,9 +41,40 @@ def tabela_startowa(liga: str, con=None):
     return (t, t["stan"].iloc[0], t["dyscyplina"].iloc[0]) if len(t) else None
 
 
+def _z_ligami_krajowymi(liga: str, con) -> pd.DataFrame:
+    """Europejski puchar: mecze wszystkich pucharów i lig krajowych razem, na jednej skali siły.
+
+    Sam puchar to 8-15 meczów drużyny w sezonie, więc siłę bierzemy głównie z ligi krajowej, a mecze pucharowe
+    wiążą ligi między sobą (drużyna, która w pucharze ogrywa rywali z mocniejszej ligi, podnosi ocenę swojej ligi).
+    Nazwy z lig krajowych są zamieniane na nazwy ESPN (takie ma puchar) słownikiem `nazwy`, który aplikacja buduje
+    z rozegranych meczów. Kolumna `liga` zostaje prawdziwa; wiersze spoza pytanej ligi służą tylko do oceny siły.
+    """
+    from zrodla import wlasne
+    df = pd.read_sql_query("SELECT * FROM mecze WHERE dyscyplina='pilka' AND zrodlo!=? ORDER BY data, id", con, params=(wlasne.ZRODLO,))
+    try:
+        pary = con.execute("SELECT nasza, obca FROM nazwy WHERE zrodlo='espn-pilka'").fetchall()
+    except Exception:       # baza bez słownika nazw: zostają nazwy krajowe
+        pary = []
+    na_espn: dict = {}
+    for nasza, obca in pary:
+        na_espn.setdefault(nasza, set()).add(obca)
+    ile_naszych = Counter(o for _, o in set(map(tuple, pary)))      # ta sama nazwa ESPN dla dwóch różnych drużyn: nie łączymy
+    na_espn = {n: next(iter(o)) for n, o in na_espn.items() if len(o) == 1 and ile_naszych[next(iter(o))] == 1}
+    na_espn.update({nasza: obca for obca, nasza in baza.konfiguracja()["pilka"].get("puchary_nazwy", {}).items()})
+    krajowe = (df["zrodlo"] != "espn-puchar").to_numpy()
+    for kol in ("gospodarz", "gosc"):
+        df.loc[krajowe, kol] = df.loc[krajowe, kol].map(lambda n: na_espn.get(n, n))
+    df["w_lidze"] = df["liga"] == liga
+    df["puchar"] = ~krajowe           # mecze wszystkich pucharów: z nich liczona jest poprawka na remisy
+    return df
+
+
 def wczytaj(liga: str, con=None, tylko_zasadniczy: bool = True) -> pd.DataFrame:
     con = con or baza.polacz()
-    df = pd.read_sql_query("SELECT * FROM mecze WHERE liga=? ORDER BY data, id", con, params=(liga,))
+    if liga in baza.konfiguracja()["pilka"].get("puchary", {}):
+        df = _z_ligami_krajowymi(liga, con)
+    else:
+        df = pd.read_sql_query("SELECT * FROM mecze WHERE liga=? ORDER BY data, id", con, params=(liga,))
     if len(df):   # z całego terminarza (z play-off), przed odcięciem
         b = dzien_po_dniu(df)
         df = df.merge(b, on="id", how="left")

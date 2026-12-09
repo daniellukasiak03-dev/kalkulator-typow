@@ -203,6 +203,47 @@ Dla porównania pięć głównych lig: 0,4-1,7 pp w pełnych sezonach. Uwagi:
 Kolejną ligę ze źródła dopisuje się w `config.toml`: kod w `[pilka.ligi]` albo `[pilka.dodatkowe]`, kod ESPN
 w `[pilka.espn]` (albo kraj w `[pilka.kraje]`), potem odświeżanie i `python -m sprawdzenie.test_kroczacy "Nazwa ligi"`.
 
+## Europejskie puchary: Liga Mistrzów, Liga Europy, Liga Konferencji
+
+Dodane 9 grudnia 2026. Mecze z ESPN od sezonu 2023/24: faza ligowa (grupowa) i pucharowa, bez eliminacji.
+Odświeżanie: `python -m zrodla.odswiez puchary` (jest też w pełnym odświeżaniu).
+
+**Jak liczone.** Sam puchar to 8-15 meczów drużyny w sezonie, za mało na ocenę siły. Dlatego do meczu pucharowego
+model bierze **wszystkie ligi krajowe z bazy i wszystkie trzy puchary razem** i liczy jedną wspólną skalę siły:
+drużyna jest oceniana głównie z ligi krajowej, a mecze pucharowe wiążą ligi między sobą. Poprawka na remisy jest
+liczona **tylko z meczów pucharowych**, bo remisów jest tam wyraźnie mniej niż w ligach.
+
+**Co wyszło w teście kroczącym** (1297 meczów, sezony 2024/25, 2025/26 i bieżący; każdy mecz policzony z danych
+sprzed jego dnia):
+
+| | Meczów | Faworyt 1X2: zapowiadane / trafione | Remisy: zapowiadane / było | Błąd kalibracji 2024/25, 2025/26, 2026/27 |
+|---|---|---|---|---|
+| Liga Mistrzów | 470 | 55,6% / 61,5% | 18,9% / 15,7% | 0,9 / 1,6 / 3,2 pp |
+| Liga Europy | 458 | 51,5% / 53,7% | 20,7% / 19,4% | 0,9 / 0,9 / 2,3 pp |
+| Liga Konferencji | 369 | 52,0% / 50,4% | 21,2% / 20,6% | 0,8 / 0,6 / 2,2 pp |
+
+- Poprawka na remisy z samych pucharów: bez niej model zapowiadał 25,2% remisów przy 18,4% faktycznych. Strata
+  logarytmiczna 1X2 0,9702 → 0,9584 (t 3,7 na mecz; w sezonach osobno 2,0 / 3,0 / 1,4, kierunek zawsze ten sam).
+- Łączenie z ligami krajowymi wobec liczenia z samych pucharów: strata 1X2 ok. 0,958 wobec 0,969. Różnicy nie
+  mierzyłem mecz po meczu w tym samym przebiegu, więc traktuj ją jako orientacyjną.
+- Próba „rozciągania" różnic sił i osobnego poziomu goli na puchar (dopasowane na meczach pucharowych) nie obroniła
+  się: faworyci z szansą 60%+ zaczynali wchodzić rzadziej, niż zapowiadano (71,6% zapowiadane, 67,4% trafione).
+
+**Gdzie puchary są najsłabsze:**
+- **Liga Mistrzów: prognozy są zbyt ostrożne.** Faworyci z szansą 60%+ wygrywali w 78,0% przy zapowiadanych 70,5%
+  (150 meczów), a goli padało 3,45 na mecz przy zapowiadanych 3,13.
+- **Liga Europy: odwrotnie**, faworyci 60%+ wygrywali w 63,9% przy zapowiadanych 67,9% (83 mecze, mała próba).
+  W Lidze Konferencji 67,5% przy 66,4%.
+- **Drużyny z lig, których nie ma w bazie** (Czechy, Szwajcaria, Serbia, Chorwacja, Ukraina, Cypr i inne; w sezonach
+  2025/26-2026/27 ok. 25% występów): oceniane z samych meczów pucharowych. Aplikacja pisze to przy meczu.
+  Polskie, rumuńskie, fińskie i irlandzkie drużyny są powiązane z ligą krajową (słownik `[pilka.puchary_nazwy]`
+  w `config.toml`; nową drużynę z tych lig trzeba tam dopisać).
+- Mecze rozstrzygnięte w dogrywce lub karnych (ok. 10 na sezon w każdym pucharze) nie wchodzą do danych: ESPN
+  podaje ich wynik z golami z dogrywki, a model liczy 90 minut.
+- Typy na połowy korzystają z podziału goli z lig krajowych; w pucharach nie da się ich sprawdzić (brak wyników połów).
+- Bieżący sezon ma po 70-100 meczów na puchar, stąd błąd kalibracji 2-3 pp: to mała próba, nie wiem, czy coś więcej.
+- Dwumecze: model nie wie, że drużyna broni zaliczki z pierwszego meczu. Awansu nie liczy, tylko wynik meczu.
+
 ## Ligi hokejowe i koszykarskie poza NHL, NBA i Euroligą
 
 Lista meczów ma zakładki **Piłka nożna / Hokej / Koszykówka**. Dodane są wszystkie ligi, dla których znalazłem

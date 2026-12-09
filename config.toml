@@ -86,6 +86,24 @@ Romania = "ROU"
 "Chiny Super League" = "chn.1"
 "MLS" = "usa.1"
 
+# Europejskie puchary (zrodla/pilka_puchary.py): rozgrywki -> kod w ESPN. Siła drużyn liczona z meczów pucharowych
+# i lig krajowych razem (jedna wspólna skala), bo sam puchar to 8-15 meczów drużyny w sezonie.
+[pilka.puchary]
+"Liga Mistrzów" = "uefa.champions"
+"Liga Europy" = "uefa.europa"
+"Liga Konferencji" = "uefa.europa.conf"
+
+# Nazwa drużyny w pucharach (ESPN) -> nazwa w lidze krajowej, dla lig, których terminarza nie bierzemy z ESPN
+# (Polska, Rumunia, Finlandia, Irlandia), więc słownik nazw nie powstaje tam sam. Drużyna pucharowa z ligi,
+# której nie ma w bazie (np. Czechy, Szwajcaria, Serbia), jest oceniana z samych meczów pucharowych.
+[pilka.puchary_nazwy]
+"Legia Warsaw" = "Legia"
+"Jagiellonia Bialystok" = "Jagiellonia"
+"Raków Czestochowa" = "Rakow"
+"Universitatea Craiova" = "Univ. Craiova"
+"KuPS Kuopio" = "KuPS"
+"HJK Helsinki" = "HJK"
+
 # Ustawienia tylko dla jednej ligi nadpisują ustawienia dyscypliny.
 [model.liga."NBA"]
 # Doganianie poziomu ligi włączone tylko w NBA (w innych ligach niesprawdzone; w Eurolidze próba nic nie dała).

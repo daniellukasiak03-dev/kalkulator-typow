@@ -176,8 +176,12 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
                     dogrywki: bool = False, iteracje: int = 40, waga_strzalow: float = 0.0,
                     poprawki: tuple = (), kara_poprawek: float = 300.0,
                     start: pd.DataFrame | None = None, start_dzien: str | None = None,
-                    sciaganie_sumy: float = 1.0, remis_bez_00: bool = False) -> SilaPoisson:
+                    sciaganie_sumy: float = 1.0, remis_bez_00: bool = False, remisy_z: str | None = None) -> SilaPoisson:
     """Dopasowuje siłę drużyn z meczów rozegranych PRZED dniem `dzien`.
+
+    `remisy_z`: nazwa kolumny (prawda / fałsz) wskazującej mecze, z których liczona jest poprawka na remisy.
+    Europejskie puchary: siła drużyn z pucharów i lig krajowych razem, ale remisów w pucharach jest wyraźnie mniej
+    niż w ligach (drużyny są mniej wyrównane, a model i tak ich nie doszacowuje), więc poprawka tylko z pucharów.
 
     `sciaganie_sumy` < 1: prognozowana suma goli meczu jest ściągana do średniej ligi (patrz `SilaPoisson.prognoza`).
     `remis_bez_00`: poprawka na remisy nie podnosi wyniku 0:0 (w danych nadwyżka remisów to 1:1, 2:2, nie 0:0).
@@ -272,6 +276,9 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
         s1 = (mu_g + mu_a) + sciaganie_sumy * (lg + la - mu_g - mu_a)
         lg, la = lg * s1 / (lg + la), la * s1 / (lg + la)
     lg_r, la_r, remis_r, w_r = lg, la, (gg == ga).astype(float), w
+    if remisy_z and remisy_z in m:
+        wyb = m[remisy_z].to_numpy(dtype=bool)
+        lg_r, la_r, remis_r, w_r = lg[wyb], la[wyb], remis_r[wyb], w[wyb]
     if start is not None and start_remisy is not None:
         # remisy z tabeli startowej: mecze u siebie każdej drużyny liczone jak mecze z przeciętnym rywalem
         it, wt, udzial = start_remisy
