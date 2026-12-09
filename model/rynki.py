@@ -154,6 +154,8 @@ def wszystkie_rynki(sym: Symulacja) -> list[Typ]:
         t += zwyciezca(sym) + wynik_1x2(sym, "reg")[:3]
         for o, zh, zs, ks in (("mecz", 15, 24, 2.0), ("1p", 10, 16, 2.0), ("k1", 6, 10, 1.0),
                               ("k2", 6, 10, 1.0), ("k3", 6, 10, 1.0), ("k4", 6, 10, 1.0)):
+            if not ma_okres(sym, o):      # liga bez wyników kwart (np. NCAA): tylko cały mecz
+                continue
             g, a = punkty(sym, o)
             sr_r, sr_s = _srodek(a - g), _srodek(g + a)
             for dl in np.arange(-zh, zh + 0.1, 1.0):

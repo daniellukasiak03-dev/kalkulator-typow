@@ -76,3 +76,26 @@ def test_espn_inna_liga_koszykarska_ma_wlasna_nazwe_sezon_i_minuty():
     m = nba_espn.parsuj_dzien(j, "2026-08-15", u)[0]
     assert (m["id"], m["liga"], m["sezon"], m["zrodlo"], m["staty"]["minuty"]) == ("espn-wnba:9", "WNBA", 2026, "espn-wnba", 40)
     assert nba_espn.parsuj_dzien(j, "2026-08-15") == []          # te same dane jako NBA: numer drużyny powyżej 30, odrzucone
+
+
+def test_espn_ncaa_dwie_polowy_i_nazwa_uczelni():
+    u = {"liga": "NCAA", "slug": "mens-college-basketball", "prefiks": "espn-ncaa", "maks_id": None, "minuty": 40,
+         "miesiace": [11, 12, 1, 2, 3, 4], "sezon_od_roku": -1, "okresow": 2, "nazwa": "location", "parametry": "&groups=50&limit=500"}
+
+    def strona(gdzie, uczelnia, czesci):
+        return {"homeAway": gdzie, "score": str(sum(czesci)), "team": {"id": "248", "abbreviation": "X", "location": uczelnia},
+                "linescores": [{"value": k} for k in czesci]}
+
+    def mecz(nr, g, a, stan="STATUS_FINAL"):
+        return {"id": nr, "date": "2026-12-05T22:30Z", "season": {"year": 2027, "type": 2},
+                "competitions": [{"status": {"type": {"name": stan}}, "neutralSite": False,
+                                  "competitors": [strona("home", "Houston", g), strona("away", "Texas State", a)]}]}
+    j = {"events": [mecz("1", [26, 47], [25, 26]), mecz("2", [30, 30, 9], [28, 32, 7]), mecz("3", [], [], "STATUS_SCHEDULED")]}
+    a, b = nba_espn.parsuj_dzien(j, "2026-12-05", u)
+    assert (a["gospodarz"], a["gosc"], a["sezon"], a["pkt_g"], a["reg_g"], a["zakonczenie"], a["okresy_g"]) == \
+        ("Houston", "Texas State", 2026, 73, 73, "REG", None)
+    assert a["staty"] == {"dogrywki": 0, "minuty": 40, "polowy_g": [26, 47], "polowy_a": [25, 26]}
+    assert (b["pkt_g"], b["reg_g"], b["reg_a"], b["zakonczenie"], b["staty"]["dogrywki"]) == (69, 60, 60, "OT", 1)
+    plan, _ = nba_espn.parsuj_terminarz(j, "2026-12-05", u)
+    assert [(m["gospodarz"], m["gosc"]) for m in plan] == [("Houston", "Texas State")]
+    assert nba_espn._adres_dnia(u, "2026-12-05").endswith("mens-college-basketball/scoreboard?dates=20261205&groups=50&limit=500")

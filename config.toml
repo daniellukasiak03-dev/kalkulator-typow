@@ -99,12 +99,16 @@ poprawki = []                 # w Eurolidze żaden czynnik się nie obronił (ta
 poprawki = []
 [model.liga."WNBA"]
 poprawki = []
-[model.liga."G League"]
+[model.liga."NCAA"]
 poprawki = []
 
 [koszykowka.espn]             # ligi z ESPN poza NBA: nazwa -> ustawienia (zrodla/nba_espn.py)
 "WNBA" = { slug = "wnba", prefiks = "espn-wnba", minuty = 40, miesiace = [5, 6, 7, 8, 9, 10], sezon_od_roku = 0 }
-"G League" = { slug = "nba-development", prefiks = "espn-gl", minuty = 48, miesiace = [11, 12, 1, 2, 3, 4], sezon_od_roku = -1, zasadnicze = [2, 5] }   # 5 = Showdown Cup, pierwsza część sezonu
+# NCAA (koszykówka uczelniana mężczyzn, Division I): 2 połowy po 20 minut, ponad 360 drużyn. groups=50 = wszystkie mecze Division I
+# (bez tego ESPN podaje tylko mecze czołowej 25). Nazwa drużyny = nazwa uczelni, bo skróty nie są jednoznaczne.
+# tylko_znane: z terminarza wypadają mecze z uczelniami spoza Division I (model ich nie zna).
+# boxy = false: statystyk meczowych nie pobieramy (ok. 6 tys. meczów na sezon), prognoza liczona z samych wyników.
+"NCAA" = { slug = "mens-college-basketball", prefiks = "espn-ncaa", minuty = 40, miesiace = [11, 12, 1, 2, 3, 4], sezon_od_roku = -1, okresow = 2, parametry = "&groups=50&limit=500", nazwa = "location", boxy = false, tylko_znane = true }
 
 [euroliga]
 ligi = { E = "Euroliga", U = "EuroCup" }      # kod rozgrywek w API -> nazwa ligi w aplikacji
