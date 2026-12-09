@@ -206,7 +206,7 @@ w `[pilka.espn]` (albo kraj w `[pilka.kraje]`), potem odświeżanie i `python -m
 ## Ligi hokejowe i koszykarskie poza NHL, NBA i Euroligą
 
 Lista meczów ma zakładki **Piłka nożna / Hokej / Koszykówka**. Dodane są wszystkie ligi, dla których znalazłem
-darmowe źródło z historią wyników: hokej AHL, ECHL, OHL, WHL, QMJHL, PWHL, Liiga, SHL; koszykówka EuroCup, WNBA, G League.
+darmowe źródło z historią wyników: hokej AHL, ECHL, OHL, WHL, QMJHL, PWHL, Liiga, SHL; koszykówka EuroCup, WNBA, NCAA (od 9 grudnia 2026; G League usunięta, bo nie da się jej obstawiać).
 
 Liczy je ten sam model co NHL i NBA, z tymi samymi ustawieniami (dobranymi na NHL i NBA w sezonie 2024/25).
 Błąd kalibracji w teście kroczącym (pp; sezony 2024/25, 2025/26, bieżący):
@@ -224,7 +224,7 @@ Błąd kalibracji w teście kroczącym (pp; sezony 2024/25, 2025/26, bieżący):
 | PWHL | 210 | 1,5 | 1,0 | sezon nie ruszył |
 | NBA (porównanie) | 2787 | 0,2 | 0,3 | 1,4 |
 | WNBA (sezony 2024, 2025, 2026) | 859 | 0,2 | 0,4 | 0,8 |
-| G League | 1697 | 0,4 | 1,1 | 1,0 |
+| NCAA (własne ściąganie, opis niżej) | 13283 | 0,4 | 0,5 | 0,3 |
 | EuroCup | 488 | 0,9 | 1,3 | 1,0 |
 
 Czego w tych ligach nie ma:
@@ -233,9 +233,23 @@ Czego w tych ligach nie ma:
   nie były mierzone. Braków zawodników i kursów aplikacja dla tych lig nie pobiera (kurs wpiszesz ręcznie lub ze zrzutu).
 - **Tercje**: tylko w Lidze. W ligach z HockeyTech i w SHL źródło podaje sam wynik końcowy, więc typów na tercje nie ma.
 - **Rynki zawodników**: nadal tylko NBA.
-- **G League** ma własne przepisy (jeden rzut wolny wart 2 lub 3 punkty, dogrywka do określonej liczby punktów);
-  model ich nie zna. Kalibracja wyszła dobrze, ale rynków na rzuty wolne i dogrywkę nie należy z niego brać.
-- **WNBA i G League**: suma punktów zaniżona średnio o 1,0-1,4 pkt (jak w Eurolidze: punktów przybywa z sezonu na sezon).
+- **NCAA** (koszykówka uczelniana mężczyzn, Division I; ponad 360 drużyn, ok. 5800 meczów w sezonie):
+  - Źródło podaje wynik, połowy i dogrywki. Statystyk meczowych nie pobieram (ok. 6 tys. meczów na sezon), więc
+    prognoza jest liczona z samych wyników, tak jak w ligach własnych: tempo wszystkich drużyn przyjęte jako równe.
+  - **Tylko typy na cały mecz.** Mecz ma dwie połowy po 20 minut; wyniki połów są w bazie, ale model zna tylko
+    podział na kwarty, więc typów na połowy na razie nie liczy.
+  - Ściąganie do średniej dobrane osobno na sezonie 2024/25 (`grzbiet = 0.5` w `[model.liga."NCAA"]`): strata
+    logarytmiczna 0,5394 wobec 0,5436 przy ustawieniu NBA (3); wartości 0,03-0,5 nie różnią się między sobą,
+    10 i 30 są gorsze. Okres ważenia 120 dni jak w NBA (60, 200 i 365 dni gorsze).
+  - Test kroczący na 13 283 meczach: błąd kalibracji 0,4 / 0,5 / 0,3 pp; faworyt wygrywał w 72,9% / 72,4% / 74,8%
+    przy zapowiadanych 72,3% / 72,4% / 75,9%; średni błąd sumy punktów +0,5 / -0,4 / +0,1. Typy z szansą 90%+
+    wchodziły w 90,6% przy zapowiadanych 91,7%, handicapy o 1,1-1,5 pp częściej niż zapowiadane.
+  - Drużyny mają nazwy uczelni (Duke, North Carolina). Mecze z uczelniami spoza Division I są pomijane: w wynikach
+    (drużyna z 1-2 meczami w sezonie nie wchodzi do modelu) i w terminarzu.
+  - Czego nie ma: braków zawodników, formy, meczu dzień po dniu, rynków zawodników. Na początku sezonu (listopad)
+    model zna drużyny tylko z poprzedniego sezonu, a składy uczelni zmieniają się co roku bardziej niż w ligach
+    zawodowych; tego okresu osobno nie mierzyłem.
+- **WNBA**: suma punktów zaniżona średnio o 1,0-1,4 pkt (jak w Eurolidze: punktów przybywa z sezonu na sezon).
 - **PWHL**: 210 meczów w teście, więc jej kalibracja jest niepewna.
 - Drużyny pokazane są skrótami ze źródeł (np. CLE, GR), jak w NBA i NHL.
 
@@ -763,7 +777,8 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
 | ESPN (nieoficjalne JSON) | NBA, NHL | lista kontuzji i zawieszeń: status, uraz, przewidywany powrót | to ogłoszone braki, nie potwierdzony skład |
 | api-live.euroleague.net (oficjalne, publiczne) | Euroliga | wyniki z kwartami i dogrywkami, statystyki drużyn i zawodników, terminarz do końca sezonu | limit zapytań: jedno na sekundę, pierwsze pobranie ok. 25 minut |
 | api-live.euroleague.net | EuroCup | to samo co Euroliga (to samo API, kod rozgrywek U) | jak Euroliga |
-| ESPN (nieoficjalne JSON) | WNBA, G League | wyniki z kwartami, statystyki drużyn i zawodników, terminarz na 10 dni | kursów zwykle brak; WNBA gra od maja do października |
+| ESPN (nieoficjalne JSON) | WNBA | wyniki z kwartami, statystyki drużyn i zawodników, terminarz na 10 dni | kursów zwykle brak; WNBA gra od maja do października |
+| ESPN (nieoficjalne JSON) | NCAA | wynik, połowy, dogrywki; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings), gdy ESPN je podaje | bez statystyk meczowych i zawodników; pierwsze pobranie ok. 2 minut |
 | HockeyTech (API stron lig, publiczne klucze) | AHL, ECHL, OHL, WHL, QMJHL, PWHL | wynik końcowy, dogrywka / karne, terminarz na 14 dni | **bez goli w tercjach i bez strzałów**, kursów brak |
 | liiga.fi (API strony ligi) | Liiga (Finlandia) | wynik, dogrywka / karne, gole w tercjach, terminarz na 14 dni | kursów brak |
 | shl.se (API strony ligi) | SHL (Szwecja) | wynik końcowy, dogrywka / karne, terminarz na 14 dni | bez tercji, kursów brak |

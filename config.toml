@@ -101,6 +101,7 @@ poprawki = []
 poprawki = []
 [model.liga."NCAA"]
 poprawki = []
+grzbiet = 0.5                 # dobrane na 2024/25: w NCAA slabsze sciaganie niz w NBA (0,03-0,5 bez roznicy, 3 wyraznie gorzej)
 
 [koszykowka.espn]             # ligi z ESPN poza NBA: nazwa -> ustawienia (zrodla/nba_espn.py)
 "WNBA" = { slug = "wnba", prefiks = "espn-wnba", minuty = 40, miesiace = [5, 6, 7, 8, 9, 10], sezon_od_roku = 0 }
