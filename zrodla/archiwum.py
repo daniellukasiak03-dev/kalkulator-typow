@@ -1,7 +1,7 @@
 """Starsze sezony (sprzed `pierwszy_sezon`) do zakładki „Ostatnie mecze i H2H". Pobierane raz, na żądanie:
 
     python -m zrodla.archiwum                 (wszystko)
-    python -m zrodla.archiwum pilka nhl       (wybrane: pilka / puchary / nhl / nba / euroliga / liiga)
+    python -m zrodla.archiwum pilka nhl       (wybrane: pilka / puchary / nhl / hokej / nba / ncaa / wnba / euroliga / liiga)
 
 Mecze trafiają do osobnej tabeli `mecze_dawne`. Model ich NIE czyta: siła drużyn, strojenie i test kroczący
 zostają na sezonach od `pierwszy_sezon`, więc dopisanie archiwum nie zmienia żadnego procentu.
@@ -154,7 +154,56 @@ def liga_liiga(con, od: int, pierwszy: int) -> dict:
     return raport
 
 
-CZESCI = {"pilka": pilka, "puchary": puchary, "nhl": liga_nhl, "nba": liga_nba, "euroliga": liga_euroliga, "liiga": liga_liiga}
+def liga_ncaa(con, od: int, pierwszy: int) -> dict:
+    u = nba_espn.ustawienia("NCAA")
+    return _dniami(con, "NCAA", od, pierwszy, tuple(u["miesiace"]), lambda d: nba_espn._adres_dnia(u, d),
+                   lambda j, d: nba_espn.parsuj_dzien(j, d, u), watki=6)
+
+
+def liga_wnba(con, od: int, pierwszy: int) -> dict:
+    """WNBA gra od maja do października, sezon = rok kalendarzowy, stąd dni liczone od roku wcześniej."""
+    u = nba_espn.ustawienia("WNBA")
+    return _dniami(con, "WNBA", od - 1, pierwszy, tuple(u["miesiace"]), lambda d: nba_espn._adres_dnia(u, d),
+                   lambda j, d: [m for m in nba_espn.parsuj_dzien(j, d, u) if m["sezon"] >= od])
+
+
+def hokej(con, od: int, pierwszy: int) -> dict:
+    """AHL, ECHL, OHL, WHL, QMJHL (HockeyTech) i SHL: jedno zapytanie na sezon. PWHL gra dopiero od 2023/24."""
+    gotowe, raport, dzis = baza.pobrane_klucze(con, ZRODLO), {}, date.today().isoformat()
+    for liga, ust in baza.konfiguracja().get("hokej", {}).get("ligi", {}).items():
+        n = 0
+        try:
+            if ust["rodzaj"] == "hockeytech":
+                adres = "https://lscluster.hockeytech.com/feed/"
+                wspolne = {"feed": "modulekit", "key": ust["klucz"], "client_code": ust["kod"], "fmt": "json"}
+                sezony = hokej_ligi.sezony_hockeytech(pobierz(adres, params={**wspolne, "view": "seasons"}).json(), od)
+                for sid, rok in sezony:
+                    if rok >= pierwszy or f"{liga}:{rok}" in gotowe:
+                        continue
+                    j = pobierz(adres, params={**wspolne, "view": "schedule", "season_id": sid}).json()
+                    n += _zapisz(con, hokej_ligi.parsuj_hockeytech(j, liga, ust["kod"], rok, dzis)[0], pierwszy)
+                    baza.oznacz_pobranie(con, ZRODLO, f"{liga}:{rok}")
+            elif ust["rodzaj"] == "shl":
+                adres = "https://www.shl.se/api/sports-v2"
+                filtr = pobierz(f"{adres}/season-series-game-types-filter").json()
+                seria = next(s["uuid"] for s in filtr["series"] if s["code"] == ust.get("seria", "SHL"))
+                rodzaj = next(g["uuid"] for g in filtr["gameType"] if g["code"] == "regular")
+                for s in filtr["season"]:
+                    if not s["code"].isdigit() or not od <= int(s["code"]) < pierwszy or f"{liga}:{s['code']}" in gotowe:
+                        continue
+                    j = pobierz(f"{adres}/game-schedule", params={"seasonUuid": s["uuid"], "seriesUuid": seria, "gameTypeUuid": rodzaj,
+                                                                   "gamePlace": "all", "played": "all"}).json()
+                    n += _zapisz(con, hokej_ligi.parsuj_shl(j, liga, int(s["code"]), dzis)[0], pierwszy)
+                    baza.oznacz_pobranie(con, ZRODLO, f"{liga}:{s['code']}")
+            else:
+                continue        # Liiga ma własną część
+        except (BladZrodla, ValueError, KeyError, TypeError, StopIteration) as e:
+            raport[f"{liga} błąd"] = str(e)
+        raport[liga] = n
+    return raport
+
+
+CZESCI = {"pilka": pilka, "puchary": puchary, "hokej": hokej, "ncaa": liga_ncaa, "wnba": liga_wnba, "nhl": liga_nhl, "nba": liga_nba, "euroliga": liga_euroliga, "liiga": liga_liiga}
 
 
 def main(argv: list[str]) -> int:

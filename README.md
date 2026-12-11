@@ -34,10 +34,10 @@ czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona dzia
   - **Starsze sezony do H2H** (`python -m zrodla.archiwum`, pobierane raz): piłka od 2010/11 (ligi „dodatkowe",
     m.in. Ekstraklasa, od 2012), Liga Mistrzów i Liga Europy od 2015/16, Liga Konferencji od 2021/22 (od fazy
     grupowej; tu także mecze rozstrzygnięte w dogrywce lub karnych, z dopiskiem i wynikiem z golami z dogrywki),
-    NHL, NBA, Euroliga, EuroCup i Liiga od 2015/16. Leżą w osobnej tabeli `mecze_dawne`
+    NHL, AHL, ECHL, OHL, WHL, QMJHL, SHL, Liiga, NBA, NCAA, WNBA, Euroliga i EuroCup od 2015/16. Leżą w osobnej tabeli `mecze_dawne`
     i **model ich nie czyta**: siła drużyn, strojenie i test kroczący zostają na sezonach od 2023/24, więc żaden
-    procent się przez to nie zmienił. Bez starszych sezonów zostają: NCAA, WNBA, SHL oraz
-    AHL, ECHL, OHL, WHL, QMJHL i PWHL (tam historia jest od 2023/24).
+    procent się przez to nie zmienił. PWHL gra dopiero od 2023/24, a OHL nie
+    rozegrała sezonu 2020/21. W ligach HockeyTech i SHL archiwum to sam sezon zasadniczy, bez play-off.
 - **Widok meczu**: prognoza wyniku, ostrzeżenia, braki zawodników, kursy z szansą modelu dla tego samego typu,
   własna linia (wpisujesz linię bukmachera, dostajesz szansę obu stron) i wszystkie typy od najwyższej szansy
   z przedziałem niepewności. Wybór rynku, okresu gry i wyszukiwanie tylko zawężają widok, niczego nie odrzucają.
