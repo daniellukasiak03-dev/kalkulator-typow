@@ -41,3 +41,17 @@ def test_poprawka_na_remisy_tylko_ze_wskazanych_meczow():
     z_pucharu = dopasuj_poisson(m, "2027-01-01", 300, 8.0, remisy_z="puchar")
     assert wszystkie.mnoznik_remisow > 1.3 and z_pucharu.mnoznik_remisow < wszystkie.mnoznik_remisow - 0.2
     assert np.allclose(wszystkie.atak, z_pucharu.atak)       # siła drużyn ta sama, zmienia się tylko poprawka na remisy
+
+
+def test_archiwum_pucharow_zostawia_mecz_po_dogrywce_i_wybiera_dni():
+    from datetime import date
+    from zrodla import archiwum
+    j = {"events": [{"id": str(n), "date": "2016-05-28T18:45Z", "competitions": [{"status": {"type": {"name": stan}}, "competitors": [
+        {"homeAway": "home", "score": g, "team": {"displayName": "Real Madrid"}},
+        {"homeAway": "away", "score": a, "team": {"displayName": "Atlético Madrid"}}]}]}
+        for n, (stan, g, a) in enumerate([("STATUS_FINAL_PEN", "1", "1"), ("STATUS_FULL_TIME", "2", "0"), ("STATUS_POSTPONED", "0", "0")])]}
+    m = archiwum._mecze_pucharu(j, "2016-05-28", "Liga Mistrzów")
+    assert sorted((x["zakonczenie"], x["pkt_g"], x["pkt_a"], x["sezon"]) for x in m) == [("REG", 2, 0, 2015), ("SO", 1, 1, 2015)]
+    assert archiwum._dzien_pucharowy(date(2016, 5, 28)) and archiwum._dzien_pucharowy(date(2020, 8, 23))     # finały
+    assert archiwum._dzien_pucharowy(date(2018, 10, 23)) and not archiwum._dzien_pucharowy(date(2018, 10, 27))
+    assert not archiwum._dzien_pucharowy(date(2018, 7, 24))                                                 # eliminacje pomijamy

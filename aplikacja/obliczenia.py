@@ -570,7 +570,7 @@ def _wiersz_historii(r, liga: str, u_siebie: bool) -> dict:
     if pilka and r["okresy_g"] and r["okresy_a"]:
         polowa = [json.loads(r["okresy_g"])[0], json.loads(r["okresy_a"])[0]]
     return {"data": r["data"], "liga": r["liga"], "gospodarz": r["gospodarz"], "gosc": r["gosc"], "g": g, "a": a, "polowa": polowa,
-            "po": None if pilka or r["zakonczenie"] in (None, "REG") else ("karne" if r["zakonczenie"] == "SO" else "dogrywka"),
+            "po": None if r["zakonczenie"] in (None, "REG") else ("karne" if r["zakonczenie"] == "SO" else "dogrywka"),
             "u_siebie": u_siebie, "za": za, "przeciw": przeciw, "wynik": "Z" if za > przeciw else "R" if za == przeciw else "P",
             "ta_liga": r["liga"] == liga, "typ": r["typ"]}
 

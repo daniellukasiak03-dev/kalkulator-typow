@@ -1,7 +1,7 @@
 """Starsze sezony (sprzed `pierwszy_sezon`) do zakładki „Ostatnie mecze i H2H". Pobierane raz, na żądanie:
 
     python -m zrodla.archiwum                 (wszystko)
-    python -m zrodla.archiwum pilka nhl       (wybrane: pilka / nhl / nba / euroliga / liiga)
+    python -m zrodla.archiwum pilka nhl       (wybrane: pilka / puchary / nhl / nba / euroliga / liiga)
 
 Mecze trafiają do osobnej tabeli `mecze_dawne`. Model ich NIE czyta: siła drużyn, strojenie i test kroczący
 zostają na sezonach od `pierwszy_sezon`, więc dopisanie archiwum nie zmienia żadnego procentu.
@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from dane import baza
-from zrodla import euroliga, hokej_ligi, nba_espn, nhl, pilka_csv
+from zrodla import euroliga, hokej_ligi, nba_espn, nhl, pilka_csv, pilka_espn, pilka_puchary
 from zrodla.wspolne import BladZrodla, dni, pobierz
 
 ZRODLO = "archiwum"
@@ -51,9 +51,10 @@ def pilka(con, od: int, pierwszy: int) -> dict:
     return raport
 
 
-def _dniami(con, liga: str, od: int, pierwszy: int, miesiace, adres, parsuj, watki: int = 4) -> dict:
+def _dniami(con, liga: str, od: int, pierwszy: int, miesiace, adres, parsuj, watki: int = 4, czy_dzien=None) -> dict:
     gotowe = baza.pobrane_klucze(con, ZRODLO)
-    lista = [d.isoformat() for d in dni(date(od, 9, 1), date(pierwszy, 8, 31)) if d.month in miesiace and f"{liga}:{d}" not in gotowe]
+    lista = [d.isoformat() for d in dni(date(od, 9, 1), date(pierwszy, 8, 31))
+             if d.month in miesiace and f"{liga}:{d}" not in gotowe and (czy_dzien is None or czy_dzien(d))]
 
     def dzien(klucz):
         try:
@@ -84,6 +85,39 @@ def liga_nba(con, od: int, pierwszy: int) -> dict:
     u = nba_espn.ustawienia("NBA")
     return _dniami(con, "NBA", od, pierwszy, (10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9),
                    lambda d: nba_espn._adres_dnia(u, d), lambda j, d: nba_espn.parsuj_dzien(j, d, u))
+
+
+def _dzien_pucharowy(d: date) -> bool:
+    """Puchary grają we wtorki, środy i czwartki; finały bywają w soboty (koniec maja, początek czerwca),
+    a sezon 2019/20 kończył się turniejem w sierpniu 2020. Eliminacje (lipiec, sierpień) pomijamy, jak w nowszych sezonach."""
+    if (d.year, d.month) == (2020, 8) or (d.month == 5 and d.day >= 15) or (d.month == 6 and d.day <= 10):
+        return True
+    return d.month not in (6, 7, 8) and d.weekday() in (1, 2, 3)
+
+
+def _mecze_pucharu(j: dict, dzien: str, liga: str) -> list[dict]:
+    """Jak w nowszych sezonach, ale mecz rozstrzygnięty w dogrywce lub karnych zostaje (z oznaczeniem): tu chodzi
+    o historię spotkań, nie o dane dla modelu. Jego wynik zawiera gole z dogrywki."""
+    lista = pilka_espn.parsuj_dzien(j)
+    mecze = pilka_puchary.mecze_dnia(lista, liga, dzien)[0]
+    for m in lista:
+        if m["stan"] in pilka_puchary.PO_DOGRYWCE and "wynik_po_dogrywce" in m:
+            g, a = m["wynik_po_dogrywce"]
+            mecze.append(dict(id=f"{pilka_puchary.ZRODLO}:{m['espn_id']}", dyscyplina="pilka", liga=liga, sezon=pilka_puchary._sezon(dzien),
+                              data=dzien, start_utc=m["start_utc"], gospodarz=m["gospodarz"], gosc=m["gosc"], neutralny=m["neutralny"],
+                              pkt_g=g, pkt_a=a, reg_g=g, reg_a=a, typ="zasadniczy", zrodlo=pilka_puchary.ZRODLO,
+                              zakonczenie="SO" if m["stan"] == "STATUS_FINAL_PEN" else "OT"))
+    return mecze
+
+
+def puchary(con, od: int, pierwszy: int) -> dict:
+    raport = {}
+    for liga, slug in pilka_puchary.puchary().items():
+        start = max(od, 2021) if slug.endswith(".conf") else od       # Liga Konferencji istnieje od 2021/22
+        raport.update(_dniami(con, liga, start, pierwszy, (9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8),
+                              lambda d, s=slug: f"{pilka_espn.ADRES}/{s}/scoreboard?dates={d.replace('-', '')}",
+                              lambda j, d, l=liga: _mecze_pucharu(j, d, l), czy_dzien=_dzien_pucharowy))
+    return raport
 
 
 def liga_euroliga(con, od: int, pierwszy: int) -> dict:
@@ -120,7 +154,7 @@ def liga_liiga(con, od: int, pierwszy: int) -> dict:
     return raport
 
 
-CZESCI = {"pilka": pilka, "nhl": liga_nhl, "nba": liga_nba, "euroliga": liga_euroliga, "liiga": liga_liiga}
+CZESCI = {"pilka": pilka, "puchary": puchary, "nhl": liga_nhl, "nba": liga_nba, "euroliga": liga_euroliga, "liiga": liga_liiga}
 
 
 def main(argv: list[str]) -> int:

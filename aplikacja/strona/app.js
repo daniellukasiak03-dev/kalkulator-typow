@@ -322,7 +322,7 @@ async function widokMecz(nr, parametry) {
       ${pilka ? `<span>powyżej 2,5: <b>${wybrane.filter(x => x.g + x.a > 2).length} z ${n}</b></span><span>obie strzelą: <b>${wybrane.filter(x => x.g > 0 && x.a > 0).length} z ${n}</b></span>` : ""}
       ${hist.dyscyplina === "hokej" ? `<span>po dogrywce lub karnych: <b>${wybrane.filter(x => x.po).length} z ${n}</b></span>` : ""}</p>
       <div class="przewin"><table class="hist">` + wybrane.map(x => `<tr><td><span class="wdl ${x.wynik.toLowerCase()}">${x.wynik}</span></td>
-        <td class="cicho male">${dzienKrotko(x.data)}${x.ta_liga ? "" : `<br>${esc(x.liga)}`}${x.typ === "playoff" ? "<br>play-off" : ""}</td>
+        <td class="cicho male">${dzienKrotko(x.data)}${x.ta_liga ? "" : `<br>${esc(x.liga)}`}${x.typ === "playoff" ? "<br>play-off" : ""}${pilka && x.po ? `<br>${x.po === "karne" ? "po karnych" : "po dogrywce"}` : ""}</td>
         <td>${x.u_siebie ? `<b>${esc(x.gospodarz)}</b>` : esc(x.gospodarz)}<br>${x.u_siebie ? esc(x.gosc) : `<b>${esc(x.gosc)}</b>`}</td>
         ${pilka ? `<td class="num cicho">${x.polowa ? `${x.polowa[0]}<br>${x.polowa[1]}` : "–<br>–"}</td>` : ""}
         <td class="num"><b>${x.g}<br>${x.a}</b></td>${pilka ? "" : `<td class="cicho male">${x.po ? (x.po === "karne" ? "po karnych" : "po dogrywce") : ""}</td>`}</tr>`).join("") + `</table></div>`;
@@ -338,7 +338,7 @@ async function widokMecz(nr, parametry) {
       blokMeczow(esc(hist.gospodarz), filtr(hist.mecze_gospodarz, H.domA, true), pole("domA", "tylko u siebie")) +
       blokMeczow(esc(hist.gosc), filtr(hist.mecze_gosc, H.wyjB, false), pole("wyjB", "tylko na wyjeździe")) +
       blokMeczow("Mecze bezpośrednie (H2H)", filtr(hist.h2h, H.h2hDom, true), pole("h2hDom", `tylko gdy gospodarzem ${esc(hist.gospodarz)}`), hist.gospodarz) +
-      `<p class="cicho male">Z, R, P i gole są liczone dla drużyny pogrubionej${pilka ? "; kolumna przed wynikiem to wynik do przerwy (kreska: nie mam go w danych)" : "; wynik końcowy, z dogrywką i karnymi"}.
+      `<p class="cicho male">Z, R, P i gole są liczone dla drużyny pogrubionej${pilka ? "; kolumna przed wynikiem to wynik do przerwy (kreska: nie mam go w danych); mecz z dopiskiem „po dogrywce” lub „po karnych” ma wynik z golami z dogrywki" : "; wynik końcowy, z dogrywką i karnymi"}.
         Mecze w bazie od ${esc(hist.najstarszy_mecz || "?")}, starszych nie pokażę${pilka ? "; z pucharów są Liga Mistrzów, Liga Europy i Liga Konferencji, bez pucharów krajowych" : ""}.
         To same wyniki: prognoza w zakładce „Typy i wyliczenia” bierze pod uwagę wszystkie mecze, także siłę rywali.</p>`;
   };

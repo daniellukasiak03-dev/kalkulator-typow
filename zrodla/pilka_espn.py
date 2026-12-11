@@ -34,6 +34,11 @@ def parsuj_dzien(j: dict) -> list[dict]:
                  neutralny=int(bool(c.get("neutralSite"))), kursy=[])
         if stan == "STATUS_FULL_TIME":
             m["wynik"] = (int(dr["home"]["score"]), int(dr["away"]["score"]))
+        elif stan in ("STATUS_FINAL_AET", "STATUS_FINAL_PEN"):     # z golami z dogrywki: tylko do historii spotkań
+            try:
+                m["wynik_po_dogrywce"] = (int(dr["home"]["score"]), int(dr["away"]["score"]))
+            except (KeyError, ValueError, TypeError):
+                pass
         for o in [x for x in (c.get("odds") or []) if x][:1]:
             buk = (o.get("provider") or {}).get("name") or "ESPN"
             ml, suma = o.get("moneyline") or {}, o.get("total") or {}
