@@ -536,6 +536,88 @@ def tabela(liga: str) -> dict:
     return t
 
 
+PUCHAR = "espn-puchar"
+
+
+def _te_same_druzyny(con, liga: str, druzyna: str):
+    """Zwraca funkcję (wiersz meczu, nazwa w wierszu) -> czy to ta drużyna. Hokej i koszykówka: tylko ta liga.
+    Piłka: drużyna ma inną nazwę w lidze krajowej, a inną w europejskich pucharach, więc łączymy je słownikiem nazw."""
+    dysc = con.execute("SELECT dyscyplina FROM mecze WHERE liga=? LIMIT 1", (liga,)).fetchone()
+    if not dysc or dysc[0] != "pilka":
+        return {druzyna}, lambda r, n: r["liga"] == liga and n == druzyna
+    from sprawdzenie.dane_testowe import nazwy_na_espn
+    na_espn = nazwy_na_espn(con)
+    if liga in baza.konfiguracja()["pilka"].get("puchary", {}):
+        krajowe = {n for n, e in na_espn.items() if e == druzyna}
+        liga_kraj = None
+        if krajowe:     # ta sama nazwa bywa w dwóch ligach: bierzemy ligę, w której drużyna grała ostatnio
+            znaki = ",".join("?" * len(krajowe))
+            r = con.execute(f"SELECT liga FROM mecze WHERE dyscyplina='pilka' AND zrodlo NOT IN (?,?) AND (gospodarz IN ({znaki}) OR gosc IN ({znaki})) "
+                            "ORDER BY data DESC LIMIT 1", (PUCHAR, wlasne.ZRODLO, *krajowe, *krajowe)).fetchone()
+            liga_kraj = r[0] if r else None
+        return {druzyna} | krajowe, lambda r, n: (r["zrodlo"] == PUCHAR and n == druzyna) or (r["liga"] == liga_kraj and n in krajowe)
+    w_pucharach = na_espn.get(druzyna)
+    return {druzyna} | ({w_pucharach} if w_pucharach else set()), \
+        lambda r, n: (r["liga"] == liga and n == druzyna) or (r["zrodlo"] == PUCHAR and w_pucharach is not None and n == w_pucharach)
+
+
+def _wiersz_historii(r, liga: str, u_siebie: bool) -> dict:
+    """Mecz z punktu widzenia jednej drużyny. Piłka: wynik po 90 minutach; hokej i koszykówka: wynik końcowy."""
+    pilka = r["dyscyplina"] == "pilka"
+    g, a = (r["reg_g"], r["reg_a"]) if pilka else (r["pkt_g"], r["pkt_a"])
+    za, przeciw = (g, a) if u_siebie else (a, g)
+    polowa = None
+    if pilka and r["okresy_g"] and r["okresy_a"]:
+        polowa = [json.loads(r["okresy_g"])[0], json.loads(r["okresy_a"])[0]]
+    return {"data": r["data"], "liga": r["liga"], "gospodarz": r["gospodarz"], "gosc": r["gosc"], "g": g, "a": a, "polowa": polowa,
+            "po": None if pilka or r["zakonczenie"] in (None, "REG") else ("karne" if r["zakonczenie"] == "SO" else "dogrywka"),
+            "u_siebie": u_siebie, "za": za, "przeciw": przeciw, "wynik": "Z" if za > przeciw else "R" if za == przeciw else "P",
+            "ta_liga": r["liga"] == liga, "typ": r["typ"]}
+
+
+def historia(liga: str, gosp: str, gosc: str, ile: int = 40) -> dict:
+    """Zakładki widoku meczu: ostatnie mecze obu drużyn, mecze bezpośrednie i tabela. Same fakty z bazy, bez modelu."""
+    con = baza.polacz()
+    dysc = con.execute("SELECT dyscyplina FROM mecze WHERE liga=? UNION SELECT dyscyplina FROM terminarz WHERE liga=? LIMIT 1", (liga, liga)).fetchone()
+    if not dysc:
+        raise Blad(f"Nie ma ligi „{liga}” w bazie.")
+    wynik = {"liga": liga, "dyscyplina": dysc[0], "gospodarz": gosp, "gosc": gosc}
+    testy = {}
+    for strona, d in (("gospodarz", gosp), ("gosc", gosc)):
+        nazwy, czy = _te_same_druzyny(con, liga, d)
+        testy[strona] = czy
+        znaki = ",".join("?" * len(nazwy))
+        wiersze = con.execute(f"SELECT * FROM mecze WHERE dyscyplina=? AND typ!='pokazowy' AND pkt_g IS NOT NULL AND (gospodarz IN ({znaki}) OR gosc IN ({znaki})) "
+                              "ORDER BY data DESC, id DESC", (dysc[0], *nazwy, *nazwy)).fetchall()
+        lista = []
+        for r in wiersze:
+            dom, wyj = czy(r, r["gospodarz"]), czy(r, r["gosc"])
+            if dom != wyj:
+                lista.append(_wiersz_historii(r, liga, dom))
+        wynik[f"mecze_{strona}"] = lista[:ile]
+    # mecze bezpośrednie: z punktu widzenia dzisiejszego gospodarza, bez limitu sezonów
+    nazwy_g, _ = _te_same_druzyny(con, liga, gosp)
+    znaki = ",".join("?" * len(nazwy_g))
+    h2h = []
+    for r in con.execute(f"SELECT * FROM mecze WHERE dyscyplina=? AND typ!='pokazowy' AND pkt_g IS NOT NULL AND (gospodarz IN ({znaki}) OR gosc IN ({znaki})) "
+                         "ORDER BY data DESC, id DESC", (dysc[0], *nazwy_g, *nazwy_g)):
+        if testy["gospodarz"](r, r["gospodarz"]) and testy["gosc"](r, r["gosc"]):
+            h2h.append(_wiersz_historii(r, liga, True))
+        elif testy["gospodarz"](r, r["gosc"]) and testy["gosc"](r, r["gospodarz"]):
+            h2h.append(_wiersz_historii(r, liga, False))
+    wynik["h2h"] = h2h[:ile]
+    wynik["najstarszy_mecz"] = con.execute("SELECT MIN(data) FROM mecze WHERE liga=?", (liga,)).fetchone()[0]
+    pkt = 2 if liga in baza.konfiguracja().get("tabele", {}).get("hokej_2pkt", []) else 3
+    t = wlasne.tabela(con, liga, pkt)
+    if t and t["druzyny"]:
+        wynik["tabela"] = {"sezon": t["sezon"], "meczow": t["meczow"], "druzyny": t["druzyny"], "pkt_zwyciestwo": pkt,
+                           "stan_tabeli_startowej": t["stan_tabeli_startowej"],
+                           "puchar": liga in baza.konfiguracja()["pilka"].get("puchary", {})}
+    else:
+        wynik["tabela"] = None
+    return wynik
+
+
 def wpisz_wynik(mecz_id: str, wynik: str, polowa: str | None, kwarty: str | None = None, po4: str | None = None,
                 zakonczenie: str | None = None) -> dict:
     try:

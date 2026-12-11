@@ -117,3 +117,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
   font-weight: 600; white-space: nowrap; cursor: pointer; }
 .zakladka.tu { color: var(--tekst); border-bottom-color: var(--akcent); }
 .zakladka .ile { font-weight: 400; font-size: .78rem; color: var(--cichy); margin-left: 3px; }
+
+.wdl { display: inline-block; min-width: 22px; text-align: center; border-radius: 6px; padding: 1px 6px; font-size: .8rem; font-weight: 700;
+  background: var(--znacznik); color: var(--cichy); white-space: nowrap; }
+.wdl.z { background: var(--akcent); color: var(--akcent-tekst); }
+.wdl.p { background: var(--blad-tlo); color: var(--blad); }
+.podsum { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 6px 0 8px; font-size: .9rem; }
+.filtry-hist { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin: 4px 0; }
+label.haczyk { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--tekst); }
+label.haczyk select { padding: 3px 6px; }
+table.hist td { padding: 5px 6px; line-height: 1.3; }
+table.hist td:first-child { width: 30px; }
+tr.nasza td { background: var(--pasek); }

@@ -2,7 +2,8 @@
 // Strona Kalkulatora typów. Bez zewnętrznych bibliotek: działa także bez internetu.
 
 const widok = document.getElementById("widok");
-const stanStrony = { dysc: localStorage.getItem("dysc") || "", liga: "", dni: 7, grupa: "", okres: "", szukaj: "" };
+const stanStrony = { dysc: localStorage.getItem("dysc") || "", liga: "", dni: 7, grupa: "", okres: "", szukaj: "",
+  zk: "typy", hist: { ile: 6, domA: false, wyjB: false, liga: false, h2hDom: false, czesc: "razem" } };
 let licznikWidokow = 0;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -206,7 +207,9 @@ async function widokMecz(nr, parametry) {
       <div><b>${liczba(m.prognoza.suma)}</b><span>suma</span></div>
       <div><b>${zeZnakiem(m.prognoza.roznica)}</b><span>różnica (plus = gospodarz)</span></div>
     </div>
-    <p class="cicho male">Wyniki w bazie do ${esc(m.dane_do)} · ${m.symulacji.toLocaleString("pl-PL")} symulacji${m.poprawki.map(p => ` · wliczone: ${esc(p.nazwa)} ${zeZnakiem(p.wartosc, 2)}`).join("")}</p>`;
+    <p class="cicho male">Wyniki w bazie do ${esc(m.dane_do)} · ${m.symulacji.toLocaleString("pl-PL")} symulacji${m.poprawki.map(p => ` · wliczone: ${esc(p.nazwa)} ${zeZnakiem(p.wartosc, 2)}`).join("")}</p>
+    <div class="zakladki" id="zk">${[["typy", "Typy i wyliczenia"], ["mecze", "Ostatnie mecze i H2H"], ["tabela", "Tabela"]].map(([k, n]) =>
+      `<button class="zakladka" data-zk="${k}">${n}</button>`).join("")}</div><div id="zk-typy">`;
   const L = m.live, zap = L ? L.zapis.split(",") : [];
   if (m.pogoda) {
     const pg = m.pogoda;
@@ -302,7 +305,83 @@ async function widokMecz(nr, parametry) {
     <p class="cicho male" id="typy-ile"></p>
     <table><thead><tr><th>Szansa</th><th>Przedział 80%</th><th>Typ</th><th></th></tr></thead><tbody id="typy-tabela"></tbody></table>
     <p class="cicho male">Przycisk + zapisuje typ w dzienniku razem z szansą modelu z tej chwili. Przycisk K dodaje typ do kuponu.${L ? " W trybie live pominięte są typy już rozstrzygnięte i typy na zakończone części gry." : ""}</p></section>`;
-  widok.innerHTML = h;
+  widok.innerHTML = h + `</div><div id="zk-mecze" hidden></div><div id="zk-tabela" hidden></div>`;
+
+  // zakładki: ostatnie mecze, H2H i tabela (same fakty z bazy, wczytywane przy pierwszym otwarciu)
+  let hist = null;
+  const H = stanStrony.hist;
+  const dzienKrotko = d => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+  const blokMeczow = (tytul, lista, filtry, kto) => {
+    const wybrane = lista.slice(0, H.ile), n = wybrane.length, pilka = hist.dyscyplina === "pilka", kosz = hist.dyscyplina === "koszykowka";
+    const ile = w => wybrane.filter(x => x.wynik === w).length, suma = k => wybrane.reduce((s, x) => s + x[k], 0);
+    let t = `<div class="karta"><h2>${tytul}</h2>${filtry ? `<div class="filtry-hist">${filtry}</div>` : ""}`;
+    if (!n) return t + `<p class="cicho">Brak meczów w bazie${filtry ? " przy tych ustawieniach" : ""}.</p></div>`;
+    t += `<p class="podsum"><span class="wdl z">Z ${ile("Z")}</span>${kosz ? "" : `<span class="wdl r">R ${ile("R")}</span>`}<span class="wdl p">P ${ile("P")}</span>
+      <span>${pilka || hist.dyscyplina === "hokej" ? "gole" : "punkty"}: <b>${liczba(suma("za") / n, kosz ? 1 : 2)} – ${liczba(suma("przeciw") / n, kosz ? 1 : 2)}</b> na mecz${kto ? ` (pierwsza liczba: ${esc(kto)})` : ""}</span>
+      <span>suma: <b>${liczba((suma("za") + suma("przeciw")) / n, kosz ? 1 : 2)}</b></span>
+      ${pilka ? `<span>powyżej 2,5: <b>${wybrane.filter(x => x.g + x.a > 2).length} z ${n}</b></span><span>obie strzelą: <b>${wybrane.filter(x => x.g > 0 && x.a > 0).length} z ${n}</b></span>` : ""}
+      ${hist.dyscyplina === "hokej" ? `<span>po dogrywce lub karnych: <b>${wybrane.filter(x => x.po).length} z ${n}</b></span>` : ""}</p>
+      <div class="przewin"><table class="hist">` + wybrane.map(x => `<tr><td><span class="wdl ${x.wynik.toLowerCase()}">${x.wynik}</span></td>
+        <td class="cicho male">${dzienKrotko(x.data)}${x.ta_liga ? "" : `<br>${esc(x.liga)}`}${x.typ === "playoff" ? "<br>play-off" : ""}</td>
+        <td>${x.u_siebie ? `<b>${esc(x.gospodarz)}</b>` : esc(x.gospodarz)}<br>${x.u_siebie ? esc(x.gosc) : `<b>${esc(x.gosc)}</b>`}</td>
+        ${pilka ? `<td class="num cicho">${x.polowa ? `${x.polowa[0]}<br>${x.polowa[1]}` : "–<br>–"}</td>` : ""}
+        <td class="num"><b>${x.g}<br>${x.a}</b></td>${pilka ? "" : `<td class="cicho male">${x.po ? (x.po === "karne" ? "po karnych" : "po dogrywce") : ""}</td>`}</tr>`).join("") + `</table></div>`;
+    return t + (lista.length < H.ile && !filtry ? "" : "") + `</div>`;
+  };
+  const pole = (k, opis) => `<label class="haczyk"><input type="checkbox" data-hist="${k}" ${H[k] ? "checked" : ""}> ${opis}</label>`;
+  const rysujMecze = () => {
+    const filtr = (lista, tylkoStrona, dom) => lista.filter(x => (!tylkoStrona || x.u_siebie === dom) && (!H.liga || x.ta_liga));
+    const pilka = hist.dyscyplina === "pilka";
+    document.getElementById("zk-mecze").innerHTML = `<div class="filtry-hist" style="margin-top:8px"><label class="haczyk">Ostatnie
+        <select data-hist="ile">${[5, 6, 10, 15, 20, 40].map(i => `<option ${i === H.ile ? "selected" : ""}>${i}</option>`).join("")}</select> meczów</label>
+        ${pilka ? pole("liga", `tylko ${esc(hist.liga)}`) : ""}</div>` +
+      blokMeczow(esc(hist.gospodarz), filtr(hist.mecze_gospodarz, H.domA, true), pole("domA", "tylko u siebie")) +
+      blokMeczow(esc(hist.gosc), filtr(hist.mecze_gosc, H.wyjB, false), pole("wyjB", "tylko na wyjeździe")) +
+      blokMeczow("Mecze bezpośrednie (H2H)", filtr(hist.h2h, H.h2hDom, true), pole("h2hDom", `tylko gdy gospodarzem ${esc(hist.gospodarz)}`), hist.gospodarz) +
+      `<p class="cicho male">Z, R, P i gole są liczone dla drużyny pogrubionej${pilka ? "; kolumna przed wynikiem to wynik do przerwy (kreska: nie mam go w danych)" : "; wynik końcowy, z dogrywką i karnymi"}.
+        Mecze w bazie od ${esc(hist.najstarszy_mecz || "?")}, starszych nie pokażę${pilka ? "; z pucharów są Liga Mistrzów, Liga Europy i Liga Konferencji, bez pucharów krajowych" : ""}.
+        To same wyniki: prognoza w zakładce „Typy i wyliczenia” bierze pod uwagę wszystkie mecze, także siłę rywali.</p>`;
+  };
+  const rysujTabele = () => {
+    const t = hist.tabela, cel = document.getElementById("zk-tabela");
+    if (!t) { cel.innerHTML = `<div class="karta"><p class="cicho">Dla tej ligi nie mam tabeli (brak meczów bieżącego sezonu w bazie).</p></div>`; return; }
+    const kosz = hist.dyscyplina === "koszykowka", hokej = hist.dyscyplina === "hokej", nasze = new Set([hist.gospodarz, hist.gosc]);
+    let wiersze = t.druzyny.map((d, i) => ({ d, i })), skrot = "";
+    if (wiersze.length > 40) { wiersze = wiersze.filter(w => nasze.has(w.d.druzyna)); skrot = ` Liga ma ${t.druzyny.length} drużyn, więc pokazuję tylko te dwie (miejsce liczone w całej lidze).`; }
+    const kom = x => `<td class="num">${x}</td>`;
+    cel.innerHTML = `<div class="karta"><div class="zetony" style="margin-top:0">` + [["razem", "Ogółem"], ["dom", "U siebie"], ["wyj", "Na wyjeździe"]].map(([k, n]) =>
+        `<button class="zeton ${k === H.czesc ? "tu" : ""}" data-hist-czesc="${k}">${n}</button>`).join("") + `</div><div class="przewin"><table>
+      <tr><th>#</th><th>Drużyna</th><th class="num">M</th><th class="num">Z</th>${kosz ? "" : hokej ? `<th class="num">ZD</th><th class="num">PD</th>` : `<th class="num">R</th>`}<th class="num">P</th>
+        <th class="num">${kosz ? "Punkty" : "Gole"}</th><th class="num">+/−</th><th class="num">${kosz ? "% zw." : "Pkt"}</th><th class="num">${kosz ? "Śr. pkt" : "Gole na mecz"}</th></tr>` +
+      wiersze.map(({ d, i }) => { const c = d[H.czesc]; return `<tr class="${nasze.has(d.druzyna) ? "nasza" : ""}"><td class="liczby">${i + 1}</td><td><b>${esc(d.druzyna)}</b></td>${kom(c.m)}${kom(c.z)}
+        ${kosz ? "" : hokej ? kom(c.zd) + kom(c.pd) : kom(c.r)}${kom(c.p)}${kom(`${c.gz}:${c.gs}`)}${kom(zeZnakiem(c.gz - c.gs, 0))}
+        ${kom(`<b>${kosz ? (c.m ? proc(c.z / c.m) : "–") : c.pkt}</b>`)}${kom(c.m ? `${liczba(c.gz / c.m, kosz ? 1 : 2)} – ${liczba(c.gs / c.m, kosz ? 1 : 2)}` : "–")}</tr>`; }).join("") + `</table></div>
+      <p class="cicho male">Sezon ${t.sezon}/${String(t.sezon + 1).slice(2)} · ${t.meczow} meczów · miejsce zawsze według tabeli ogółem (${kosz ? "odsetek zwycięstw, różnica punktów" : "punkty, różnica goli, gole zdobyte"}; bez meczów bezpośrednich).${
+        hokej ? ` ZD i PD: zwycięstwa i porażki po dogrywce lub karnych; ${t.pkt_zwyciestwo} pkt za zwycięstwo w regulaminowym czasie, 2 za ZD, 1 za PD.` : ""}${
+        t.puchar ? " Puchar: tabela liczy wszystkie mecze sezonu, także z fazy pucharowej, więc po fazie ligowej różni się od oficjalnej." : ""}${
+        t.stan_tabeli_startowej ? ` Tabela startowa z ${esc(t.stan_tabeli_startowej)} plus wpisane później wyniki.` : ""}${skrot}</p></div>`;
+  };
+  const pokazZakladke = async z => {
+    stanStrony.zk = z;
+    for (const k of ["typy", "mecze", "tabela"]) document.getElementById(`zk-${k}`).hidden = k !== z;
+    document.querySelectorAll("#zk .zakladka").forEach(b => b.classList.toggle("tu", b.dataset.zk === z));
+    if (z === "typy") return;
+    const cel = document.getElementById(`zk-${z}`);
+    if (!hist) {
+      cel.innerHTML = `<p class="cicho">Wczytuję…</p>`;
+      try { hist = await api(`/api/historia?${new URLSearchParams({ liga: m.liga, gosp: m.gospodarz, gosc: m.gosc })}`); }
+      catch (e) { cel.innerHTML = `<div class="blad">${esc(e.message)}</div>`; return; }
+      if (nr !== licznikWidokow) return;
+    }
+    (z === "mecze" ? rysujMecze : rysujTabele)();
+  };
+  document.getElementById("zk").addEventListener("click", e => { const b = e.target.closest("[data-zk]"); if (b) pokazZakladke(b.dataset.zk); });
+  document.getElementById("zk-mecze").addEventListener("change", e => {
+    const k = e.target.dataset.hist; if (!k) return;
+    H[k] = k === "ile" ? +e.target.value : e.target.checked; rysujMecze();
+  });
+  document.getElementById("zk-tabela").addEventListener("click", e => { const b = e.target.closest("[data-hist-czesc]"); if (b) { H.czesc = b.dataset.histCzesc; rysujTabele(); } });
+  pokazZakladke(stanStrony.zk);
 
   // obsługa: rynki zawodników
   const sekZ = document.getElementById("sek-zawodnicy");

@@ -62,6 +62,11 @@ def linia(liga: str, gosp: str, gosc: str, rynek: str, linia: float, okres: str,
     return {"typy": obliczenia.wlasna_linia(liga, gosp, gosc, _data(data), neutralny, rynek, linia, okres, live or None)}
 
 
+@app.get("/api/historia")
+def historia(liga: str, gosp: str, gosc: str):
+    return obliczenia.historia(liga, gosp, gosc)
+
+
 @app.get("/api/zawodnicy")
 def zawodnicy(liga: str, gosp: str, gosc: str, data: str | None = None, neutralny: bool = False):
     return obliczenia.zawodnicy(liga, gosp, gosc, _data(data), neutralny)

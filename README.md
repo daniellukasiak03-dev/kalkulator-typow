@@ -26,6 +26,11 @@ telefon musi być w tej samej sieci Wi-Fi co komputer. Przy pierwszym uruchomien
 czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona działa tylko na komputerze.
 
 - **Mecze**: terminarz na najbliższe dni, godziny w czasie lokalnym. Kliknięcie meczu liczy go.
+- **Zakładki w widoku meczu** (wszystkie dyscypliny): „Typy i wyliczenia", „Ostatnie mecze i H2H" (ostatnie mecze obu
+  drużyn, wszystkie albo tylko u siebie / na wyjeździe, mecze bezpośrednie; od razu bilans Z-R-P, średnie gole lub
+  punkty, w piłce także „powyżej 2,5" i „obie strzelą") oraz „Tabela" (ogółem / u siebie / na wyjeździe, obie drużyny
+  podświetlone). To same wyniki z bazy, bez modelu: mecze są od sezonu 2023/24, w piłce razem z Ligą Mistrzów, Ligą
+  Europy i Ligą Konferencji (bez pucharów krajowych). Liga założona z tabeli pokazuje tylko wyniki wpisane później.
 - **Widok meczu**: prognoza wyniku, ostrzeżenia, braki zawodników, kursy z szansą modelu dla tego samego typu,
   własna linia (wpisujesz linię bukmachera, dostajesz szansę obu stron) i wszystkie typy od najwyższej szansy
   z przedziałem niepewności. Wybór rynku, okresu gry i wyszukiwanie tylko zawężają widok, niczego nie odrzucają.

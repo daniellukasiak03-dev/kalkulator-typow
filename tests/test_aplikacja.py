@@ -135,3 +135,18 @@ def test_stan_i_strona(klient):
     assert s["odswiezanie"]["w_toku"] is False
     assert "Kalkulator typów" in klient.get("/").text
     assert klient.get("/api/nie-ma").status_code == 404
+
+
+def test_historia_ostatnie_mecze_h2h_i_tabela(klient):
+    h = klient.get("/api/historia", params=dict(liga="Liga testowa", gosp="Alfa", gosc="Beta")).json()
+    assert h["gospodarz"] == "Alfa" and h["dyscyplina"] == "pilka" and h["mecze_gospodarz"] and h["mecze_gosc"]
+    for x in h["mecze_gospodarz"]:
+        assert "Alfa" == (x["gospodarz"] if x["u_siebie"] else x["gosc"])
+        assert (x["za"], x["przeciw"]) == ((x["g"], x["a"]) if x["u_siebie"] else (x["a"], x["g"]))
+        assert x["wynik"] == ("Z" if x["za"] > x["przeciw"] else "R" if x["za"] == x["przeciw"] else "P") and len(x["polowa"]) == 2
+    daty = [x["data"] for x in h["mecze_gospodarz"]]
+    assert daty == sorted(daty, reverse=True)
+    assert h["h2h"] and all({x["gospodarz"], x["gosc"]} == {"Alfa", "Beta"} for x in h["h2h"])
+    assert all(("Alfa" == x["gospodarz"]) == x["u_siebie"] for x in h["h2h"])       # H2H z punktu widzenia dzisiejszego gospodarza
+    assert sorted(d["druzyna"] for d in h["tabela"]["druzyny"]) == sorted(DRUZYNY)
+    assert klient.get("/api/historia", params=dict(liga="Nie ma takiej", gosp="A", gosc="B")).status_code == 400

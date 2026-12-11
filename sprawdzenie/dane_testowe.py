@@ -41,16 +41,8 @@ def tabela_startowa(liga: str, con=None):
     return (t, t["stan"].iloc[0], t["dyscyplina"].iloc[0]) if len(t) else None
 
 
-def _z_ligami_krajowymi(liga: str, con) -> pd.DataFrame:
-    """Europejski puchar: mecze wszystkich pucharów i lig krajowych razem, na jednej skali siły.
-
-    Sam puchar to 8-15 meczów drużyny w sezonie, więc siłę bierzemy głównie z ligi krajowej, a mecze pucharowe
-    wiążą ligi między sobą (drużyna, która w pucharze ogrywa rywali z mocniejszej ligi, podnosi ocenę swojej ligi).
-    Nazwy z lig krajowych są zamieniane na nazwy ESPN (takie ma puchar) słownikiem `nazwy`, który aplikacja buduje
-    z rozegranych meczów. Kolumna `liga` zostaje prawdziwa; wiersze spoza pytanej ligi służą tylko do oceny siły.
-    """
-    from zrodla import wlasne
-    df = pd.read_sql_query("SELECT * FROM mecze WHERE dyscyplina='pilka' AND zrodlo!=? ORDER BY data, id", con, params=(wlasne.ZRODLO,))
+def nazwy_na_espn(con) -> dict[str, str]:
+    """Nazwa drużyny w lidze krajowej -> jej nazwa w ESPN (taką ma w europejskich pucharach). Tylko pary jednoznaczne."""
     try:
         pary = con.execute("SELECT nasza, obca FROM nazwy WHERE zrodlo='espn-pilka'").fetchall()
     except Exception:       # baza bez słownika nazw: zostają nazwy krajowe
@@ -61,6 +53,20 @@ def _z_ligami_krajowymi(liga: str, con) -> pd.DataFrame:
     ile_naszych = Counter(o for _, o in set(map(tuple, pary)))      # ta sama nazwa ESPN dla dwóch różnych drużyn: nie łączymy
     na_espn = {n: next(iter(o)) for n, o in na_espn.items() if len(o) == 1 and ile_naszych[next(iter(o))] == 1}
     na_espn.update({nasza: obca for obca, nasza in baza.konfiguracja()["pilka"].get("puchary_nazwy", {}).items()})
+    return na_espn
+
+
+def _z_ligami_krajowymi(liga: str, con) -> pd.DataFrame:
+    """Europejski puchar: mecze wszystkich pucharów i lig krajowych razem, na jednej skali siły.
+
+    Sam puchar to 8-15 meczów drużyny w sezonie, więc siłę bierzemy głównie z ligi krajowej, a mecze pucharowe
+    wiążą ligi między sobą (drużyna, która w pucharze ogrywa rywali z mocniejszej ligi, podnosi ocenę swojej ligi).
+    Nazwy z lig krajowych są zamieniane na nazwy ESPN (takie ma puchar) słownikiem `nazwy`, który aplikacja buduje
+    z rozegranych meczów. Kolumna `liga` zostaje prawdziwa; wiersze spoza pytanej ligi służą tylko do oceny siły.
+    """
+    from zrodla import wlasne
+    df = pd.read_sql_query("SELECT * FROM mecze WHERE dyscyplina='pilka' AND zrodlo!=? ORDER BY data, id", con, params=(wlasne.ZRODLO,))
+    na_espn = nazwy_na_espn(con)
     krajowe = (df["zrodlo"] != "espn-puchar").to_numpy()
     for kol in ("gospodarz", "gosc"):
         df.loc[krajowe, kol] = df.loc[krajowe, kol].map(lambda n: na_espn.get(n, n))
