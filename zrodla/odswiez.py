@@ -9,7 +9,7 @@ import sys
 
 from dane import baza
 from dziennik import archiwum
-from zrodla import euroliga, hokej_ligi, kontuzje_espn, nba_espn, nhl, pilka_csv, pilka_espn, pilka_puchary, pogoda
+from zrodla import euroliga, hokej_ligi, kontuzje_espn, kontuzje_pilka, nba_espn, nhl, pilka_csv, pilka_espn, pilka_puchary, pogoda
 
 
 def _terminarz() -> dict:
@@ -24,9 +24,20 @@ def _terminarz() -> dict:
     return raport
 
 
+def _braki() -> dict:
+    """Kontuzje i zawieszenia: NBA i NHL z ESPN, piłka ze stron sportsgambler.com. Błąd jednego nie zatrzymuje drugiego."""
+    raport = {}
+    for nazwa, f in (("NBA / NHL", kontuzje_espn.odswiez), ("piłka", kontuzje_pilka.odswiez)):
+        try:
+            raport.update(f())
+        except Exception as e:
+            raport[f"{nazwa} braki"] = f"BŁĄD: {e}"
+    return raport
+
+
 # kolejność ma znaczenie: najpierw wyniki, potem terminarz (uczy się nazw drużyn z wyników) i braki
 ZRODLA = {"pilka": pilka_csv.odswiez, "puchary": pilka_puchary.odswiez, "nhl": nhl.odswiez, "hokej": hokej_ligi.odswiez, "nba": nba_espn.odswiez, "koszykowka": nba_espn.odswiez_inne, "euroliga": euroliga.odswiez,
-          "terminarz": _terminarz, "braki": kontuzje_espn.odswiez,
+          "terminarz": _terminarz, "braki": _braki,
           "pogoda": pogoda.odswiez,         # po terminarzu: miejsca meczów, archiwum i prognoza dla najbliższych
           "prognozy": archiwum.odswiez}     # na końcu: rozlicza dziennik i zapisuje prognozy najbliższych meczów
 

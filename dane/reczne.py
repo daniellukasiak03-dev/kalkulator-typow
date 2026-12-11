@@ -42,11 +42,15 @@ def braki_druzyny(con, liga: str, druzyna: str) -> tuple[list[dict], str | None]
     """
     dzien = con.execute("SELECT MAX(dzien) FROM braki WHERE liga=?", (liga,)).fetchone()[0]
     lista = {}
+    pokryte = {r[0] for r in con.execute("SELECT druzyna FROM braki_pokrycie WHERE liga=? AND dzien=?", (liga, dzien))} if dzien else set()
+    if pokryte and druzyna not in pokryte:      # lista ligi jest, ale tej drużyny na niej nie było: to nie znaczy „wszyscy zdrowi"
+        dzien = None
     if dzien:
         for r in con.execute("SELECT * FROM braki WHERE liga=? AND dzien=? AND druzyna=?", (liga, dzien, druzyna)):
             lista[r["zawodnik"]] = dict(zawodnik=r["zawodnik"], zawodnik_id=r["zawodnik_id"], pozycja=r["pozycja"],
                                         status=STATUS_ESPN.get(r["status"], "niepewny"), status_zrodla=r["status"],
-                                        uraz=r["uraz"], powrot=r["powrot"], reczne=False)
+                                        uraz=r["uraz"], powrot=r["powrot"], reczne=False,
+                                        opis=r["opis"] if r["zrodlo"] == "sportsgambler" else None)
     for klucz, w in wszystkie(con, "brak").items():
         l, d, zawodnik = klucz.split("|", 2)
         if (l, d) == (liga, druzyna):

@@ -88,6 +88,58 @@ Romania = "ROU"
 
 # Europejskie puchary (zrodla/pilka_puchary.py): rozgrywki -> kod w ESPN. Siła drużyn liczona z meczów pucharowych
 # i lig krajowych razem (jedna wspólna skala), bo sam puchar to 8-15 meczów drużyny w sezonie.
+[pilka.braki]                  # kontuzje i zawieszenia: liga -> strona ligi w sportsgambler.com
+"Premier League" = "england-premier-league"
+"Championship" = "england-championship"
+"La Liga" = "spain-la-liga"
+"La Liga 2" = "spain-la-liga-2"
+"Bundesliga" = "germany-bundesliga"
+"2. Bundesliga" = "germany-2-bundesliga"
+"Serie A" = "italy-serie-a"
+"Serie B" = "italy-serie-b"
+"Ligue 1" = "france-ligue-1"
+"Eredivisie" = "netherlands-eredivisie"
+"Belgia Pro League" = "belgium-first-division-a"
+"Portugalia Primeira Liga" = "portugal-primeira-liga"
+"Szkocja Premiership" = "scottish-premiership"
+"Turcja Süper Lig" = "turkey-super-lig"
+"Austria Bundesliga" = "austria-bundesliga"
+"Dania Superliga" = "denmark-superliga"
+"Norwegia Eliteserien" = "norway-eliteserien"
+"Szwecja Allsvenskan" = "sweden-allsvenskan"
+"Irlandia Premier Division" = "ireland-premier-division"
+"Argentyna Liga Profesional" = "argentine-primera-division"
+"Brazylia Serie A" = "brazil-serie-a"
+"Meksyk Liga MX" = "mexico-liga-mx"
+"MLS" = "usa-mls"
+"Liga Mistrzów" = "uefa-champions-league"
+"Liga Europy" = "uefa-europa-league"
+"Liga Konferencji" = "uefa-europa-conference-league"
+
+# Nazwa drużyny na stronie z brakami -> nazwa w bazie, gdy aplikacja nie dopasuje jej sama
+# (lista = ta sama nazwa na stronie znaczy inną nazwę w lidze krajowej i w pucharach).
+[pilka.braki_nazwy]
+"Wolverhampton" = "Wolves"
+"Athletic Club" = "Ath Bilbao"
+"Atlético Madrid" = "Ath Madrid"
+"Deportivo" = "La Coruna"
+"Racing Club" = "Santander"
+"Celta Fortuna" = "Celta B"
+"PSG" = ["Paris SG", "Paris Saint-Germain"]
+"OH Leuven" = "Oud-Heverlee Leuven"
+"Standard Liège" = "Standard"
+"Union S-G" = "St. Gilloise"
+"Braga" = "Sp Braga"
+"Sporting" = "Sp Lisbon"
+"Vitória" = "Guimaraes"
+"Basaksehir" = "Buyuksehyr"
+"OB" = "Odense"
+"Newell's OB" = "Newells Old Boys"
+"LA Galaxy" = "Los Angeles Galaxy"
+"Sporting KC" = "Sporting Kansas City"
+"Rennes" = "Stade Rennais"
+"Crvena Zvezda" = "Red Star Belgrade"
+
 [pilka.puchary]
 "Liga Mistrzów" = "uefa.champions"
 "Liga Europy" = "uefa.europa"

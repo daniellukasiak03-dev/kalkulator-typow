@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS braki (          -- kontuzje i zawieszenia; każdy dz
     zgloszono TEXT, zrodlo TEXT NOT NULL, pobrano TEXT NOT NULL,
     PRIMARY KEY (liga, dzien, zawodnik_id)
 );
+CREATE TABLE IF NOT EXISTS braki_pokrycie (  -- drużyny, które były na pobranej liście (także te bez żadnego braku)
+    liga TEXT NOT NULL, dzien TEXT NOT NULL, druzyna TEXT NOT NULL, PRIMARY KEY (liga, dzien, druzyna)
+);
 CREATE TABLE IF NOT EXISTS kursy (          -- każde pobranie to nowy wiersz: ostatni przed meczem = zamknięcie
     mecz_id TEXT NOT NULL, bukmacher TEXT NOT NULL, rynek TEXT NOT NULL,   -- 1x2 / zwyciezca / handicap / suma
     strona TEXT NOT NULL,                   -- 1 / X / 2 / powyzej / ponizej

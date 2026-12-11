@@ -203,6 +203,29 @@ Dla porównania pięć głównych lig: 0,4-1,7 pp w pełnych sezonach. Uwagi:
 Kolejną ligę ze źródła dopisuje się w `config.toml`: kod w `[pilka.ligi]` albo `[pilka.dodatkowe]`, kod ESPN
 w `[pilka.espn]` (albo kraj w `[pilka.kraje]`), potem odświeżanie i `python -m sprawdzenie.test_kroczacy "Nazwa ligi"`.
 
+## Braki zawodników w piłce (kontuzje i zawieszenia)
+
+Dodane 11 grudnia 2026. `python -m zrodla.odswiez braki` pobiera teraz, oprócz NBA i NHL, listy kontuzji i zawieszeń
+dla 25 lig piłkarskich i pucharów ze stron sportsgambler.com (ESPN dla piłki takich list nie podaje). Przy meczu
+widać: zawodnika, pozycję, status, uraz albo powód zawieszenia, przewidywany powrót oraz ile meczów zagrał i ile
+goli strzelił w sezonie (żebyś sam ocenił, czy to ważny zawodnik).
+
+- **Braki w piłce niczego nie zmieniają w procentach.** W bazie nie ma składów ani statystyk piłkarzy, więc wpływu
+  nieobecności nie da się zmierzyć, a bez pomiaru niczego nie wliczam. To informacja dla ciebie.
+- Status: plus na stronie = „nie gra", znak zapytania = „niepewny", kartka = „nie gra" (zawieszenie). Twój ręczny
+  wpis wygrywa z pobranym, także „gra" przy zawodniku z listy.
+- To lista ogłoszonych braków z jednej strony, nie potwierdzony skład. Nie sprawdzałem, jak często się myli.
+  Historia zbiera się od dziś (każde pobranie zostaje w bazie z datą).
+- **Ligi bez pobieranej listy** (strona ich nie prowadzi): Ekstraklasa, Ligue 2, Grecja, Rumunia, Finlandia,
+  Japonia, Chiny, Boliwia. Austria: strona ligi istnieje, ale 11 grudnia nie miała ani jednego wpisu.
+  Tam zostają wpisy ręczne.
+- Nazwy drużyn ze strony aplikacja dopasowuje do nazw w bazie po podobieństwie; pary nieoczywiste są w
+  `[pilka.braki_nazwy]` w `config.toml`. Drużyna, której nie da się dopasować pewnie albo której na stronie nie ma
+  (np. połowa MLS po sezonie), ma przy meczu napis „dla tej drużyny nie ma pobranej listy", a nie „nikt nie jest
+  zgłoszony". Raport z odświeżania wypisuje takie drużyny.
+- Strona jest czytana z HTML (nie ma API), więc zmiana jej wyglądu zepsuje pobieranie: zobaczysz wtedy błąd
+  w raporcie, a w aplikacji zostanie ostatnia lista z datą.
+
 ## Europejskie puchary: Liga Mistrzów, Liga Europy, Liga Konferencji
 
 Dodane 9 grudnia 2026. Mecze z ESPN od sezonu 2023/24: faza ligowa (grupowa) i pucharowa, bez eliminacji.
@@ -816,6 +839,7 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
 | api-web.nhle.com | NHL | wyniki z tercjami, dogrywki i karne, strzały, każdy gol; terminarz na 2 tygodnie | kursów brak |
 | ESPN (nieoficjalne JSON) | NBA | wyniki z kwartami, statystyki drużyn i zawodników; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings) | kursy pojawiają się 1-2 dni przed meczem |
 | ESPN (nieoficjalne JSON) | NBA, NHL | lista kontuzji i zawieszeń: status, uraz, przewidywany powrót | to ogłoszone braki, nie potwierdzony skład |
+| sportsgambler.com (HTML) | 25 lig piłkarskich i pucharów | kontuzje i zawieszenia: status, uraz, powrót, mecze i gole zawodnika | bez Ekstraklasy i 7 innych lig; czytane ze strony, może się zepsuć |
 | api-live.euroleague.net (oficjalne, publiczne) | Euroliga | wyniki z kwartami i dogrywkami, statystyki drużyn i zawodników, terminarz do końca sezonu | limit zapytań: jedno na sekundę, pierwsze pobranie ok. 25 minut |
 | api-live.euroleague.net | EuroCup | to samo co Euroliga (to samo API, kod rozgrywek U) | jak Euroliga |
 | ESPN (nieoficjalne JSON) | WNBA | wyniki z kwartami, statystyki drużyn i zawodników, terminarz na 10 dni | kursów zwykle brak; WNBA gra od maja do października |
