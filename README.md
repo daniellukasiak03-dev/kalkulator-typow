@@ -29,8 +29,13 @@ czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona dzia
 - **Zakładki w widoku meczu** (wszystkie dyscypliny): „Typy i wyliczenia", „Ostatnie mecze i H2H" (ostatnie mecze obu
   drużyn, wszystkie albo tylko u siebie / na wyjeździe, mecze bezpośrednie; od razu bilans Z-R-P, średnie gole lub
   punkty, w piłce także „powyżej 2,5" i „obie strzelą") oraz „Tabela" (ogółem / u siebie / na wyjeździe, obie drużyny
-  podświetlone). To same wyniki z bazy, bez modelu: mecze są od sezonu 2023/24, w piłce razem z Ligą Mistrzów, Ligą
-  Europy i Ligą Konferencji (bez pucharów krajowych). Liga założona z tabeli pokazuje tylko wyniki wpisane później.
+  podświetlone). To same wyniki z bazy, bez modelu; w piłce razem z Ligą Mistrzów, Ligą Europy i Ligą Konferencji
+  (bez pucharów krajowych). Liga założona z tabeli pokazuje tylko wyniki wpisane później.
+  - **Starsze sezony do H2H** (`python -m zrodla.archiwum`, pobierane raz): piłka od 2010/11 (ligi „dodatkowe",
+    m.in. Ekstraklasa, od 2012), NHL, NBA, Euroliga, EuroCup i Liiga od 2015/16. Leżą w osobnej tabeli `mecze_dawne`
+    i **model ich nie czyta**: siła drużyn, strojenie i test kroczący zostają na sezonach od 2023/24, więc żaden
+    procent się przez to nie zmienił. Bez starszych sezonów zostają: europejskie puchary, NCAA, WNBA, SHL oraz
+    AHL, ECHL, OHL, WHL, QMJHL i PWHL (tam historia jest od 2023/24).
 - **Widok meczu**: prognoza wyniku, ostrzeżenia, braki zawodników, kursy z szansą modelu dla tego samego typu,
   własna linia (wpisujesz linię bukmachera, dostajesz szansę obu stron) i wszystkie typy od najwyższej szansy
   z przedziałem niepewności. Wybór rynku, okresu gry i wyszukiwanie tylko zawężają widok, niczego nie odrzucają.

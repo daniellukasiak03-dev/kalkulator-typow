@@ -150,3 +150,16 @@ def test_historia_ostatnie_mecze_h2h_i_tabela(klient):
     assert all(("Alfa" == x["gospodarz"]) == x["u_siebie"] for x in h["h2h"])       # H2H z punktu widzenia dzisiejszego gospodarza
     assert sorted(d["druzyna"] for d in h["tabela"]["druzyny"]) == sorted(DRUZYNY)
     assert klient.get("/api/historia", params=dict(liga="Nie ma takiej", gosp="A", gosc="B")).status_code == 400
+
+
+def test_historia_siega_do_starszych_sezonow_a_model_ich_nie_widzi(klient):
+    przed = klient.get("/api/mecz", params=dict(liga="Liga testowa", gosp="Alfa", gosc="Beta")).json()["prognoza"]
+    con = baza.polacz()
+    baza.zapisz_mecze(con, [dict(id="stary:1", dyscyplina="pilka", liga="Liga testowa", sezon=2015, data="2015-09-01", gospodarz="Beta",
+                                 gosc="Alfa", pkt_g=9, pkt_a=0, reg_g=9, reg_a=0, zakonczenie="REG", typ="zasadniczy", zrodlo="test")], "mecze_dawne")
+    h = klient.get("/api/historia", params=dict(liga="Liga testowa", gosp="Alfa", gosc="Beta")).json()
+    ostatni = h["h2h"][-1]
+    assert (ostatni["data"], ostatni["g"], ostatni["a"], ostatni["u_siebie"], ostatni["wynik"]) == ("2015-09-01", 9, 0, False, "P")
+    assert h["najstarszy_mecz"] == "2015-09-01"
+    assert con.execute("SELECT COUNT(*) FROM mecze WHERE id='stary:1'").fetchone()[0] == 0
+    assert klient.get("/api/mecz", params=dict(liga="Liga testowa", gosp="Alfa", gosc="Beta")).json()["prognoza"] == przed

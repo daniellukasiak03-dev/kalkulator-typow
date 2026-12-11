@@ -46,6 +46,14 @@ CREATE TABLE IF NOT EXISTS braki (          -- kontuzje i zawieszenia; każdy dz
     zgloszono TEXT, zrodlo TEXT NOT NULL, pobrano TEXT NOT NULL,
     PRIMARY KEY (liga, dzien, zawodnik_id)
 );
+CREATE TABLE IF NOT EXISTS mecze_dawne (     -- sezony sprzed `pierwszy_sezon`: tylko do zakładki z historią i H2H, model ich nie czyta
+    id TEXT PRIMARY KEY, dyscyplina TEXT NOT NULL, liga TEXT NOT NULL, sezon INTEGER NOT NULL, data TEXT NOT NULL,
+    start_utc TEXT, gospodarz TEXT NOT NULL, gosc TEXT NOT NULL, pkt_g INTEGER, pkt_a INTEGER, reg_g INTEGER, reg_a INTEGER,
+    okresy_g TEXT, okresy_a TEXT, zakonczenie TEXT, typ TEXT, neutralny INTEGER DEFAULT 0, staty TEXT, kursy TEXT,
+    zrodlo TEXT NOT NULL, pobrano TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mecze_dawne_gosp ON mecze_dawne (gospodarz);
+CREATE INDEX IF NOT EXISTS mecze_dawne_gosc ON mecze_dawne (gosc);
 CREATE TABLE IF NOT EXISTS braki_pokrycie (  -- drużyny, które były na pobranej liście (także te bez żadnego braku)
     liga TEXT NOT NULL, dzien TEXT NOT NULL, druzyna TEXT NOT NULL, PRIMARY KEY (liga, dzien, druzyna)
 );
@@ -111,7 +119,7 @@ def polacz(sciezka: str | Path | None = None) -> sqlite3.Connection:
     return con
 
 
-def zapisz_mecze(con: sqlite3.Connection, mecze: list[dict]) -> int:
+def zapisz_mecze(con: sqlite3.Connection, mecze: list[dict], tabela: str = "mecze") -> int:
     """Wstawia lub nadpisuje mecze. Pola JSON można podać jako słowniki / listy."""
     wiersze = []
     for m in mecze:
@@ -122,7 +130,7 @@ def zapisz_mecze(con: sqlite3.Connection, mecze: list[dict]) -> int:
                 m[k] = json.dumps(m[k], ensure_ascii=False)
         wiersze.append([m.get(k) for k in KOLUMNY])
     con.executemany(
-        f"INSERT OR REPLACE INTO mecze ({','.join(KOLUMNY)}) VALUES ({','.join('?' * len(KOLUMNY))})",
+        f"INSERT OR REPLACE INTO {tabela} ({','.join(KOLUMNY)}) VALUES ({','.join('?' * len(KOLUMNY))})",
         wiersze)
     con.commit()
     return len(wiersze)

@@ -36,7 +36,10 @@ def _liczba(x):
 
 
 def _wczytaj(tresc: bytes) -> pd.DataFrame:
-    return pd.read_csv(io.BytesIO(tresc), encoding="utf-8-sig", on_bad_lines="skip")
+    try:
+        return pd.read_csv(io.BytesIO(tresc), encoding="utf-8-sig", on_bad_lines="skip")
+    except UnicodeDecodeError:      # kilka starych plików jest w kodowaniu Windows
+        return pd.read_csv(io.BytesIO(tresc), encoding="cp1252", on_bad_lines="skip")
 
 
 def _sezon_z_daty(d: str) -> int:

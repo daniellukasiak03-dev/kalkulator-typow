@@ -587,7 +587,7 @@ def historia(liga: str, gosp: str, gosc: str, ile: int = 40) -> dict:
         nazwy, czy = _te_same_druzyny(con, liga, d)
         testy[strona] = czy
         znaki = ",".join("?" * len(nazwy))
-        wiersze = con.execute(f"SELECT * FROM mecze WHERE dyscyplina=? AND typ!='pokazowy' AND pkt_g IS NOT NULL AND (gospodarz IN ({znaki}) OR gosc IN ({znaki})) "
+        wiersze = con.execute(f"SELECT * FROM (SELECT * FROM mecze UNION ALL SELECT * FROM mecze_dawne) WHERE dyscyplina=? AND typ!='pokazowy' AND pkt_g IS NOT NULL AND (gospodarz IN ({znaki}) OR gosc IN ({znaki})) "
                               "ORDER BY data DESC, id DESC", (dysc[0], *nazwy, *nazwy)).fetchall()
         lista = []
         for r in wiersze:
@@ -599,14 +599,15 @@ def historia(liga: str, gosp: str, gosc: str, ile: int = 40) -> dict:
     nazwy_g, _ = _te_same_druzyny(con, liga, gosp)
     znaki = ",".join("?" * len(nazwy_g))
     h2h = []
-    for r in con.execute(f"SELECT * FROM mecze WHERE dyscyplina=? AND typ!='pokazowy' AND pkt_g IS NOT NULL AND (gospodarz IN ({znaki}) OR gosc IN ({znaki})) "
+    for r in con.execute(f"SELECT * FROM (SELECT * FROM mecze UNION ALL SELECT * FROM mecze_dawne) WHERE dyscyplina=? AND typ!='pokazowy' AND pkt_g IS NOT NULL AND (gospodarz IN ({znaki}) OR gosc IN ({znaki})) "
                          "ORDER BY data DESC, id DESC", (dysc[0], *nazwy_g, *nazwy_g)):
         if testy["gospodarz"](r, r["gospodarz"]) and testy["gosc"](r, r["gosc"]):
             h2h.append(_wiersz_historii(r, liga, True))
         elif testy["gospodarz"](r, r["gosc"]) and testy["gosc"](r, r["gospodarz"]):
             h2h.append(_wiersz_historii(r, liga, False))
     wynik["h2h"] = h2h[:ile]
-    wynik["najstarszy_mecz"] = con.execute("SELECT MIN(data) FROM mecze WHERE liga=?", (liga,)).fetchone()[0]
+    wynik["najstarszy_mecz"] = con.execute("SELECT MIN(data) FROM (SELECT data FROM mecze WHERE liga=? UNION ALL SELECT data FROM mecze_dawne WHERE liga=?)",
+                                           (liga, liga)).fetchone()[0]
     pkt = 2 if liga in baza.konfiguracja().get("tabele", {}).get("hokej_2pkt", []) else 3
     t = wlasne.tabela(con, liga, pkt)
     if t and t["druzyny"]:

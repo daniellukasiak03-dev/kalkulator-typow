@@ -4,6 +4,8 @@
 baza = "dane/baza.sqlite"
 liczba_symulacji = 20000
 pierwszy_sezon = 2023          # sezon 2023/24 i nowsze
+# Starsze sezony tylko do zakładki „Ostatnie mecze i H2H" (python -m zrodla.archiwum); model ich nie czyta.
+archiwum_od = { pilka = 2010, nhl = 2015, nba = 2015, euroliga = 2015, liiga = 2015 }
 
 [tabele]
 # Tabela własnej ligi hokejowej: 3 punkty za zwycięstwo w regulaminowym czasie, 2 po dogrywce lub karnych,
