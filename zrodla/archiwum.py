@@ -1,7 +1,7 @@
 """Starsze sezony (sprzed `pierwszy_sezon`) do zakładki „Ostatnie mecze i H2H". Pobierane raz, na żądanie:
 
     python -m zrodla.archiwum                 (wszystko)
-    python -m zrodla.archiwum pilka nhl       (wybrane: pilka / puchary / nhl / hokej / nba / ncaa / wnba / euroliga / liiga)
+    python -m zrodla.archiwum pilka nhl       (wybrane: pilka / puchary / nhl / hokej / nba / ncaa / wnba / euroliga / liiga / acb)
 
 Mecze trafiają do osobnej tabeli `mecze_dawne`. Model ich NIE czyta: siła drużyn, strojenie i test kroczący
 zostają na sezonach od `pierwszy_sezon`, więc dopisanie archiwum nie zmienia żadnego procentu.
@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from dane import baza
-from zrodla import euroliga, hokej_ligi, nba_espn, nhl, pilka_csv, pilka_espn, pilka_puchary
+from zrodla import acb, euroliga, hokej_ligi, nba_espn, nhl, pilka_csv, pilka_espn, pilka_puchary
 from zrodla.wspolne import BladZrodla, dni, pobierz
 
 ZRODLO = "archiwum"
@@ -203,7 +203,27 @@ def hokej(con, od: int, pierwszy: int) -> dict:
     return raport
 
 
-CZESCI = {"pilka": pilka, "puchary": puchary, "hokej": hokej, "ncaa": liga_ncaa, "wnba": liga_wnba, "nhl": liga_nhl, "nba": liga_nba, "euroliga": liga_euroliga, "liiga": liga_liiga}
+def liga_acb(con, od: int, pierwszy: int) -> dict:
+    """ACB: jedna strona kalendarza na sezon. Numer klubu zostaje w meczu, żeby drużyna miała jedną nazwę mimo zmian sponsora."""
+    liga, gotowe, n, raport = acb.nazwa_ligi(), baza.pobrane_klucze(con, ZRODLO), 0, {}
+    if not liga:
+        return raport
+    for sezon in range(od, pierwszy):
+        if f"{liga}:{sezon}" in gotowe:
+            continue
+        try:
+            mecze = acb.parsuj_sezon(pobierz(acb.ADRES.format(acb.id_sezonu(sezon))).text, sezon, liga, date.today().isoformat())[0]
+            n += baza.zapisz_mecze(con, [dict(m, kursy=None) for m in mecze if m["sezon"] < pierwszy], TABELA)
+            baza.oznacz_pobranie(con, ZRODLO, f"{liga}:{sezon}")
+        except (BladZrodla, ValueError, KeyError) as e:
+            raport[f"{liga} {sezon}"] = f"BŁĄD: {e}"
+        time.sleep(1.0)
+    acb.ujednolic_nazwy(con, liga)
+    raport[liga] = n
+    return raport
+
+
+CZESCI = {"acb": liga_acb, "pilka": pilka, "puchary": puchary, "hokej": hokej, "ncaa": liga_ncaa, "wnba": liga_wnba, "nhl": liga_nhl, "nba": liga_nba, "euroliga": liga_euroliga, "liiga": liga_liiga}
 
 
 def main(argv: list[str]) -> int:

@@ -5,7 +5,7 @@ baza = "dane/baza.sqlite"
 liczba_symulacji = 20000
 pierwszy_sezon = 2023          # sezon 2023/24 i nowsze
 # Starsze sezony tylko do zakładki „Ostatnie mecze i H2H" (python -m zrodla.archiwum); model ich nie czyta.
-archiwum_od = { pilka = 2010, puchary = 2015, nhl = 2015, hokej = 2015, ncaa = 2015, wnba = 2015, nba = 2015, euroliga = 2015, liiga = 2015 }
+archiwum_od = { pilka = 2010, puchary = 2015, nhl = 2015, hokej = 2015, ncaa = 2015, wnba = 2015, nba = 2015, euroliga = 2015, liiga = 2015, acb = 2015 }
 
 [tabele]
 # Tabela własnej ligi hokejowej: 3 punkty za zwycięstwo w regulaminowym czasie, 2 po dogrywce lub karnych,
@@ -185,6 +185,36 @@ grzbiet = 0.5                 # dobrane na 2024/25: w NCAA slabsze sciaganie niz
 
 [euroliga]
 ligi = { E = "Euroliga", U = "EuroCup" }      # kod rozgrywek w API -> nazwa ligi w aplikacji
+
+# Hiszpania, Liga ACB (zrodla/acb.py): strona kalendarza acb.com, same wyniki końcowe (bez kwart).
+[acb]
+liga = "Hiszpania ACB"
+[model.liga."Hiszpania ACB"]
+poprawki = []            # doganianie poziomu ligi sprawdzone (10/50 i 30/15): t = 2,0 i 2,3, poniżej progu 2,5
+
+# Portugalia (zrodla/fpb.py): skrót rozgrywek na fpb.pt -> nazwa ligi w aplikacji. Wyniki z kwartami z kart meczów.
+[fpb.ligi]
+"LPB" = "Portugalia LPB"
+"Proliga" = "Portugalia Proliga"
+"CN 1.ª Divisão" = "Portugalia 1. Divisão"
+"CN 2.ª Divisão" = "Portugalia 2. Divisão"
+"LFB" = "Portugalia LFB (kobiety)"
+"1 Div F" = "Portugalia 1. Divisão kobiet"
+"2 Div F" = "Portugalia 2. Divisão kobiet"
+[model.liga."Portugalia LPB"]
+poprawki = []
+[model.liga."Portugalia Proliga"]
+poprawki = []
+[model.liga."Portugalia 1. Divisão"]
+poprawki = []
+[model.liga."Portugalia 2. Divisão"]
+poprawki = []
+[model.liga."Portugalia LFB (kobiety)"]
+poprawki = []
+[model.liga."Portugalia 1. Divisão kobiet"]
+poprawki = []
+[model.liga."Portugalia 2. Divisão kobiet"]
+poprawki = []
 
 # Ustawienia dobrane na sezonie 2024/25 (python -m sprawdzenie.strojenie); ocena na późniejszych sezonach.
 [model.pilka]

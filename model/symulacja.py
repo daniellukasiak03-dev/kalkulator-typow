@@ -122,7 +122,10 @@ def _punkty(rng, pos: np.ndarray, eff: np.ndarray, q3: float, q1: float, skala: 
 def symuluj_kosz(p: PrognozaKosz, n: int = 20000, rng: np.random.Generator | None = None,
                  niepewnosc: bool = True) -> Symulacja:
     rng = rng or np.random.default_rng()
-    pos = np.maximum(np.rint(p.tempo + rng.standard_normal(n) * p.sigma_tempo), 60).astype(int)
+    # Dolna granica liczby posiadań: 60 (NBA, Euroliga). W lidze z małą liczbą punktów, liczonej z samych wyników,
+    # umowne tempo bywa niższe (np. 52 w 2. lidze portugalskiej kobiet) i sztywne 60 zawyżało tam każdą prognozę o 15%.
+    dol = 60.0 if p.tempo >= 62.0 else 0.8 * p.tempo
+    pos = np.maximum(np.rint(p.tempo + rng.standard_normal(n) * p.sigma_tempo), dol).astype(int)
     # niepewność oceny drużyn wchodzi do symulacji: przy małej liczbie danych rozkład jest szerszy
     eff_g = p.eff_g + rng.standard_normal(n) * p.se_eff_g
     eff_a = p.eff_a + rng.standard_normal(n) * p.se_eff_a

@@ -64,7 +64,7 @@ def specyfikacje(sym: Symulacja, sa_okresy: bool) -> list[tuple]:
                                         ("1p", (-8, -4, 0, 4, 8), (-12, -6, 0, 6, 12), "połowa: "),
                                         ("k1", (-5, 0, 5), (-8, 0, 8), "kwarty: "),
                                         ("k3", (-5, 0, 5), (-8, 0, 8), "kwarty: ")):
-            if not rynki.ma_okres(sym, o):
+            if not rynki.ma_okres(sym, o) or (o != "mecz" and not sa_okresy):     # mecz bez kwart w lidze, która zwykle je ma
                 continue
             g, a = rynki.punkty(sym, o)
             sr_r, sr_s = rynki._srodek(a - g), rynki._srodek(g + a)
@@ -98,7 +98,11 @@ def wynik_jako_symulacja(w, dyscyplina: str) -> Symulacja | None:
     if isinstance(w.okresy_g, str):
         og, oa = np.array([json.loads(w.okresy_g)]), np.array([json.loads(w.okresy_a)])
     else:
-        og, oa = np.array([[w.reg_g, 0]]), np.array([[w.reg_a, 0]])
+        rg, ra = w.reg_g, w.reg_a
+        if pd.isna(rg) or pd.isna(ra):      # dogrywka w lidze bez kwart: wiadomo tylko, że po 4 kwartach był remis
+            rg = ra = min(w.pkt_g, w.pkt_a)
+        og, oa = np.array([[rg, 0]]), np.array([[ra, 0]])
+        return Symulacja(dyscyplina, og, oa, np.array([w.pkt_g - rg]), np.array([w.pkt_a - ra]), np.array([w.zakonczenie == "SO"]))
     return Symulacja(dyscyplina, og, oa, np.array([w.pkt_g - w.reg_g]), np.array([w.pkt_a - w.reg_a]),
                      np.array([w.zakonczenie == "SO"]))
 
@@ -165,7 +169,7 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
                 prog_g=g.mean(), prog_a=a.mean(), real_g=rg, real_a=ra,
                 p1=(sym.reg_g > sym.reg_a).mean(), px=(sym.reg_g == sym.reg_a).mean(), p2=(sym.reg_g < sym.reg_a).mean(),
                 p_zw1=(sym.kon_g > sym.kon_a).mean(), zw1=int(w.pkt_g > w.pkt_a),
-                remis_reg=int(w.reg_g == w.reg_a), mecze_g=p.mecze_g, mecze_a=p.mecze_a,
+                remis_reg=int(w.reg_g == w.reg_a or (pd.isna(w.reg_g) and w.zakonczenie != "REG")), mecze_g=p.mecze_g, mecze_a=p.mecze_a,
                 popr_b2b=p.poprawki.get("b2b", 0.0), popr_forma=p.poprawki.get("forma", 0.0),
                 popr_braki=p.poprawki.get("braki", 0.0),
                 kursy=json.dumps(w.kursy_d) if w.kursy_d else None))

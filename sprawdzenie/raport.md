@@ -2,7 +2,7 @@
 
 Każdy mecz liczony wyłącznie z meczów rozegranych przed jego dniem. Bez kursów, braków i składów:
 to test samego silnika (siła drużyn + symulacja).
-Okres: 2024-01-25 do 2026-12-11. Meczów: 60202, typów: 2752701.
+Okres: 2024-01-25 do 2026-12-11. Meczów: 66257, typów: 3291362.
 
 ## Ligi: skuteczność zwycięzców, błąd sumy i różnicy
 
@@ -22,8 +22,16 @@ Błąd = średni błąd bezwzględny (MAE); przesunięcie = prognoza minus wynik
 | hokej | WHL | 1851 | 62,6% | 1,99 | +0,14 | 2,25 | +0,07 | 17,9% | 20,2% |
 | koszykowka | EuroCup | 504 | 67,5% | 13,79 | -1,02 | 11,14 | -0,50 | 3,7% | 4,6% |
 | koszykowka | Euroliga | 842 | 62,7% | 13,71 | -1,76 | 9,28 | +0,19 | 3,3% | 4,0% |
+| koszykowka | Hiszpania ACB | 711 | 67,8% | 13,49 | -3,01 | 9,65 | +0,17 | 3,3% | 4,2% |
 | koszykowka | NBA | 2817 | 67,9% | 14,84 | +0,04 | 11,01 | +0,18 | 4,3% | 4,6% |
 | koszykowka | NCAA | 13384 | 73,0% | 13,57 | +0,11 | 9,56 | -0,23 | 5,1% | 5,4% |
+| koszykowka | Portugalia 1. Divisão | 831 | 70,8% | 14,15 | -0,21 | 11,28 | -0,11 | 3,2% | 3,7% |
+| koszykowka | Portugalia 1. Divisão kobiet | 577 | 76,3% | 13,63 | -1,10 | 12,03 | -0,06 | 2,7% | 3,1% |
+| koszykowka | Portugalia 2. Divisão | 1655 | 75,5% | 14,14 | -0,89 | 14,17 | -0,28 | 2,4% | 2,5% |
+| koszykowka | Portugalia 2. Divisão kobiet | 1113 | 78,7% | 13,01 | -0,44 | 15,82 | +0,24 | 2,2% | 2,1% |
+| koszykowka | Portugalia LFB (kobiety) | 324 | 76,9% | 13,13 | -2,77 | 10,61 | -0,27 | 3,0% | 4,0% |
+| koszykowka | Portugalia LPB | 317 | 73,8% | 13,11 | -1,61 | 10,23 | -0,16 | 3,1% | 4,4% |
+| koszykowka | Portugalia Proliga | 527 | 72,1% | 13,46 | -1,57 | 10,33 | -0,44 | 3,6% | 5,1% |
 | koszykowka | WNBA | 859 | 66,6% | 13,53 | -1,37 | 10,11 | -0,15 | 3,0% | 2,9% |
 | pilka | 2. Bundesliga | 738 | 44,4% | 1,38 | +0,11 | 1,32 | -0,05 | 24,5% | 26,2% |
 | pilka | Argentyna Liga Profesional | 1599 | 43,3% | 1,13 | -0,02 | 1,08 | +0,03 | 31,9% | 31,4% |
@@ -43,7 +51,7 @@ Błąd = średni błąd bezwzględny (MAE); przesunięcie = prognoza minus wynik
 | pilka | Japonia J1 League | 937 | 45,8% | 1,33 | -0,05 | 1,21 | -0,02 | 26,3% | 26,5% |
 | pilka | La Liga | 912 | 52,6% | 1,26 | -0,04 | 1,13 | -0,01 | 25,7% | 24,9% |
 | pilka | La Liga 2 | 1111 | 48,4% | 1,34 | -0,08 | 1,18 | +0,00 | 27,6% | 26,0% |
-| pilka | Liga Europy | 476 | 54,0% | 1,27 | +0,02 | 1,38 | -0,00 | 20,7% | 19,7% |
+| pilka | Liga Europy | 476 | 54,0% | 1,27 | +0,02 | 1,38 | -0,00 | 20,6% | 19,7% |
 | pilka | Liga Konferencji | 387 | 50,6% | 1,24 | +0,07 | 1,43 | -0,18 | 21,2% | 20,2% |
 | pilka | Liga Mistrzów | 479 | 60,5% | 1,55 | -0,31 | 1,56 | -0,10 | 18,9% | 16,1% |
 | pilka | Ligue 1 | 729 | 51,7% | 1,40 | -0,02 | 1,34 | -0,03 | 23,0% | 22,2% |
@@ -123,34 +131,34 @@ Według ligi i sezonu:
 | WHL | 2025 | 28152 | 0,3 |
 | WHL | 2026 | 11556 | 3,5 |
 
-### koszykowka (wszystkie rynki, błąd kalibracji 0,3 pp)
+### koszykowka (wszystkie rynki, błąd kalibracji 0,2 pp)
 
 | p | typow | prognoza | weszlo | roznica_pp |
 |---|---|---|---|---|
-| 0-10% | 31829 | 6,2% | 6,9% | +0,6 |
-| 10-20% | 183965 | 16,0% | 16,2% | +0,1 |
-| 20-30% | 119379 | 25,6% | 25,2% | -0,3 |
-| 30-40% | 139143 | 33,6% | 33,4% | -0,2 |
-| 40-50% | 114432 | 47,6% | 48,0% | +0,4 |
-| 50-60% | 115016 | 52,4% | 52,0% | -0,4 |
-| 60-70% | 139374 | 66,4% | 66,6% | +0,2 |
-| 70-80% | 118963 | 74,4% | 74,8% | +0,3 |
-| 80-90% | 184060 | 84,0% | 83,8% | -0,1 |
-| 90-100% | 13470 | 91,6% | 90,6% | -1,1 |
+| 0-10% | 39571 | 5,8% | 6,3% | +0,6 |
+| 10-20% | 255646 | 15,9% | 15,8% | -0,0 |
+| 20-30% | 188961 | 25,1% | 25,1% | -0,1 |
+| 30-40% | 200508 | 33,6% | 33,4% | -0,2 |
+| 40-50% | 176307 | 47,5% | 48,0% | +0,4 |
+| 50-60% | 177117 | 52,5% | 52,0% | -0,4 |
+| 60-70% | 200802 | 66,4% | 66,6% | +0,2 |
+| 70-80% | 188394 | 74,9% | 74,9% | +0,1 |
+| 80-90% | 255813 | 84,1% | 84,2% | +0,0 |
+| 90-100% | 15168 | 91,7% | 90,8% | -0,9 |
 
 Według rynku (ostatnie kolumny: typy z szansą 80% i więcej):
 
 | grupa | typow | blad_kalibracji_pp | typy_80plus | prognoza_80plus | weszlo_80plus |
 |---|---|---|---|---|---|
-| handicap | 257684 | 1,5 | 31440 | 83,1% | 85,1% |
-| kwarty: handicap | 60264 | 0,8 | 467 | 80,6% | 77,7% |
-| kwarty: suma | 60264 | 0,3 | 19843 | 84,5% | 84,6% |
-| połowa: handicap | 50220 | 0,6 | 2097 | 81,6% | 80,4% |
-| połowa: suma | 50220 | 0,4 | 10044 | 85,3% | 85,4% |
-| remis po 4 kwartach | 18406 | 0,3 | 0 | nan% | nan% |
-| suma | 257684 | 0,8 | 60793 | 86,0% | 84,7% |
-| suma drużyny | 368120 | 0,3 | 67854 | 83,4% | 83,0% |
-| zwycięzca | 36812 | 0,9 | 5035 | 89,6% | 91,3% |
+| handicap | 342454 | 1,1 | 36090 | 83,0% | 84,8% |
+| kwarty: handicap | 122952 | 0,7 | 1034 | 80,6% | 77,7% |
+| kwarty: suma | 122952 | 0,6 | 40736 | 85,1% | 85,6% |
+| połowa: handicap | 102460 | 0,8 | 4108 | 81,4% | 81,5% |
+| połowa: suma | 102460 | 0,7 | 20491 | 85,7% | 86,3% |
+| remis po 4 kwartach | 24461 | 0,4 | 0 | nan% | nan% |
+| suma | 342454 | 0,6 | 77428 | 86,0% | 85,0% |
+| suma drużyny | 489220 | 0,3 | 84472 | 83,1% | 82,7% |
+| zwycięzca | 48922 | 1,3 | 6670 | 89,5% | 91,9% |
 
 Według ligi i sezonu:
 
@@ -162,12 +170,36 @@ Według ligi i sezonu:
 | Euroliga | 2024 | 29070 | 1,4 |
 | Euroliga | 2025 | 36100 | 0,7 |
 | Euroliga | 2026 | 14820 | 1,2 |
+| Hiszpania ACB | 2024 | 15606 | 2,0 |
+| Hiszpania ACB | 2025 | 15606 | 0,7 |
+| Hiszpania ACB | 2026 | 5049 | 1,9 |
 | NBA | 2024 | 116945 | 0,2 |
 | NBA | 2025 | 116945 | 0,4 |
 | NBA | 2026 | 33725 | 1,0 |
 | NCAA | 2024 | 295035 | 0,4 |
 | NCAA | 2025 | 295698 | 0,4 |
 | NCAA | 2026 | 91851 | 0,4 |
+| Portugalia 1. Divisão | 2024 | 33000 | 0,6 |
+| Portugalia 1. Divisão | 2025 | 33403 | 0,1 |
+| Portugalia 1. Divisão | 2026 | 11970 | 0,9 |
+| Portugalia 1. Divisão kobiet | 2024 | 23004 | 0,5 |
+| Portugalia 1. Divisão kobiet | 2025 | 23180 | 0,7 |
+| Portugalia 1. Divisão kobiet | 2026 | 8455 | 1,3 |
+| Portugalia 2. Divisão | 2024 | 62405 | 0,4 |
+| Portugalia 2. Divisão | 2025 | 64855 | 0,8 |
+| Portugalia 2. Divisão | 2026 | 26753 | 1,0 |
+| Portugalia 2. Divisão kobiet | 2024 | 40445 | 0,8 |
+| Portugalia 2. Divisão kobiet | 2025 | 43093 | 0,7 |
+| Portugalia 2. Divisão kobiet | 2026 | 21097 | 1,4 |
+| Portugalia LFB (kobiety) | 2024 | 12496 | 0,3 |
+| Portugalia LFB (kobiety) | 2025 | 12452 | 1,5 |
+| Portugalia LFB (kobiety) | 2026 | 5700 | 2,6 |
+| Portugalia LPB | 2024 | 12540 | 1,5 |
+| Portugalia LPB | 2025 | 12540 | 1,5 |
+| Portugalia LPB | 2026 | 5035 | 1,3 |
+| Portugalia Proliga | 2024 | 21192 | 1,5 |
+| Portugalia Proliga | 2025 | 21280 | 1,0 |
+| Portugalia Proliga | 2026 | 7505 | 2,1 |
 | WNBA | 2024 | 22895 | 0,2 |
 | WNBA | 2025 | 27265 | 0,4 |
 | WNBA | 2026 | 31445 | 1,0 |

@@ -34,7 +34,7 @@ czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona dzia
   - **Starsze sezony do H2H** (`python -m zrodla.archiwum`, pobierane raz): piłka od 2010/11 (ligi „dodatkowe",
     m.in. Ekstraklasa, od 2012), Liga Mistrzów i Liga Europy od 2015/16, Liga Konferencji od 2021/22 (od fazy
     grupowej; tu także mecze rozstrzygnięte w dogrywce lub karnych, z dopiskiem i wynikiem z golami z dogrywki),
-    NHL, AHL, ECHL, OHL, WHL, QMJHL, SHL, Liiga, NBA, NCAA, WNBA, Euroliga i EuroCup od 2015/16. Leżą w osobnej tabeli `mecze_dawne`
+    NHL, AHL, ECHL, OHL, WHL, QMJHL, SHL, Liiga, NBA, NCAA, WNBA, Euroliga, EuroCup i ACB od 2015/16. Leżą w osobnej tabeli `mecze_dawne`
     i **model ich nie czyta**: siła drużyn, strojenie i test kroczący zostają na sezonach od 2023/24, więc żaden
     procent się przez to nie zmienił. PWHL gra dopiero od 2023/24, a OHL nie
     rozegrała sezonu 2020/21. W ligach HockeyTech i SHL archiwum to sam sezon zasadniczy, bez play-off.
@@ -330,9 +330,63 @@ Czego w tych ligach nie ma:
 - Drużyny pokazane są skrótami ze źródeł (np. CLE, GR), jak w NBA i NHL.
 
 **Czego nie udało się dodać** (brak darmowego źródła z historią, które umiałbym sprawdzić): KHL, czeska Extraliga,
-DEL, liga szwajcarska, polska PHL; w koszykówce ACB, BBL, liga włoska, polska PLK, australijska NBL, NCAA
-(ESPN ma NCAA, ale to ponad 350 drużyn i mecze na dwie połowy: wymaga osobnej pracy). Takie ligi hokejowe
+DEL, liga szwajcarska, polska PHL; w koszykówce BBL, liga włoska, polska PLK, australijska NBL. Takie ligi hokejowe
 i koszykarskie można prowadzić ręcznie z listy wyników (`python -m zrodla.wlasne`).
+
+### Hiszpania ACB i ligi portugalskie
+
+Dodane 12 grudnia 2026. Obie liczone są wariantem „z samych wyników" (opis niżej), z czynnikami wyłączonymi.
+
+**Hiszpania ACB** (`zrodla/acb.py`, źródło: strona kalendarza acb.com, jedno zapytanie na sezon).
+
+- Źródło podaje wynik końcowy, liczbę dogrywek i terminarz do końca sezonu. **Kwart nie podaje**, więc są tylko typy
+  na cały mecz, a w meczu z dogrywką wynik po 4 kwartach zostaje pusty (wiadomo tylko, że był remis).
+- Drużyna jest rozpoznawana po numerze klubu i nosi ostatnią nazwę (sponsor w nazwie zmienia się co sezon).
+- Test kroczący na 711 meczach (2024/25, 2025/26, bieżący): błąd kalibracji 2,0 / 0,7 / 1,9 pp. Faworyt wygrywał
+  w 67,3% / 69,0% / 65,7% przy zapowiadanych 67,1% / 68,5% / 67,1%; średni błąd różnicy punktów 9,7.
+- **Sumy punktów są zaniżone średnio o 3,0 pkt** (2,8 / 2,6 / 4,9 w kolejnych sezonach): w ACB punktów przybywa
+  z roku na rok (średnio 166 w meczu w 2023/24, 172, 176, a w bieżącym sezonie 185). Typy „powyżej" na cały mecz
+  wchodziły w 54,9% przy zapowiadanych 49,5%, „poniżej" w 45,1% przy 50,5%. Doganianie poziomu ligi, które działa
+  w NBA, sprawdziłem w dwóch ustawieniach (10 dni / 50 meczów i 30 dni / 15 meczów): zmniejsza przesunięcie do 2,5
+  i 1,8 pkt, ale poprawa błędu ma t = 2,0 i 2,3, poniżej progu 2,5, więc zostało wyłączone.
+- Starsze sezony do H2H od 2015/16 (`python -m zrodla.archiwum acb`, 2525 meczów).
+
+**Portugalia** (`zrodla/fpb.py`, źródło: strona federacji fpb.pt): LPB, Proliga, 1. i 2. Divisão mężczyzn, LFB oraz
+1. i 2. Divisão kobiet.
+
+- Lista meczów z wynikiem końcowym to kilka zapytań na sezon; **kwarty, dogrywki i fazę rozgrywek podaje karta
+  meczu: jedno zapytanie na mecz**, pobierane raz. Pierwsze pobranie (7,7 tys. meczów od 2023/24) trwa ok. godziny.
+  Karta, która nie zgadza się z wynikiem, jest odrzucana, a mecz zostaje z samym wynikiem końcowym.
+- Terminarz obejmuje najbliższe tygodnie (tyle pokazuje strona kalendarza rozgrywek).
+- Nazwy drużyn zawierają sponsora. Dwie nazwy łączę w jedną drużynę tylko wtedy, gdy mają ten sam herb, wspólne
+  słowo w nazwie, tę samą końcówkę rezerw („B") i nie grały w tym samym czasie; inaczej zostają osobno, a drużyna
+  po zmianie nazwy zaczyna bez historii.
+- 2. ligi mają kilkadziesiąt drużyn w seriach regionalnych: drużyny z różnych serii prawie ze sobą nie grają,
+  więc porównanie ich siły jest słabe (jak w NCAA), a wiele drużyn to rezerwy o zmiennym składzie.
+- Starszych sezonów do H2H nie pobierałem (tysiące kart meczów).
+
+Test kroczący (2024/25, 2025/26 i bieżący sezon), mecze od 2023/24:
+
+| Liga | Meczów | Błąd kalibracji (pp) | Faworyt: zapowiadane → faktyczne | Przesunięcie sumy (pkt) |
+|---|---|---|---|---|
+| LPB | 317 | 1,5 / 1,5 / 1,3 | 69,8% → 73,8% | −1,6 |
+| Proliga | 527 | 1,5 / 1,0 / 2,1 | 65,8% → 72,1% | −1,6 |
+| 1. Divisão | 831 | 0,6 / 0,1 / 0,9 | 67,5% → 70,8% | −0,2 |
+| 2. Divisão | 1655 | 0,4 / 0,8 / 1,0 | 72,1% → 75,4% | −0,9 |
+| LFB (kobiety) | 324 | 0,3 / 1,5 / 2,6 | 71,1% → 76,9% | −2,8 |
+| 1. Divisão kobiet | 577 | 0,5 / 0,7 / 1,3 | 71,5% → 76,3% | −1,1 |
+| 2. Divisão kobiet | 1113 | 0,8 / 0,7 / 1,4 | 75,2% → 78,7% | −0,4 |
+
+- **Faworyci wygrywają częściej, niż zapowiada model**, o 3–6 pp w każdej lidze i w każdym sezonie: typy z szansą
+  80–90% wchodziły w 90,5%, a 90%+ w 98,5% przy zapowiadanych 95,1%. Procent na faworyta jest więc zaniżony.
+  Słabszego ściągania drużyn do średniej (ustawienie `grzbiet = 0.5`, jak w NCAA) nie udało się sprawdzić:
+  symulacja kończy się wtedy błędem przy skrajnie słabych drużynach. Zostaje do zrobienia.
+- Typy „powyżej" na sumy wchodziły w 51,1% przy zapowiadanych 49,4%.
+- Przy okazji poprawiony błąd symulacji koszykówki: liczba posiadań miała sztywną dolną granicę 60, co w ligach
+  z małą liczbą punktów (umowne tempo 52–57 w ligach kobiet) zawyżało sumy o 7–17 pkt. Teraz granica to 60 tylko
+  przy tempie od 62 w górę, niżej 80% tempa; dotychczasowe ligi liczą się bez zmian.
+- 944 karty meczów federacja zostawiła puste (prawie wszystkie z 2023/24): te mecze mają sam wynik końcowy
+  i liczą się jak bez dogrywki, choć tego nie wiadomo.
 
 ### Koszykówka z samych wyników
 
@@ -854,6 +908,8 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
 | sportsgambler.com (HTML) | 25 lig piłkarskich i pucharów | kontuzje i zawieszenia: status, uraz, powrót, mecze i gole zawodnika | bez Ekstraklasy i 7 innych lig; czytane ze strony, może się zepsuć |
 | api-live.euroleague.net (oficjalne, publiczne) | Euroliga | wyniki z kwartami i dogrywkami, statystyki drużyn i zawodników, terminarz do końca sezonu | limit zapytań: jedno na sekundę, pierwsze pobranie ok. 25 minut |
 | api-live.euroleague.net | EuroCup | to samo co Euroliga (to samo API, kod rozgrywek U) | jak Euroliga |
+| acb.com (strona kalendarza, czytana z kodu strony) | Hiszpania ACB | wynik końcowy, liczba dogrywek, terminarz do końca sezonu | **bez kwart**, statystyk i kursów; może się zepsuć po zmianie strony |
+| fpb.pt (strona federacji) | Portugalia: LPB, Proliga, 1. i 2. Divisão, LFB, 1. i 2. Divisão kobiet | wynik, kwarty i dogrywki (z karty meczu), terminarz na najbliższe tygodnie | bez statystyk i kursów; kwarty świeżego meczu pojawiają się z opóźnieniem; może się zepsuć po zmianie strony |
 | ESPN (nieoficjalne JSON) | WNBA | wyniki z kwartami, statystyki drużyn i zawodników, terminarz na 10 dni | kursów zwykle brak; WNBA gra od maja do października |
 | ESPN (nieoficjalne JSON) | NCAA | wynik, połowy, dogrywki; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings), gdy ESPN je podaje | bez statystyk meczowych i zawodników; pierwsze pobranie ok. 2 minut |
 | HockeyTech (API stron lig, publiczne klucze) | AHL, ECHL, OHL, WHL, QMJHL, PWHL | wynik końcowy, dogrywka / karne, terminarz na 14 dni | **bez goli w tercjach i bez strzałów**, kursów brak |

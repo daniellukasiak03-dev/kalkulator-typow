@@ -248,7 +248,14 @@ def typ_z_kodu(sym: Symulacja, kod: str) -> Typ:
 
 def symulacja_z_wyniku(dyscyplina: str, pkt_g: int, pkt_a: int, reg_g: int, reg_a: int,
                        okresy_g: list | None, okresy_a: list | None) -> Symulacja:
-    """Prawdziwy wynik zapisany jak jeden przebieg symulacji: ten sam kod rozlicza typ, który liczy jego szansę."""
+    """Prawdziwy wynik zapisany jak jeden przebieg symulacji: ten sam kod rozlicza typ, który liczy jego szansę.
+
+    Mecz z dogrywką bez znanego wyniku po czasie regulaminowym (liga bez kwart, np. ACB): wiadomo tylko, że był remis.
+    Typy na wynik końcowy i na remis po 4 kwartach rozliczają się wtedy poprawnie; innych typów na czas regulaminowy
+    koszykówka nie ma.
+    """
+    if reg_g is None or reg_a is None:
+        reg_g = reg_a = min(pkt_g, pkt_a)
     og = np.array([okresy_g if okresy_g else [reg_g]], dtype=int)
     oa = np.array([okresy_a if okresy_a else [reg_a]], dtype=int)
     if og.sum() != reg_g or oa.sum() != reg_a:
