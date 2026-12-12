@@ -25,13 +25,13 @@ Błąd = średni błąd bezwzględny (MAE); przesunięcie = prognoza minus wynik
 | koszykowka | Hiszpania ACB | 711 | 67,8% | 13,49 | -3,01 | 9,65 | +0,17 | 3,3% | 4,2% |
 | koszykowka | NBA | 2817 | 67,9% | 14,84 | +0,04 | 11,01 | +0,18 | 4,3% | 4,6% |
 | koszykowka | NCAA | 13384 | 73,0% | 13,57 | +0,11 | 9,56 | -0,23 | 5,1% | 5,4% |
-| koszykowka | Portugalia 1. Divisão | 831 | 70,8% | 14,15 | -0,21 | 11,28 | -0,11 | 3,2% | 3,7% |
-| koszykowka | Portugalia 1. Divisão kobiet | 577 | 76,3% | 13,63 | -1,10 | 12,03 | -0,06 | 2,7% | 3,1% |
-| koszykowka | Portugalia 2. Divisão | 1655 | 75,5% | 14,14 | -0,89 | 14,17 | -0,28 | 2,4% | 2,5% |
-| koszykowka | Portugalia 2. Divisão kobiet | 1113 | 78,7% | 13,01 | -0,44 | 15,82 | +0,24 | 2,2% | 2,1% |
-| koszykowka | Portugalia LFB (kobiety) | 324 | 76,9% | 13,13 | -2,77 | 10,61 | -0,27 | 3,0% | 4,0% |
-| koszykowka | Portugalia LPB | 317 | 73,8% | 13,11 | -1,61 | 10,23 | -0,16 | 3,1% | 4,4% |
-| koszykowka | Portugalia Proliga | 527 | 72,1% | 13,46 | -1,57 | 10,33 | -0,44 | 3,6% | 5,1% |
+| koszykowka | Portugalia 1. Divisão | 831 | 70,6% | 14,50 | -0,43 | 11,16 | -0,14 | 3,1% | 3,7% |
+| koszykowka | Portugalia 1. Divisão kobiet | 577 | 76,9% | 13,78 | -1,10 | 11,68 | -0,05 | 2,7% | 3,1% |
+| koszykowka | Portugalia 2. Divisão | 1655 | 76,4% | 14,46 | -0,96 | 13,61 | -0,30 | 2,2% | 2,5% |
+| koszykowka | Portugalia 2. Divisão kobiet | 1113 | 79,8% | 13,23 | -0,40 | 14,54 | +0,18 | 2,0% | 2,1% |
+| koszykowka | Portugalia LFB (kobiety) | 324 | 77,5% | 13,27 | -2,84 | 10,46 | -0,25 | 2,9% | 4,0% |
+| koszykowka | Portugalia LPB | 317 | 73,8% | 13,27 | -1,68 | 10,20 | -0,09 | 3,0% | 4,4% |
+| koszykowka | Portugalia Proliga | 527 | 70,8% | 13,75 | -1,81 | 10,41 | -0,43 | 3,5% | 5,1% |
 | koszykowka | WNBA | 859 | 66,6% | 13,53 | -1,37 | 10,11 | -0,15 | 3,0% | 2,9% |
 | pilka | 2. Bundesliga | 738 | 44,4% | 1,38 | +0,11 | 1,32 | -0,05 | 24,5% | 26,2% |
 | pilka | Argentyna Liga Profesional | 1599 | 43,3% | 1,13 | -0,02 | 1,08 | +0,03 | 31,9% | 31,4% |
@@ -135,30 +135,30 @@ Według ligi i sezonu:
 
 | p | typow | prognoza | weszlo | roznica_pp |
 |---|---|---|---|---|
-| 0-10% | 39571 | 5,8% | 6,3% | +0,6 |
-| 10-20% | 255646 | 15,9% | 15,8% | -0,0 |
-| 20-30% | 188961 | 25,1% | 25,1% | -0,1 |
-| 30-40% | 200508 | 33,6% | 33,4% | -0,2 |
-| 40-50% | 176307 | 47,5% | 48,0% | +0,4 |
-| 50-60% | 177117 | 52,5% | 52,0% | -0,4 |
-| 60-70% | 200802 | 66,4% | 66,6% | +0,2 |
-| 70-80% | 188394 | 74,9% | 74,9% | +0,1 |
-| 80-90% | 255813 | 84,1% | 84,2% | +0,0 |
-| 90-100% | 15168 | 91,7% | 90,8% | -0,9 |
+| 0-10% | 40624 | 5,8% | 6,4% | +0,6 |
+| 10-20% | 258648 | 15,8% | 15,9% | +0,1 |
+| 20-30% | 187374 | 25,2% | 25,1% | -0,1 |
+| 30-40% | 198579 | 33,6% | 33,4% | -0,2 |
+| 40-50% | 175732 | 47,5% | 48,0% | +0,5 |
+| 50-60% | 176614 | 52,4% | 52,0% | -0,5 |
+| 60-70% | 198880 | 66,4% | 66,6% | +0,2 |
+| 70-80% | 186777 | 74,8% | 74,9% | +0,1 |
+| 80-90% | 258825 | 84,1% | 84,1% | -0,1 |
+| 90-100% | 16215 | 91,8% | 90,8% | -1,0 |
 
 Według rynku (ostatnie kolumny: typy z szansą 80% i więcej):
 
 | grupa | typow | blad_kalibracji_pp | typy_80plus | prognoza_80plus | weszlo_80plus |
 |---|---|---|---|---|---|
-| handicap | 342454 | 1,1 | 36090 | 83,0% | 84,8% |
-| kwarty: handicap | 122952 | 0,7 | 1034 | 80,6% | 77,7% |
-| kwarty: suma | 122952 | 0,6 | 40736 | 85,1% | 85,6% |
-| połowa: handicap | 102460 | 0,8 | 4108 | 81,4% | 81,5% |
-| połowa: suma | 102460 | 0,7 | 20491 | 85,7% | 86,3% |
+| handicap | 342454 | 1,1 | 36660 | 83,0% | 84,7% |
+| kwarty: handicap | 122952 | 0,6 | 1308 | 80,7% | 78,1% |
+| kwarty: suma | 122952 | 0,5 | 40732 | 85,3% | 85,6% |
+| połowa: handicap | 102460 | 0,6 | 4768 | 81,4% | 80,8% |
+| połowa: suma | 102460 | 0,7 | 20484 | 85,9% | 86,2% |
 | remis po 4 kwartach | 24461 | 0,4 | 0 | nan% | nan% |
-| suma | 342454 | 0,6 | 77428 | 86,0% | 85,0% |
-| suma drużyny | 489220 | 0,3 | 84472 | 83,1% | 82,7% |
-| zwycięzca | 48922 | 1,3 | 6670 | 89,5% | 91,9% |
+| suma | 342454 | 0,8 | 78334 | 86,0% | 84,9% |
+| suma drużyny | 489220 | 0,3 | 85631 | 83,2% | 82,7% |
+| zwycięzca | 48922 | 0,7 | 7190 | 89,9% | 91,3% |
 
 Według ligi i sezonu:
 
@@ -181,25 +181,25 @@ Według ligi i sezonu:
 | NCAA | 2026 | 91851 | 0,4 |
 | Portugalia 1. Divisão | 2024 | 33000 | 0,6 |
 | Portugalia 1. Divisão | 2025 | 33403 | 0,1 |
-| Portugalia 1. Divisão | 2026 | 11970 | 0,9 |
-| Portugalia 1. Divisão kobiet | 2024 | 23004 | 0,5 |
-| Portugalia 1. Divisão kobiet | 2025 | 23180 | 0,7 |
-| Portugalia 1. Divisão kobiet | 2026 | 8455 | 1,3 |
-| Portugalia 2. Divisão | 2024 | 62405 | 0,4 |
-| Portugalia 2. Divisão | 2025 | 64855 | 0,8 |
-| Portugalia 2. Divisão | 2026 | 26753 | 1,0 |
-| Portugalia 2. Divisão kobiet | 2024 | 40445 | 0,8 |
-| Portugalia 2. Divisão kobiet | 2025 | 43093 | 0,7 |
-| Portugalia 2. Divisão kobiet | 2026 | 21097 | 1,4 |
-| Portugalia LFB (kobiety) | 2024 | 12496 | 0,3 |
-| Portugalia LFB (kobiety) | 2025 | 12452 | 1,5 |
-| Portugalia LFB (kobiety) | 2026 | 5700 | 2,6 |
-| Portugalia LPB | 2024 | 12540 | 1,5 |
+| Portugalia 1. Divisão | 2026 | 11970 | 1,3 |
+| Portugalia 1. Divisão kobiet | 2024 | 23004 | 0,8 |
+| Portugalia 1. Divisão kobiet | 2025 | 23180 | 0,5 |
+| Portugalia 1. Divisão kobiet | 2026 | 8455 | 0,9 |
+| Portugalia 2. Divisão | 2024 | 62405 | 0,8 |
+| Portugalia 2. Divisão | 2025 | 64855 | 0,7 |
+| Portugalia 2. Divisão | 2026 | 26753 | 0,8 |
+| Portugalia 2. Divisão kobiet | 2024 | 40445 | 0,7 |
+| Portugalia 2. Divisão kobiet | 2025 | 43093 | 0,5 |
+| Portugalia 2. Divisão kobiet | 2026 | 21097 | 0,7 |
+| Portugalia LFB (kobiety) | 2024 | 12496 | 0,6 |
+| Portugalia LFB (kobiety) | 2025 | 12452 | 1,1 |
+| Portugalia LFB (kobiety) | 2026 | 5700 | 2,4 |
+| Portugalia LPB | 2024 | 12540 | 1,2 |
 | Portugalia LPB | 2025 | 12540 | 1,5 |
-| Portugalia LPB | 2026 | 5035 | 1,3 |
-| Portugalia Proliga | 2024 | 21192 | 1,5 |
-| Portugalia Proliga | 2025 | 21280 | 1,0 |
-| Portugalia Proliga | 2026 | 7505 | 2,1 |
+| Portugalia LPB | 2026 | 5035 | 1,5 |
+| Portugalia Proliga | 2024 | 21192 | 1,6 |
+| Portugalia Proliga | 2025 | 21280 | 0,7 |
+| Portugalia Proliga | 2026 | 7505 | 1,8 |
 | WNBA | 2024 | 22895 | 0,2 |
 | WNBA | 2025 | 27265 | 0,4 |
 | WNBA | 2026 | 31445 | 1,0 |

@@ -389,18 +389,22 @@ Test kroczący (2024/25, 2025/26 i bieżący sezon), mecze od 2023/24:
 
 | Liga | Meczów | Błąd kalibracji (pp) | Faworyt: zapowiadane → faktyczne | Przesunięcie sumy (pkt) |
 |---|---|---|---|---|
-| LPB | 317 | 1,5 / 1,5 / 1,3 | 69,8% → 73,8% | −1,6 |
-| Proliga | 527 | 1,5 / 1,0 / 2,1 | 65,8% → 72,1% | −1,6 |
-| 1. Divisão | 831 | 0,6 / 0,1 / 0,9 | 67,5% → 70,8% | −0,2 |
-| 2. Divisão | 1655 | 0,4 / 0,8 / 1,0 | 72,1% → 75,4% | −0,9 |
-| LFB (kobiety) | 324 | 0,3 / 1,5 / 2,6 | 71,1% → 76,9% | −2,8 |
-| 1. Divisão kobiet | 577 | 0,5 / 0,7 / 1,3 | 71,5% → 76,3% | −1,1 |
-| 2. Divisão kobiet | 1113 | 0,8 / 0,7 / 1,4 | 75,2% → 78,7% | −0,4 |
+| LPB | 317 | 1,2 / 1,5 / 1,5 | 72,7% → 73,8% | −1,7 |
+| Proliga | 527 | 1,6 / 0,7 / 1,8 | 68,0% → 70,8% | −1,8 |
+| 1. Divisão | 831 | 0,6 / 0,1 / 1,3 | 70,5% → 70,6% | −0,4 |
+| 2. Divisão | 1655 | 0,8 / 0,7 / 0,8 | 75,7% → 76,4% | −1,0 |
+| LFB (kobiety) | 324 | 0,6 / 1,1 / 2,4 | 74,0% → 77,5% | −2,8 |
+| 1. Divisão kobiet | 577 | 0,8 / 0,5 / 0,9 | 74,6% → 76,9% | −1,1 |
+| 2. Divisão kobiet | 1113 | 0,7 / 0,5 / 0,7 | 79,4% → 79,8% | −0,4 |
 
-- **Faworyci wygrywają częściej, niż zapowiada model**, o 3–6 pp w każdej lidze i w każdym sezonie: typy z szansą
-  80–90% wchodziły w 90,5%, a 90%+ w 98,5% przy zapowiadanych 95,1%. Procent na faworyta jest więc zaniżony.
-  Słabszego ściągania drużyn do średniej (ustawienie `grzbiet = 0.5`, jak w NCAA) nie udało się sprawdzić:
-  symulacja kończy się wtedy błędem przy skrajnie słabych drużynach. Zostaje do zrobienia.
+- **Ściąganie drużyn do średniej ligi jest słabsze niż domyślne** (`grzbiet = 1.0` zamiast 3,0). Przy domyślnym
+  faworyci wygrywali o 3–6 pp częściej, niż zapowiadał model (70,7% zapowiadane, 74,1% faktycznie w 2024/25).
+  Wybór na sezonie 2024/25 spośród 3 / 1 / 0,3 / 0,1 / 0,03: tylko wariant 1,0 poprawił trafność procentów
+  powyżej progu (t = 3,1), a faworyt wyszedł 73,9% przy 73,9%. Na późniejszych sezonach poprawa się potwierdziła
+  (t = 4,7 w 2025/26 i 2,8 w 2026/27), ale **zaniżenie nie znikło całkiem**: 74,9% → 76,6% i 75,0% → 77,8%.
+  W bieżącym sezonie najgorzej wypada przedział 50–60% (55% zapowiadane, 64% faktycznie, 207 meczów).
+  Pamięć 240 dni zamiast 120 pogarszała wynik, 60 dni nie pomogło w sezonie wyboru. Koszt: średni błąd sumy
+  punktów większy o 0,2–0,3 pkt, bez wpływu na kalibrację typów na sumy.
 - Typy „powyżej" na sumy wchodziły w 51,1% przy zapowiadanych 49,4%.
 - Przy okazji poprawiony błąd symulacji koszykówki: liczba posiadań miała sztywną dolną granicę 60, co w ligach
   z małą liczbą punktów (umowne tempo 52–57 w ligach kobiet) zawyżało sumy o 7–17 pkt. Teraz granica to 60 tylko

@@ -201,20 +201,29 @@ poprawki = []            # doganianie poziomu ligi sprawdzone (10/50 i 30/15): t
 "LFB" = "Portugalia LFB (kobiety)"
 "1 Div F" = "Portugalia 1. Divisão kobiet"
 "2 Div F" = "Portugalia 2. Divisão kobiet"
+# grzbiet = 1,0 (słabsze ściąganie drużyn do średniej niż domyślne 3,0): dobrane na 2024/25 spośród 3 / 1 / 0,3 / 0,1 / 0,03,
+# potwierdzone na 2025/26 i 2026/27 (README, „Hiszpania ACB i ligi portugalskie"). Dłuższa i krótsza pamięć (240, 60 dni) nie pomogły.
 [model.liga."Portugalia LPB"]
 poprawki = []
+grzbiet = 1.0
 [model.liga."Portugalia Proliga"]
 poprawki = []
+grzbiet = 1.0
 [model.liga."Portugalia 1. Divisão"]
 poprawki = []
+grzbiet = 1.0
 [model.liga."Portugalia 2. Divisão"]
 poprawki = []
+grzbiet = 1.0
 [model.liga."Portugalia LFB (kobiety)"]
 poprawki = []
+grzbiet = 1.0
 [model.liga."Portugalia 1. Divisão kobiet"]
 poprawki = []
+grzbiet = 1.0
 [model.liga."Portugalia 2. Divisão kobiet"]
 poprawki = []
+grzbiet = 1.0
 
 # Ustawienia dobrane na sezonie 2024/25 (python -m sprawdzenie.strojenie); ocena na późniejszych sezonach.
 [model.pilka]

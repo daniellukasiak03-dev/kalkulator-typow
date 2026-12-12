@@ -107,6 +107,7 @@ def _punkty(rng, pos: np.ndarray, eff: np.ndarray, q3: float, q1: float, skala: 
     Więcej trójek (q3) przy tej samej skuteczności daje większy rozrzut wyniku.
     `skala` dociąga rozrzut do zmierzonego w danych.
     """
+    eff = np.maximum(eff, 0.05)      # skrajnie słaba drużyna z wylosowaną ujemną skutecznością (dogrywka): bez tego błąd losowania
     q3 = np.minimum(q3, eff / 3.0 * 0.6)
     q2 = np.clip((eff - 3 * q3 - q1) / 2.0, 0.02, 0.9)
     n3 = rng.binomial(pos, q3)
