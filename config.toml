@@ -5,7 +5,7 @@ baza = "dane/baza.sqlite"
 liczba_symulacji = 20000
 pierwszy_sezon = 2023          # sezon 2023/24 i nowsze
 # Starsze sezony tylko do zakładki „Ostatnie mecze i H2H" (python -m zrodla.archiwum); model ich nie czyta.
-archiwum_od = { pilka = 2010, puchary = 2015, nhl = 2015, hokej = 2015, ncaa = 2015, wnba = 2015, nba = 2015, euroliga = 2015, liiga = 2015, acb = 2015 }
+archiwum_od = { pilka = 2010, puchary = 2015, nhl = 2015, hokej = 2015, ncaa = 2015, wnba = 2015, nba = 2015, euroliga = 2015, liiga = 2015, acb = 2015, nbl = 2022 }
 
 [tabele]
 # Tabela własnej ligi hokejowej: 3 punkty za zwycięstwo w regulaminowym czasie, 2 po dogrywce lub karnych,
@@ -182,6 +182,9 @@ grzbiet = 0.5                 # dobrane na 2024/25: w NCAA slabsze sciaganie niz
 # tylko_znane: z terminarza wypadają mecze z uczelniami spoza Division I (model ich nie zna).
 # boxy = false: statystyk meczowych nie pobieramy (ok. 6 tys. meczów na sezon), prognoza liczona z samych wyników.
 "NCAA" = { slug = "mens-college-basketball", prefiks = "espn-ncaa", minuty = 40, miesiace = [11, 12, 1, 2, 3, 4], sezon_od_roku = -1, okresow = 2, parametry = "&groups=50&limit=500", nazwa = "location", boxy = false, tylko_znane = true }
+# NBL (Australia i Nowa Zelandia): 10 drużyn, kwarty po 10 minut, sezon od września do kwietnia; ESPN ma wyniki od 2022/23.
+# boxy = false: statystyki meczowe ESPN ma tylko dla części meczów NBL, a prognoza ich tu nie używa.
+"Australia NBL" = { slug = "nbl", prefiks = "espn-nbl", minuty = 40, miesiace = [9, 10, 11, 12, 1, 2, 3, 4], sezon_od_roku = -1, nazwa = "displayName", boxy = false }
 
 [euroliga]
 ligi = { E = "Euroliga", U = "EuroCup" }      # kod rozgrywek w API -> nazwa ligi w aplikacji
@@ -191,6 +194,14 @@ ligi = { E = "Euroliga", U = "EuroCup" }      # kod rozgrywek w API -> nazwa lig
 liga = "Hiszpania ACB"
 [model.liga."Hiszpania ACB"]
 poprawki = []            # doganianie poziomu ligi sprawdzone (10/50 i 30/15): t = 2,0 i 2,3, poniżej progu 2,5
+
+# Japonia, B.League (zrodla/bleague.py): najwyższa liga (B1, od 2026/27 B.PREMIER) ze strony bleague.jp, wyniki z kwartami.
+[bleague]
+liga = "Japonia B.League"
+[model.liga."Japonia B.League"]
+poprawki = []
+[model.liga."Australia NBL"]
+poprawki = []
 
 # Portugalia (zrodla/fpb.py): skrót rozgrywek na fpb.pt -> nazwa ligi w aplikacji. Wyniki z kwartami z kart meczów.
 [fpb.ligi]

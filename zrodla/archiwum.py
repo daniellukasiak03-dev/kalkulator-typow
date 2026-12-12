@@ -1,7 +1,7 @@
 """Starsze sezony (sprzed `pierwszy_sezon`) do zakładki „Ostatnie mecze i H2H". Pobierane raz, na żądanie:
 
     python -m zrodla.archiwum                 (wszystko)
-    python -m zrodla.archiwum pilka nhl       (wybrane: pilka / puchary / nhl / hokej / nba / ncaa / wnba / euroliga / liiga / acb)
+    python -m zrodla.archiwum pilka nhl       (wybrane: pilka / puchary / nhl / hokej / nba / ncaa / wnba / euroliga / liiga / acb / nbl)
 
 Mecze trafiają do osobnej tabeli `mecze_dawne`. Model ich NIE czyta: siła drużyn, strojenie i test kroczący
 zostają na sezonach od `pierwszy_sezon`, więc dopisanie archiwum nie zmienia żadnego procentu.
@@ -167,6 +167,14 @@ def liga_wnba(con, od: int, pierwszy: int) -> dict:
                    lambda j, d: [m for m in nba_espn.parsuj_dzien(j, d, u) if m["sezon"] >= od])
 
 
+def liga_nbl(con, od: int, pierwszy: int) -> dict:
+    """NBL: ESPN ma wyniki od sezonu 2022/23, więc archiwum to jeden sezon."""
+    liga = "Australia NBL"
+    u = nba_espn.ustawienia(liga)
+    return _dniami(con, liga, od, pierwszy, tuple(u["miesiace"]), lambda d: nba_espn._adres_dnia(u, d),
+                   lambda j, d: nba_espn.parsuj_dzien(j, d, u))
+
+
 def hokej(con, od: int, pierwszy: int) -> dict:
     """AHL, ECHL, OHL, WHL, QMJHL (HockeyTech) i SHL: jedno zapytanie na sezon. PWHL gra dopiero od 2023/24."""
     gotowe, raport, dzis = baza.pobrane_klucze(con, ZRODLO), {}, date.today().isoformat()
@@ -223,7 +231,7 @@ def liga_acb(con, od: int, pierwszy: int) -> dict:
     return raport
 
 
-CZESCI = {"acb": liga_acb, "pilka": pilka, "puchary": puchary, "hokej": hokej, "ncaa": liga_ncaa, "wnba": liga_wnba, "nhl": liga_nhl, "nba": liga_nba, "euroliga": liga_euroliga, "liiga": liga_liiga}
+CZESCI = {"acb": liga_acb, "nbl": liga_nbl, "pilka": pilka, "puchary": puchary, "hokej": hokej, "ncaa": liga_ncaa, "wnba": liga_wnba, "nhl": liga_nhl, "nba": liga_nba, "euroliga": liga_euroliga, "liiga": liga_liiga}
 
 
 def main(argv: list[str]) -> int:

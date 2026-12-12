@@ -34,7 +34,7 @@ czy pozwolić Pythonowi na połączenia w sieci prywatnej: bez zgody strona dzia
   - **Starsze sezony do H2H** (`python -m zrodla.archiwum`, pobierane raz): piłka od 2010/11 (ligi „dodatkowe",
     m.in. Ekstraklasa, od 2012), Liga Mistrzów i Liga Europy od 2015/16, Liga Konferencji od 2021/22 (od fazy
     grupowej; tu także mecze rozstrzygnięte w dogrywce lub karnych, z dopiskiem i wynikiem z golami z dogrywki),
-    NHL, AHL, ECHL, OHL, WHL, QMJHL, SHL, Liiga, NBA, NCAA, WNBA, Euroliga, EuroCup i ACB od 2015/16. Leżą w osobnej tabeli `mecze_dawne`
+    NHL, AHL, ECHL, OHL, WHL, QMJHL, SHL, Liiga, NBA, NCAA, WNBA, Euroliga, EuroCup i ACB od 2015/16, NBL od 2022/23. Leżą w osobnej tabeli `mecze_dawne`
     i **model ich nie czyta**: siła drużyn, strojenie i test kroczący zostają na sezonach od 2023/24, więc żaden
     procent się przez to nie zmienił. PWHL gra dopiero od 2023/24, a OHL nie
     rozegrała sezonu 2020/21. W ligach HockeyTech i SHL archiwum to sam sezon zasadniczy, bez play-off.
@@ -350,8 +350,45 @@ Czego w tych ligach nie ma:
 - Drużyny pokazane są skrótami ze źródeł (np. CLE, GR), jak w NBA i NHL.
 
 **Czego nie udało się dodać** (brak darmowego źródła z historią, które umiałbym sprawdzić): KHL, czeska Extraliga,
-DEL, liga szwajcarska, polska PHL; w koszykówce BBL, liga włoska, polska PLK, australijska NBL. Takie ligi hokejowe
+DEL, liga szwajcarska, polska PHL; w koszykówce BBL, liga włoska, polska PLK. Takie ligi hokejowe
 i koszykarskie można prowadzić ręcznie z listy wyników (`python -m zrodla.wlasne`).
+
+### Australia NBL i Japonia B.League
+
+Dodane 12 grudnia 2026. Obie liczone są wariantem „z samych wyników" (opis niżej), z czynnikami wyłączonymi
+i domyślnymi ustawieniami koszykówki (nic nie było strojone pod te ligi).
+
+**Australia NBL** (ESPN, to samo źródło co NBA; `[koszykowka.espn]` w `config.toml`).
+
+- Wyniki z kwartami i dogrywkami od 2023/24 (580 meczów), terminarz na 10 dni; sezon 2022/23 do H2H
+  (`python -m zrodla.archiwum nbl`, 152 mecze). Starszych sezonów ESPN nie ma.
+- **Statystyk meczowych nie używam.** ESPN ma je tylko dla części meczów NBL (w sezonie 2025/26 prawie wcale),
+  a w kilku są puste. Z nimi pierwszy test dał sumy zawyżone o 67 pkt, więc zostały wyrzucone z bazy.
+- Test kroczący na 398 meczach: błąd kalibracji wszystkich rynków 1,4 / 0,4 / 1,5 pp (2024/25, 2025/26, bieżący).
+  Faworyt wygrywał w 67,8% / 63,0% / 51,7% przy zapowiadanych 62,4% / 65,1% / 63,9%.
+- **Najsłabszy punkt:** faworyci z zapowiedzią 70–80% wygrywali w 58,8% (68 meczów), a w bieżącym sezonie faworyci
+  trafiają o 12 pp rzadziej, niż wynika z procentów (87 meczów). Liga ma 10 drużyn i ok. 150 meczów w sezonie, więc
+  to może być przypadek, ale wysokim procentom na zwycięzcę w NBL trzeba ufać mniej niż w innych ligach.
+- Sumy punktów zaniżone średnio o 2,6 pkt; typy „powyżej" na cały mecz wchodziły w 53,2% przy zapowiadanych 49,4%.
+- Kursów ESPN dla NBL nie podaje, braki zawodników nie są pobierane.
+
+**Japonia B.League** (`zrodla/bleague.py`, źródło: oficjalna strona bleague.jp). Najwyższa liga: B1, od 2026/27
+pod nazwą B.PREMIER (26 drużyn).
+
+- Lista meczów pochodzi z terminarza dnia, a wynik z kwartami, dogrywki, angielskie nazwy i numery klubów ze strony
+  meczu (1 MB na mecz, pierwsze pobranie ok. 30 minut; potem tylko nowe mecze). 2535 meczów od 2023/24, wszystkie
+  z kwartami oprócz jednego. Mecze Gwiazd i pokazowe są odrzucane po nazwie rozgrywek.
+- Drużyna jest rozpoznawana po numerze klubu i nosi ostatnią nazwę (np. Sunrockers Shibuya to dziś Tokyo Sunrockers).
+  Nazwy są po angielsku, pisownia bukmachera może się różnić („Alvark Tokio").
+- Test kroczący na 1763 meczach: błąd kalibracji wszystkich rynków 0,5 / 0,8 / 1,3 pp. Faworyt wygrywał w 69,3% /
+  67,4% / 68,9% przy zapowiadanych 67,4% / 66,9% / 64,9%; średni błąd różnicy punktów 10,6.
+- Faworyci z zapowiedzią 70–80% wygrywali w 80,0% (426 meczów), czyli procent jest tu **zaniżony o ok. 5 pp**;
+  w pozostałych przedziałach zgadza się do 2 pp.
+- Sumy punktów zaniżone średnio o 1,6 pkt, w bieżącym sezonie o 4,8 pkt (punktów przybywa: średnio 157, 163 i 169
+  w meczu w kolejnych sezonach); typy „powyżej" wchodziły w 52,0% przy zapowiadanych 49,4%.
+- Terminarz na 10 dni; drużyna bez żadnego meczu w bazie (nowa w lidze) pojawi się po pierwszym rozegranym meczu.
+  Starszych sezonów do H2H nie pobierałem. Kursów i braków zawodników nie ma.
+- Odświeżanie: `python -m zrodla.odswiez japonia` (jest też w pełnym odświeżaniu); NBL w części `koszykowka`.
 
 ### Hiszpania ACB i ligi portugalskie
 
@@ -934,6 +971,8 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
 | api-live.euroleague.net | EuroCup | to samo co Euroliga (to samo API, kod rozgrywek U) | jak Euroliga |
 | acb.com (strona kalendarza, czytana z kodu strony) | Hiszpania ACB | wynik końcowy, liczba dogrywek, terminarz do końca sezonu | **bez kwart**, statystyk i kursów; może się zepsuć po zmianie strony |
 | fpb.pt (strona federacji) | Portugalia: LPB, Proliga, 1. i 2. Divisão, LFB, 1. i 2. Divisão kobiet | wynik, kwarty i dogrywki (z karty meczu), terminarz na najbliższe tygodnie | bez statystyk i kursów; kwarty świeżego meczu pojawiają się z opóźnieniem; może się zepsuć po zmianie strony |
+| ESPN (nieoficjalne JSON) | Australia NBL | wyniki z kwartami i dogrywkami od 2022/23, terminarz na 10 dni | statystyki meczowe niepełne (nieużywane), bez kursów |
+| bleague.jp (oficjalna strona, czytana z kodu strony) | Japonia B.League | wynik, kwarty, dogrywki, terminarz na 10 dni | bez statystyk i kursów; strona meczu waży 1 MB; może się zepsuć po zmianie strony |
 | ESPN (nieoficjalne JSON) | WNBA | wyniki z kwartami, statystyki drużyn i zawodników, terminarz na 10 dni | kursów zwykle brak; WNBA gra od maja do października |
 | ESPN (nieoficjalne JSON) | NCAA | wynik, połowy, dogrywki; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings), gdy ESPN je podaje | bez statystyk meczowych i zawodników; pierwsze pobranie ok. 2 minut |
 | HockeyTech (API stron lig, publiczne klucze) | AHL, ECHL, OHL, WHL, QMJHL, PWHL | wynik końcowy, dogrywka / karne, terminarz na 14 dni, gole w tercjach (osobne zapytanie na mecz) | **bez strzałów**, kursów brak |
