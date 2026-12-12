@@ -10,14 +10,14 @@ Błąd kalibracji (średnia różnica między szansą a częstością, w pp) wed
 
 | Moment | Rynek | Meczów | Błąd (sezon decyzji) | Błąd (późniejsze) |
 |---|---|---|---|---|
-| po 1. tercji | 1X2 | 3075 | 1,17 | 2,22 |
-| po 1. tercji | suma: linia sprzed meczu | 3075 | 2,49 | 2,64 |
-| po 1. tercji | suma: linie nad obecnym wynikiem | 3075 | 2,18 | 2,04 |
-| po 1. tercji | zwycięzca | 3075 | 2,29 | 2,41 |
-| po 2. tercji | 1X2 | 3075 | 1,26 | 1,69 |
-| po 2. tercji | suma: linia sprzed meczu | 3075 | 1,38 | 2,93 |
-| po 2. tercji | suma: linie nad obecnym wynikiem | 3075 | 2,11 | 1,47 |
-| po 2. tercji | zwycięzca | 3075 | 1,35 | 2,21 |
+| po 1. tercji | 1X2 | 4731 | 1,47 | 1,76 |
+| po 1. tercji | suma: linia sprzed meczu | 4731 | 2,31 | 1,79 |
+| po 1. tercji | suma: linie nad obecnym wynikiem | 4731 | 1,54 | 1,30 |
+| po 1. tercji | zwycięzca | 4731 | 2,14 | 1,30 |
+| po 2. tercji | 1X2 | 4731 | 1,58 | 1,59 |
+| po 2. tercji | suma: linia sprzed meczu | 4731 | 1,40 | 2,35 |
+| po 2. tercji | suma: linie nad obecnym wynikiem | 4731 | 1,74 | 1,42 |
+| po 2. tercji | zwycięzca | 4731 | 0,83 | 2,38 |
 | w połowie 1. tercji | 1X2 | 3075 | 1,03 | 1,50 |
 | w połowie 1. tercji | suma: linia sprzed meczu | 3075 | 1,79 | 2,58 |
 | w połowie 1. tercji | suma: linie nad obecnym wynikiem | 3075 | 1,40 | 1,58 |
@@ -35,29 +35,29 @@ Wszystkie momenty razem, późniejsze sezony:
 
 | p | typow | prognoza | weszlo | roznica_pp |
 |---|---|---|---|---|
-| 0-10% | 18662 | 0,041 | 0,036 | -0,5 |
-| 10-20% | 12295 | 0,147 | 0,137 | -1,0 |
-| 20-30% | 13151 | 0,246 | 0,253 | +0,7 |
-| 30-40% | 13193 | 0,351 | 0,339 | -1,2 |
-| 40-50% | 7216 | 0,445 | 0,441 | -0,4 |
-| 50-60% | 6682 | 0,555 | 0,559 | +0,4 |
-| 60-70% | 11545 | 0,648 | 0,655 | +0,7 |
-| 70-80% | 7131 | 0,748 | 0,745 | -0,3 |
-| 80-90% | 9392 | 0,855 | 0,872 | +1,6 |
-| 90-100% | 14518 | 0,956 | 0,960 | +0,5 |
+| 0-10% | 23351 | 0,042 | 0,037 | -0,5 |
+| 10-20% | 15602 | 0,147 | 0,138 | -0,9 |
+| 20-30% | 16748 | 0,246 | 0,251 | +0,5 |
+| 30-40% | 15765 | 0,349 | 0,338 | -1,2 |
+| 40-50% | 9125 | 0,445 | 0,438 | -0,6 |
+| 50-60% | 8540 | 0,555 | 0,563 | +0,8 |
+| 60-70% | 14014 | 0,649 | 0,655 | +0,6 |
+| 70-80% | 9772 | 0,749 | 0,752 | +0,3 |
+| 80-90% | 11761 | 0,855 | 0,868 | +1,3 |
+| 90-100% | 18271 | 0,955 | 0,960 | +0,5 |
 
 Czy dotychczasowa niespodzianka (wynik ponad prognozę) utrzymuje się w reszcie meczu ponad to, co już liczy symulacja: nachylenie 0 = nic nie zostało do poprawy, plus = model za mało ufa temu, co widać na boisku.
 
 | Moment | Co | Sezony | Nachylenie | Meczów |
 |---|---|---|---|---|
-| po 1. tercji | różnica | sezon decyzji | +0,026 ± 0,019 | 1312 |
-| po 1. tercji | różnica | późniejsze | -0,000 ± 0,016 | 1763 |
-| po 1. tercji | suma | sezon decyzji | +0,028 ± 0,017 | 1312 |
-| po 1. tercji | suma | późniejsze | -0,006 ± 0,015 | 1763 |
-| po 2. tercji | różnica | sezon decyzji | +0,086 ± 0,040 | 1312 |
-| po 2. tercji | różnica | późniejsze | +0,094 ± 0,033 | 1763 |
-| po 2. tercji | suma | sezon decyzji | -0,002 ± 0,035 | 1312 |
-| po 2. tercji | suma | późniejsze | -0,004 ± 0,030 | 1763 |
+| po 1. tercji | różnica | sezon decyzji | +0,038 ± 0,015 | 1992 |
+| po 1. tercji | różnica | późniejsze | +0,020 ± 0,013 | 2739 |
+| po 1. tercji | suma | sezon decyzji | +0,028 ± 0,014 | 1992 |
+| po 1. tercji | suma | późniejsze | -0,005 ± 0,012 | 2739 |
+| po 2. tercji | różnica | sezon decyzji | +0,102 ± 0,032 | 1992 |
+| po 2. tercji | różnica | późniejsze | +0,117 ± 0,027 | 2739 |
+| po 2. tercji | suma | sezon decyzji | +0,019 ± 0,029 | 1992 |
+| po 2. tercji | suma | późniejsze | -0,013 ± 0,025 | 2739 |
 | w połowie 1. tercji | różnica | sezon decyzji | +0,006 ± 0,012 | 1312 |
 | w połowie 1. tercji | różnica | późniejsze | +0,006 ± 0,010 | 1763 |
 | w połowie 1. tercji | suma | sezon decyzji | +0,015 ± 0,012 | 1312 |

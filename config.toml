@@ -262,7 +262,7 @@ port = 8000
 [hokej.ligi]
 "AHL" = { rodzaj = "hockeytech", kod = "ahl", klucz = "50c2cd9b5e18e390" }
 "ECHL" = { rodzaj = "hockeytech", kod = "echl", klucz = "2c2b89ea7345cae8" }
-"OHL" = { rodzaj = "hockeytech", kod = "ohl", klucz = "2976319eb44abe94" }
+"OHL" = { rodzaj = "hockeytech", kod = "ohl", klucz = "2976319eb44abe94", tercje = true }   # tercje: jedno zapytanie na mecz, raz
 "WHL" = { rodzaj = "hockeytech", kod = "whl", klucz = "41b145a848f4bd67" }
 "QMJHL" = { rodzaj = "hockeytech", kod = "lhjmq", klucz = "f322673b6bcae299" }
 "PWHL" = { rodzaj = "hockeytech", kod = "pwhl", klucz = "694cfeed58c932ee" }

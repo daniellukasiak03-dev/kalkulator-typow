@@ -307,7 +307,14 @@ Czego w tych ligach nie ma:
 
 - **Czynniki** (mecz dzień po dniu, forma, braki zawodników) są wyłączone: obroniły się w NHL / NBA, a w nowych ligach
   nie były mierzone. Braków zawodników i kursów aplikacja dla tych lig nie pobiera (kurs wpiszesz ręcznie lub ze zrzutu).
-- **Tercje**: tylko w Lidze. W ligach z HockeyTech i w SHL źródło podaje sam wynik końcowy, więc typów na tercje nie ma.
+- **Tercje**: w Lidze i w OHL. W pozostałych ligach z HockeyTech i w SHL jest sam wynik końcowy, więc typów na tercje
+  nie ma, a tryb live zakłada, że w każdej tercji pada jedna trzecia goli.
+- **OHL z tercjami** (od 12 grudnia 2026): gole w tercjach podaje podsumowanie meczu na stronie ligi, jedno zapytanie
+  na mecz, pobierane raz (`tercje = true` przy lidze w `config.toml`; 2336 meczów od 2023/24). Powód: sprawdzian
+  trybu live na 1656 meczach pokazał, że przy równych tercjach kalkulator zaniżał gole po 1. tercji (w OHL w 1. tercji
+  pada 29% goli, w 2. i 3. po ok. 35%). Linia „jeszcze co najmniej 4 gole" po 1. tercji: było 67,7% zapowiadane przy
+  72,5% faktycznie, jest 71,7% (różnica reszty goli: t = 3,7 przed zmianą). Typy na tercje w teście kroczącym: błąd
+  kalibracji 0,2–1,4 pp. W AHL, ECHL, WHL, QMJHL i PWHL nie sprawdzałem; to samo ustawienie włącza tam pobieranie.
 - **Rynki zawodników**: nadal tylko NBA.
 - **NCAA** (koszykówka uczelniana mężczyzn, Division I; ponad 360 drużyn, ok. 5800 meczów w sezonie):
   - Źródło podaje wynik, połowy i dogrywki. Statystyk meczowych nie pobieram (ok. 6 tys. meczów na sezon), więc
@@ -912,7 +919,7 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
 | fpb.pt (strona federacji) | Portugalia: LPB, Proliga, 1. i 2. Divisão, LFB, 1. i 2. Divisão kobiet | wynik, kwarty i dogrywki (z karty meczu), terminarz na najbliższe tygodnie | bez statystyk i kursów; kwarty świeżego meczu pojawiają się z opóźnieniem; może się zepsuć po zmianie strony |
 | ESPN (nieoficjalne JSON) | WNBA | wyniki z kwartami, statystyki drużyn i zawodników, terminarz na 10 dni | kursów zwykle brak; WNBA gra od maja do października |
 | ESPN (nieoficjalne JSON) | NCAA | wynik, połowy, dogrywki; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings), gdy ESPN je podaje | bez statystyk meczowych i zawodników; pierwsze pobranie ok. 2 minut |
-| HockeyTech (API stron lig, publiczne klucze) | AHL, ECHL, OHL, WHL, QMJHL, PWHL | wynik końcowy, dogrywka / karne, terminarz na 14 dni | **bez goli w tercjach i bez strzałów**, kursów brak |
+| HockeyTech (API stron lig, publiczne klucze) | AHL, ECHL, OHL, WHL, QMJHL, PWHL | wynik końcowy, dogrywka / karne, terminarz na 14 dni; w OHL także gole w tercjach (osobne zapytanie na mecz) | **bez strzałów**, poza OHL bez goli w tercjach, kursów brak |
 | liiga.fi (API strony ligi) | Liiga (Finlandia) | wynik, dogrywka / karne, gole w tercjach, terminarz na 14 dni | kursów brak |
 | shl.se (API strony ligi) | SHL (Szwecja) | wynik końcowy, dogrywka / karne, terminarz na 14 dni | bez tercji, kursów brak |
 

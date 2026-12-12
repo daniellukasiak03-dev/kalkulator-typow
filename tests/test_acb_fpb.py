@@ -84,3 +84,17 @@ def test_fpb_nazwy_ze_zmiana_sponsora_lacza_sie_tylko_ostroznie():
          ("FC Porto", "porto.png", "2024-10-05"), ("FC Porto", "porto.png", "2026-11-22"),                 # nazwa wraca po sezonie
          ("Futebol Clube do Porto", "porto.png", "2025-10-04"), ("Futebol Clube do Porto", "porto.png", "2026-06-14")]
     assert fpb.lancuchy_nazw(w) == {"Galitos QVIAGEM B": "Galitos Barreiro B", "Futebol Clube do Porto": "FC Porto"}
+
+
+def test_hockeytech_tercje_z_podsumowania_i_zachowanie_przy_odswiezeniu(tmp_path):
+    from dane import baza
+    from zrodla import hokej_ligi
+    j = {"GC": {"Gamesummary": {"goalsByPeriod": {"home": {"1": 1, "2": 2, "3": 0, "OT1": 1}, "visitor": {"1": 0, "2": 2, "3": 1}}}}}
+    assert hokej_ligi.parsuj_tercje(j) == ([1, 2, 0], [0, 2, 1])        # dogrywka nie wchodzi do tercji
+    assert hokej_ligi.parsuj_tercje({"GC": {"Gamesummary": {}}}) is None
+    con = baza.polacz(tmp_path / "t.sqlite")
+    m = hokej_ligi._mecz("ht:ohl:1", "OHL", 2026, "2026-12-01", None, "A", "B", 4, 3, "OT")
+    baza.zapisz_mecze(con, [dict(m, okresy_g=[1, 2, 0], okresy_a=[0, 2, 1])])
+    nowe = [dict(m), dict(hokej_ligi._mecz("ht:ohl:2", "OHL", 2026, "2026-12-02", None, "A", "B", 2, 1, "REG"))]
+    hokej_ligi.zachowaj_tercje(con, nowe)       # lista sezonu nie ma tercji: wcześniej pobrane nie mogą zniknąć
+    assert nowe[0]["okresy_g"] == "[1, 2, 0]" and nowe[1]["okresy_g"] is None

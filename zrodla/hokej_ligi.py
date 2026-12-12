@@ -1,7 +1,8 @@
 """Hokej poza NHL: ligi z publicznych (nieudokumentowanych) API stron ligowych.
 
 - HockeyTech (AHL, ECHL, OHL, WHL, QMJHL, PWHL): jedno zapytanie na sezon; wynik końcowy i sposób zakończenia,
-  BEZ goli w tercjach i bez strzałów. Klucze w config.toml to publiczne klucze stron lig (są w kodzie tych stron).
+  bez strzałów. Gole w tercjach podaje dopiero podsumowanie meczu (jedno zapytanie na mecz): pobierane raz,
+  tylko w ligach z `tercje = true` w config.toml. Klucze w config.toml to publiczne klucze stron lig (są w kodzie tych stron).
 - Liiga (Finlandia): jedno zapytanie na sezon; wynik, zakończenie i gole w tercjach.
 - SHL (Szwecja): jedno zapytanie na sezon; wynik i zakończenie, bez tercji.
 
@@ -13,13 +14,17 @@ jednego gola więcej). Terminarz: mecze nierozegrane z najbliższych 14 dni.
 from __future__ import annotations
 
 import sys
+import json
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
 from dane import baza
 from zrodla.wspolne import BladZrodla, pobierz
 
 ZRODLO = "hokej-ligi"
+ZRODLO_TERCJI = "hokej-ligi-tercje"      # w tabeli pobrania: mecze, których tercji źródło nie podaje zgodnie z wynikiem
+DNI_NA_TERCJE = 14                       # tak długo ponawiamy mecz, którego podsumowanie nie jest jeszcze gotowe
 DNI_TERMINARZA = 14
 
 
@@ -101,10 +106,62 @@ def _hockeytech(con, liga: str, ust: dict, pierwszy: int, dzis: date) -> tuple[i
             continue
         j = pobierz(adres, params={**wspolne, "view": "schedule", "season_id": sid}).json()
         mecze, p = parsuj_hockeytech(j, liga, ust["kod"], rok, dzis.isoformat())
+        zachowaj_tercje(con, mecze)
         n += baza.zapisz_mecze(con, mecze)
         plan += p
         baza.oznacz_pobranie(con, ZRODLO, f"{liga}:{rok}")
+    if ust.get("tercje"):
+        pobierz_tercje(con, liga, ust, dzis)
     return n, plan
+
+
+def zachowaj_tercje(con, mecze: list[dict]) -> None:
+    """Lista sezonu nie ma tercji: przenosi do nowych wierszy tercje pobrane wcześniej (o ile wynik się nie zmienił)."""
+    stare = {r["id"]: r for r in con.execute("SELECT id, reg_g, reg_a, okresy_g, okresy_a FROM mecze WHERE liga=? AND okresy_g IS NOT NULL",
+                                             (mecze[0]["liga"],))} if mecze else {}
+    for m in mecze:
+        s = stare.get(m["id"])
+        if s and (s["reg_g"], s["reg_a"]) == (m["reg_g"], m["reg_a"]):
+            m["okresy_g"], m["okresy_a"] = s["okresy_g"], s["okresy_a"]
+
+
+def parsuj_tercje(j: dict) -> tuple[list[int], list[int]] | None:
+    """Gole w trzech tercjach (gospodarz, gość) z podsumowania meczu; None, gdy źródło ich nie podaje."""
+    try:
+        g = j["GC"]["Gamesummary"]["goalsByPeriod"]
+        return [int(g["home"][k]) for k in "123"], [int(g["visitor"][k]) for k in "123"]
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def pobierz_tercje(con, liga: str, ust: dict, dzis: date, watki: int = 4) -> int:
+    """Uzupełnia gole w tercjach meczów, które ich nie mają. Tercje niezgodne z wynikiem regulaminowym są pomijane:
+    świeży mecz czeka na następne odświeżenie, starszy jest oznaczany i nie jest pobierany ponownie."""
+    pominiete = {r[0] for r in con.execute("SELECT klucz FROM pobrania WHERE zrodlo=?", (ZRODLO_TERCJI,))}
+    wiersze = [r for r in con.execute("SELECT id, data, reg_g, reg_a FROM mecze WHERE liga=? AND okresy_g IS NULL ORDER BY data DESC", (liga,))
+               if r["id"] not in pominiete]
+    swieze = (dzis - timedelta(days=DNI_NA_TERCJE)).isoformat()
+
+    def jeden(r):
+        try:
+            return r, parsuj_tercje(pobierz("https://lscluster.hockeytech.com/feed/", params={
+                "feed": "gc", "tab": "gamesummary", "game_id": r["id"].rsplit(":", 1)[1],
+                "key": ust["klucz"], "client_code": ust["kod"], "fmt": "json"}).json()), False
+        except (BladZrodla, ValueError):
+            return r, None, True
+
+    n = 0
+    with ThreadPoolExecutor(watki) as pula:
+        for r, okr, blad in pula.map(jeden, wiersze):
+            if blad:
+                continue            # błąd połączenia: spróbujemy przy następnym odświeżeniu
+            if okr and (sum(okr[0]), sum(okr[1])) == (r["reg_g"], r["reg_a"]):
+                con.execute("UPDATE mecze SET okresy_g=?, okresy_a=? WHERE id=?", (json.dumps(okr[0]), json.dumps(okr[1]), r["id"]))
+                n += 1
+            elif r["data"] < swieze:
+                baza.oznacz_pobranie(con, ZRODLO_TERCJI, r["id"], "bez-tercji")
+    con.commit()
+    return n
 
 
 # ---------------------------------------------------------------- Liiga
