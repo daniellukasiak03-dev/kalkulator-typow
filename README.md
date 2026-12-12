@@ -349,10 +349,99 @@ Czego w tych ligach nie ma:
 - **PWHL**: 210 meczów w teście, więc jej kalibracja jest niepewna.
 - Drużyny pokazane są skrótami ze źródeł (np. CLE, GR), jak w NBA i NHL.
 
-**Czego nie udało się dodać** (brak darmowego źródła z historią, które umiałbym sprawdzić): KHL, czeska Extraliga,
-DEL, liga szwajcarska, polska PHL; w koszykówce niemiecka BBL (oficjalne API wymaga klucza, a bez niego są tylko dwa ostatnie sezony), EASL (30–40 meczów
+**Czego nie udało się dodać** (brak darmowego źródła z historią, które umiałbym sprawdzić): polska liga hokejowa, Norwegia,
+druga liga szwajcarska, VHL (szczegóły w sekcji niżej); w koszykówce niemiecka BBL (oficjalne API wymaga klucza, a bez niego są tylko dwa ostatnie sezony), EASL (30–40 meczów
 na sezon) oraz chińska liga rezerw i tajwańska liga uniwersytecka (brak źródła). Takie ligi hokejowe
 i koszykarskie można prowadzić ręcznie z listy wyników (`python -m zrodla.wlasne`).
+
+### Ligi dodane 12–13 grudnia 2026: hokej (15), koszykówka (2), piłka (21)
+
+Wszystkie liczone domyślnymi ustawieniami dyscypliny, z czynnikami wyłączonymi (`poprawki = []`); nic nie było strojone
+pod te ligi. Kursów (poza terminarzem ESPN w piłce) i braków zawodników nie ma. Test kroczący: 2024/25, 2025/26 i bieżący sezon.
+
+**Hokej** (`zrodla/hokej_ligi.py`, `[hokej.ligi]`). Tylko sezon zasadniczy, jak w pozostałych ligach hokejowych.
+
+| Liga | Źródło | Mecze od 2023/24 | Tercje | Mecze w teście | Trafność | Błąd kalibracji wg sezonów (pp) | Remisy po 60 min: prognoza → fakt |
+|---|---|---|---|---|---|---|---|
+| KHL | API aplikacji ligi (khl.api.webcaster.pro) | 2682 | tak | 1902 | 62,7% | 0,5 / 0,2 / 0,2 | 21,2% → 21,9% |
+| Czechy Extraliga | plik sezonu (zasób S3 hokejovyzapis.cz) | 1273 | tak | 909 | 57,8% | 0,6 / 0,5 / 1,0 | 20,1% → 21,6% |
+| Niemcy DEL | plik sezonu (de.hokejovyzapis.cz) | 1270 | tak | 906 | 63,4% | 0,4 / 1,2 / 0,6 | 18,6% → 19,3% |
+| Niemcy DEL2 | strona del-2.org | 1260 | tak | 897 | 63,3% | 0,3 / 1,0 / 0,5 | 20,8% → 22,7% |
+| Austria ICE | plik sezonu (icehl.hokejovyzapis.cz) | 1131 | tak | 819 | 65,1% | 0,6 / 1,1 / 1,1 | 18,0% → 18,9% |
+| Szwajcaria NL | nationalleague.ch | 1283 | nie | 919 | 60,4% | 0,5 / 0,9 / 1,9 | 21,2% → 22,7% |
+| Szwecja HockeyAllsvenskan | hockeyallsvenskan.se | 1290 | tak | 926 | 62,9% | 0,9 / 0,4 / 0,6 | 20,3% → 22,6% |
+| Szwecja SDHL (kobiety) | sdhl.se (to samo API co SHL) | 619 | nie | 439 | 70,4% | 1,5 / 1,6 / 2,9 | 18,2% → 18,9% |
+| Słowacja Extraliga | strona hockeyslovakia.sk | 1099 | nie | 800 | 62,4% | 0,7 / 0,5 / 1,5 | 19,3% → 22,2% |
+| Finlandia Mestis | strona mestis.fi | 912 | nie | 600 | 61,2% | 1,6 / 0,5 / 0,8 | 19,5% → 21,8% |
+| Francja Ligue Magnus | liguemagnus.com | 921 | nie | 657 | 67,3% | 1,6 / 1,4 / 1,3 | 16,5% → 19,8% |
+| Wielka Brytania EIHL | plik sezonu (eihl.hokejovyzapis.cz) | 898 | tak | 628 | 68,3% | 1,5 / 0,9 / 2,4 | 18,2% → 19,7% |
+| Dania Metal Ligaen | plik sezonu (den.hokejovyzapis.cz) | 333 (od 2025/26) | tak | 333 | 64,9% | 1,4 / 2,1 | 16,3% → 17,4% |
+| USHL | HockeyTech | 1688 | tak | 1192 | 58,9% | 0,3 / 0,4 / 0,6 | 16,9% → 16,4% |
+| SPHL | HockeyTech | 959 | tak | 679 | 57,4% | 0,8 / 0,8 / 0,9 | 19,7% → 21,5% |
+
+- **Remisy po 60 minutach** są w większości tych lig o 1–3 pp częstsze, niż zapowiada kalkulator (najmocniej Francja i Słowacja):
+  typ „remis" jest tam zaniżony, a zwycięstwa w regulaminowym czasie lekko zawyżone.
+- **Szwajcaria**: źródło nie oznacza play-off, więc sezon zasadniczy to pierwsze 364 mecze ligowe według daty (każdy z każdym
+  cztery razy); przy zmianie liczby drużyn liczba ta przelicza się sama.
+- **DEL2 i Słowacja**: numer rozgrywek nowego sezonu trzeba co roku dopisać do `sezony` w `config.toml` (bez niego odświeżanie
+  pokaże błąd i zostawi stare dane). Na Słowacji drużynę rozpoznaje się po trzyliterowym skrócie; dwa kluby zmieniły i nazwę,
+  i skrót, więc są powiązane ręcznie (`nazwy` w `config.toml`).
+- **KHL**: nazwy drużyn są po rosyjsku, angielskie wpisane w kodzie (`KHL_NAZWY`); nowa drużyna pokaże się pod nazwą ze źródła.
+  Mecze Gwiazd są odrzucane. Bieżący sezon odświeża się oknem dat (kilka zapytań zamiast 50).
+- **Dania**: źródło ma dane dopiero od 2025/26, więc test obejmuje półtora sezonu i jest najmniej pewny.
+- **USHL, SPHL**: drużyny pod skrótami, jak w pozostałych ligach HockeyTech.
+- **Nie weszły**: BCHL (część sezonu 2023/24 ma w źródle sztuczne wyniki 1:0 z drużyną-zaślepką), Polska (lista wyników
+  polskihokej.eu nie oznacza dogrywek i nie ma sezonu 2023/24), Norwegia (dogrywkę trzeba by wyciągać osobnym zapytaniem
+  na każdy mecz), druga liga szwajcarska i rosyjskie VHL / MHL (brak otwartego źródła).
+
+**Koszykówka** (`zrodla/europa.py`, `[europa.ligi]`): obie ligi z kwartami i dogrywkami.
+
+| Liga | Źródło | Mecze od 2023/24 | Faworyt: zapowiadane → faktyczne | Błąd kalibracji wg sezonów (pp) | Przesunięcie sumy |
+|---|---|---|---|---|---|
+| Liga Adriatycka ABA | aba-liga.com (kalendarz + strona meczu) | 797 | 70,5% → 75,6% (558 meczów) | 0,8 / 0,5 / 1,1 | −1,0 |
+| Grecja GBL | esake.gr (strony kolejek) | 473 | 69,3% → 72,2% (288) | 2,0 / 1,3 / 2,5 | −1,3 |
+
+- **Liga Adriatycka**: faworyci wygrywają wyraźnie częściej, niż zapowiada kalkulator (typy 80–90% wchodziły w 95%), czyli
+  procenty faworytów są zaniżone. Drużyna jest rozpoznawana po trzyliterowym skrócie.
+- **Grecja**: mała liga i największy błąd kalibracji z nowych lig. Nazwy drużyn są zapisane alfabetem łacińskim litera po literze
+  (ΠΑΟΚ → PAOK, ΟΛΥΜΠΙΑΚΟΣ → OLYMPIAKOS). Numer rozgrywek nowego sezonu trzeba dopisać w `GBL.SEZONY`.
+- **Nie weszły**: ligi, których źródło podaje sam wynik końcowy bez informacji o dogrywce (Brazylia NBB, Litwa LKL, Niemcy ProA,
+  Hiszpania Primera FEB, Włochy A2): nie da się uczciwie odtworzyć wyniku po 40 minutach. Koreańska WKBL podaje tylko łączne punkty
+  dogrywek bez ich liczby. Francja nie ma w otwartym źródle bieżącego sezonu. Turcja, Czechy, VTB, Finlandia: brak źródła.
+
+**Piłka**: 7 lig z football-data.co.uk (jak dotychczasowe) i 14 z ESPN (`zrodla/pilka_puchary.py`, `odswiez_ligi`, `[pilka.espn_ligi]`:
+sam wynik po 90 minutach, terminarz na 14 dni i kursy z ESPN, gdy są).
+
+| Liga | Źródło | Mecze w teście | Trafność 1X2 | Błąd kalibracji wg sezonów (pp) | Remisy: prognoza → fakt |
+|---|---|---|---|---|---|
+| Anglia League One | football-data (pełne statystyki) | 1308 | 48,9% | 1,0 / 1,2 / 0,9 | 24,6% → 25,5% |
+| Anglia League Two | football-data (pełne statystyki) | 1317 | 44,4% | 0,5 / 1,0 / 1,2 | 26,2% → 27,5% |
+| Anglia National League | football-data (pełne statystyki) | 1359 | 49,4% | 0,7 / 1,2 / 2,0 | 25,5% → 24,4% |
+| Szkocja Championship | football-data (pełne statystyki) | 443 | 46,3% | 1,5 / 2,9 / 2,2 | 26,9% → 27,5% |
+| Szkocja League One | football-data (pełne statystyki) | 444 | 46,4% | 1,5 / 0,8 / 2,0 | 25,1% → 25,5% |
+| Szkocja League Two | football-data (pełne statystyki) | 439 | 44,6% | 1,1 / 0,5 / 1,1 | 25,7% → 23,2% |
+| Szwajcaria Super League | football-data (wynik i kursy) | 552 | 47,3% | 0,9 / 1,9 / 1,6 | 24,5% → 25,7% |
+| Holandia Eerste Divisie | ESPN | 948 | 49,1% | 0,9 / 0,8 / 1,1 | 22,9% → 21,2% |
+| Brazylia Serie B | ESPN | 1144 | 48,2% | 1,0 / 1,4 / 1,1 | 28,7% → 27,3% |
+| Argentyna Primera Nacional | ESPN | 2042 | 45,1% | 0,9 / 0,9 / 0,8 | 32,6% → 33,0% |
+| Kolumbia Primera A | ESPN | 1299 | 48,7% | 0,9 / 1,3 / 1,7 | 28,1% → 28,6% |
+| Chile Primera | ESPN | 720 | 50,1% | 2,3 / 1,6 / 1,1 | 22,9% → 21,4% |
+| Peru Liga 1 | ESPN | 946 | 53,9% | 1,5 / 0,6 / 1,6 | 25,4% → 24,9% |
+| Urugwaj Primera | ESPN | 893 | 47,7% | 0,4 / 1,1 / 1,1 | 26,9% → 27,2% |
+| Ekwador Liga Pro | ESPN | 861 | 48,2% | 0,8 / 2,0 / 0,8 | 27,9% → 26,5% |
+| Paragwaj Primera | ESPN | 791 | 44,1% | 0,7 / 0,3 / 1,7 | 29,2% → 29,6% |
+| Australia A-League | ESPN | 375 | 43,7% | 2,2 / 1,2 / 2,1 | 24,1% → 26,9% |
+| Arabia Saudyjska Pro League | ESPN | 745 | 55,8% | 2,6 / 2,0 / 1,9 | 22,4% → 21,9% |
+| RPA Premiership | ESPN | 543 | 48,4% | 1,6 / 1,6 / 1,7 | 29,0% → 30,2% |
+| USL Championship | ESPN | 1170 | 47,6% | 1,1 / 0,7 / 0,7 | 24,5% → 25,7% |
+| Rosja Premier Liga | ESPN | 616 | 53,4% | 1,8 / 2,9 / 1,4 | 26,5% → 28,2% |
+
+- Najsłabiej skalibrowane: Arabia Saudyjska, Szkocja Championship, Rosja i Australia (błąd 2–3 pp w co najmniej jednym sezonie).
+- Ligi z ESPN nie mają połów, rożnych, kartek ani strzałów: typy tylko na wynik i gole całego meczu. Mecz rozstrzygnięty
+  w dogrywce lub karnych (baraże) jest pomijany. Braków zawodników dla nowych lig nie ma.
+- Ligi obu Ameryk grane rokiem kalendarzowym mają w bazie rok 2023 tylko od lipca (początek danych aplikacji).
+- Rosyjski plik football-data kończy się na sierpniu 2026, dlatego Rosja jest brana z ESPN.
+- Odświeżanie: `python -m zrodla.odswiez hokej europa pilka pilka-espn` (wszystko jest też w pełnym odświeżaniu).
 
 ### Dziewięć lig koszykówki dodanych 12 grudnia 2026
 
@@ -1030,6 +1119,14 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
 | ESPN (nieoficjalne JSON) | WNBA | wyniki z kwartami, statystyki drużyn i zawodników, terminarz na 10 dni | kursów zwykle brak; WNBA gra od maja do października |
 | ESPN (nieoficjalne JSON) | NCAA | wynik, połowy, dogrywki; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings), gdy ESPN je podaje | bez statystyk meczowych i zawodników; pierwsze pobranie ok. 2 minut |
 | HockeyTech (API stron lig, publiczne klucze) | AHL, ECHL, OHL, WHL, QMJHL, PWHL | wynik końcowy, dogrywka / karne, terminarz na 14 dni, gole w tercjach (osobne zapytanie na mecz) | **bez strzałów**, kursów brak |
+| HockeyTech (publiczne klucze) | USHL, SPHL | jak wyżej | jak wyżej |
+| zasób S3 „hokejovyzapis" (pliki sezonów) | Czechy, DEL, Austria ICE, EIHL, Dania | wynik, dogrywka / karne, gole w tercjach, terminarz | Dania tylko od 2025/26 |
+| khl.api.webcaster.pro (API aplikacji KHL) | KHL | wynik, dogrywka / karne, gole w tercjach, terminarz | nazwy po rosyjsku (angielskie w kodzie) |
+| nationalleague.ch, hockeyallsvenskan.se, sdhl.se, liguemagnus.com (API stron lig) | Szwajcaria NL, HockeyAllsvenskan, SDHL, Ligue Magnus | wynik, dogrywka / karne, terminarz; tercje tylko w HockeyAllsvenskan | Szwajcaria bez oznaczenia play-off |
+| del-2.org, hockeyslovakia.sk, mestis.fi (strony HTML) | DEL2, Słowacja, Mestis | wynik, dogrywka / karne, terminarz; tercje tylko w DEL2 | mogą się zepsuć po zmianie strony; DEL2 i Słowacja: numer sezonu wpisywany ręcznie |
+| aba-liga.com, esake.gr (strony HTML) | Liga Adriatycka, Grecja GBL | wynik, kwarty, dogrywki, terminarz | mogą się zepsuć po zmianie strony |
+| ESPN (nieoficjalne JSON) | 14 lig piłkarskich z `[pilka.espn_ligi]` | wynik po 90 minutach, terminarz, kursy gdy są | bez połów i statystyk |
+| football-data.co.uk (CSV) | League One, League Two, National League, 3 niższe ligi szkockie, Szwajcaria | jak pozostałe ligi z tego źródła | Szwajcaria bez połów i statystyk |
 | liiga.fi (API strony ligi) | Liiga (Finlandia) | wynik, dogrywka / karne, gole w tercjach, terminarz na 14 dni | kursów brak |
 | shl.se (API strony ligi) | SHL (Szwecja) | wynik końcowy, dogrywka / karne, terminarz na 14 dni | bez tercji, kursów brak |
 

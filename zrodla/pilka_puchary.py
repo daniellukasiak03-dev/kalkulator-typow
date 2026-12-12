@@ -13,10 +13,12 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 from dane import baza
+from zrodla import pilka_csv
 from zrodla.pilka_espn import ADRES, parsuj_dzien
 from zrodla.wspolne import BladZrodla, dni, pobierz
 
 ZRODLO = "espn-puchar"
+ZRODLO_LIG = "espn-liga"
 PO_90 = "STATUS_FULL_TIME"
 PO_DOGRYWCE = ("STATUS_FINAL_AET", "STATUS_FINAL_PEN")
 
@@ -30,13 +32,13 @@ def _sezon(d: str) -> int:
     return int(d[:4]) if d[5:7] >= "07" else int(d[:4]) - 1
 
 
-def mecze_dnia(lista: list[dict], liga: str, dzien: str) -> tuple[list[dict], list[dict], list[dict], int]:
+def mecze_dnia(lista: list[dict], liga: str, dzien: str, zrodlo: str = ZRODLO, sezon: int | None = None) -> tuple[list[dict], list[dict], list[dict], int]:
     """Z meczów jednego dnia (wynik `pilka_espn.parsuj_dzien`): (rozegrane, zaplanowane, kursy, pominięte po dogrywce)."""
     rozegrane, plan, kursy, dogrywki = [], [], [], 0
     for m in lista:
-        mid = f"{ZRODLO}:{m['espn_id']}"
-        wspolne = dict(id=mid, dyscyplina="pilka", liga=liga, sezon=_sezon(dzien), data=dzien, start_utc=m["start_utc"],
-                       gospodarz=m["gospodarz"], gosc=m["gosc"], neutralny=m["neutralny"], zrodlo=ZRODLO)
+        mid = f"{zrodlo}:{m['espn_id']}"
+        wspolne = dict(id=mid, dyscyplina="pilka", liga=liga, sezon=_sezon(dzien) if sezon is None else sezon, data=dzien, start_utc=m["start_utc"],
+                       gospodarz=m["gospodarz"], gosc=m["gosc"], neutralny=m["neutralny"], zrodlo=zrodlo)
         if m["stan"] == PO_90 and "wynik" in m:
             g, a = m["wynik"]
             rozegrane.append(dict(wspolne, pkt_g=g, pkt_a=a, reg_g=g, reg_a=a, zakonczenie="REG", typ="zasadniczy", staty={}))
@@ -44,7 +46,7 @@ def mecze_dnia(lista: list[dict], liga: str, dzien: str) -> tuple[list[dict], li
             dogrywki += 1
         elif m["stan"] == "STATUS_SCHEDULED":
             plan.append(wspolne)
-            kursy += [dict(k, mecz_id=mid, zrodlo=ZRODLO) for k in m["kursy"]]
+            kursy += [dict(k, mecz_id=mid, zrodlo=zrodlo) for k in m["kursy"]]
     return rozegrane, plan, kursy, dogrywki
 
 
@@ -57,12 +59,21 @@ def _dzien(arg):
 
 
 def odswiez(con=None, dzis: date | None = None, naprzod: int = 14) -> dict:
+    return _odswiez(puchary(baza.konfiguracja()), ZRODLO, con, dzis, naprzod)
+
+
+def odswiez_ligi(con=None, dzis: date | None = None, naprzod: int = 14) -> dict:
+    """Ligi krajowe, których nie ma w football-data.co.uk: config.toml, [pilka.espn_ligi]. Sam wynik po 90 minutach."""
+    return _odswiez(dict(baza.konfiguracja()["pilka"].get("espn_ligi", {})), ZRODLO_LIG, con, dzis, naprzod)
+
+
+def _odswiez(ligi: dict, zrodlo: str, con=None, dzis: date | None = None, naprzod: int = 14) -> dict:
     cfg = baza.konfiguracja()
     con = con or baza.polacz()
     dzis = dzis or date.today()
     raport = {}
-    for liga, slug in puchary(cfg).items():
-        gotowe = baza.pobrane_klucze(con, ZRODLO)
+    for liga, slug in ligi.items():
+        gotowe = baza.pobrane_klucze(con, zrodlo)
         # przeszłe dni raz; ostatnie 4 dni ponownie (wynik bywa uzupełniany), przyszłe zawsze
         do_pobrania = [d for d in dni(date(cfg["ogolne"]["pierwszy_sezon"], 7, 1), dzis + timedelta(days=naprzod))
                        if not (f"{liga}:{d.isoformat()}" in gotowe and d < dzis - timedelta(days=4))]
@@ -73,14 +84,14 @@ def odswiez(con=None, dzis: date | None = None, naprzod: int = 14) -> dict:
         for d, lista, b in wyniki:
             if b:
                 continue
-            r, p, k, dg = mecze_dnia(lista, liga, d)
+            r, p, k, dg = mecze_dnia(lista, liga, d, zrodlo, pilka_csv.sezon_meczu(liga, d, cfg) if zrodlo == ZRODLO_LIG else None)
             nowe += r
             dogrywki += dg
             if d >= dzis.isoformat():
                 plan += p
                 kursy += k
             else:
-                baza.oznacz_pobranie(con, ZRODLO, f"{liga}:{d}")
+                baza.oznacz_pobranie(con, zrodlo, f"{liga}:{d}")
         raport[liga] = baza.zapisz_mecze(con, nowe)
         if dogrywki:
             raport[f"{liga} pominięte (dogrywka lub karne)"] = dogrywki

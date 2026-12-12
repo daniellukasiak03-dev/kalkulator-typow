@@ -1,7 +1,7 @@
 """Odświeża wszystkie źródła po kolei. Gdy któreś padnie, pokazuje komunikat i zostawia stare dane.
 
     python -m zrodla.odswiez            (wszystko)
-    python -m zrodla.odswiez nhl        (wybrane: pilka / puchary / nhl / hokej / nba / koszykowka / euroliga / acb / portugalia / japonia / azja / europa / terminarz / braki / pogoda / prognozy)
+    python -m zrodla.odswiez nhl        (wybrane: pilka / puchary / pilka-espn / nhl / hokej / nba / koszykowka / euroliga / acb / portugalia / japonia / azja / europa / terminarz / braki / pogoda / prognozy)
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def _braki() -> dict:
 
 
 # kolejność ma znaczenie: najpierw wyniki, potem terminarz (uczy się nazw drużyn z wyników) i braki
-ZRODLA = {"pilka": pilka_csv.odswiez, "puchary": pilka_puchary.odswiez, "nhl": nhl.odswiez, "hokej": hokej_ligi.odswiez, "nba": nba_espn.odswiez, "koszykowka": nba_espn.odswiez_inne, "euroliga": euroliga.odswiez,
+ZRODLA = {"pilka": pilka_csv.odswiez, "puchary": pilka_puchary.odswiez, "pilka-espn": pilka_puchary.odswiez_ligi, "nhl": nhl.odswiez, "hokej": hokej_ligi.odswiez, "nba": nba_espn.odswiez, "koszykowka": nba_espn.odswiez_inne, "euroliga": euroliga.odswiez,
           "acb": acb.odswiez, "portugalia": fpb.odswiez, "japonia": bleague.odswiez, "azja": azja.odswiez, "europa": europa.odswiez,
           "terminarz": _terminarz, "braki": _braki,
           "pogoda": pogoda.odswiez,         # po terminarzu: miejsca meczów, archiwum i prognoza dla najbliższych

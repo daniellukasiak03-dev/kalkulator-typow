@@ -16,7 +16,9 @@ hokej_2pkt = []
 # kody lig z football-data.co.uk
 # ligi grane od wiosny do jesieni: sezon = rok kalendarzowy
 kalendarzowe = ["Norwegia Eliteserien", "Szwecja Allsvenskan", "Finlandia Veikkausliiga", "Irlandia Premier Division",
-                "Argentyna Liga Profesional", "Brazylia Serie A", "Chiny Super League", "MLS"]
+                "Argentyna Liga Profesional", "Brazylia Serie A", "Chiny Super League", "MLS",
+                "Brazylia Serie B", "Argentyna Primera Nacional", "Kolumbia Primera A", "Chile Primera", "Peru Liga 1", "Urugwaj Primera",
+                "Ekwador Liga Pro", "Paragwaj Primera", "USL Championship"]
 # pogodę (miejsce meczu, archiwum, prognoza) aplikacja pobiera tylko dla tych lig
 pogoda = ["Premier League", "Championship", "La Liga", "Bundesliga", "Serie A", "Ligue 1", "Eredivisie"]
 
@@ -37,6 +39,12 @@ P1 = "Portugalia Primeira Liga"
 SC0 = "Szkocja Premiership"
 T1 = "Turcja Süper Lig"
 G1 = "Grecja Super League"
+E2 = "Anglia League One"
+E3 = "Anglia League Two"
+EC = "Anglia National League"
+SC1 = "Szkocja Championship"
+SC2 = "Szkocja League One"
+SC3 = "Szkocja League Two"
 
 [pilka.dodatkowe]              # pliki „nowych lig": tylko wynik końcowy i kursy
 POL = "Ekstraklasa"
@@ -53,12 +61,14 @@ MEX = "Meksyk Liga MX"
 JPN = "Japonia J1 League"
 CHN = "Chiny Super League"
 USA = "MLS"
+SWZ = "Szwajcaria Super League"
 
 [pilka.kraje]                  # nazwa kraju w pliku terminarza football-data -> kod ligi dodatkowej (ligi bez ESPN)
 Poland = "POL"
 Finland = "FIN"
 Ireland = "IRL"
 Romania = "ROU"
+Switzerland = "SWZ"
 
 [pilka.espn]                   # terminarz i kursy przyszłych meczów: liga -> kod ligi w ESPN
 "Premier League" = "eng.1"
@@ -87,6 +97,10 @@ Romania = "ROU"
 "Japonia J1 League" = "jpn.1"
 "Chiny Super League" = "chn.1"
 "MLS" = "usa.1"
+"Anglia League One" = "eng.3"
+"Anglia League Two" = "eng.4"
+"Anglia National League" = "eng.5"
+"Szkocja Championship" = "sco.2"
 
 # Europejskie puchary (zrodla/pilka_puchary.py): rozgrywki -> kod w ESPN. Siła drużyn liczona z meczów pucharowych
 # i lig krajowych razem (jedna wspólna skala), bo sam puchar to 8-15 meczów drużyny w sezonie.
@@ -141,6 +155,23 @@ Romania = "ROU"
 "Sporting KC" = "Sporting Kansas City"
 "Rennes" = "Stade Rennais"
 "Crvena Zvezda" = "Red Star Belgrade"
+
+# Ligi krajowe z ESPN (zrodla/pilka_puchary.py, odswiez_ligi): liga -> kod w ESPN. Wynik po 90 minutach, terminarz i kursy.
+[pilka.espn_ligi]
+"Holandia Eerste Divisie" = "ned.2"
+"Brazylia Serie B" = "bra.2"
+"Argentyna Primera Nacional" = "arg.2"
+"Kolumbia Primera A" = "col.1"
+"Chile Primera" = "chi.1"
+"Peru Liga 1" = "per.1"
+"Urugwaj Primera" = "uru.1"
+"Ekwador Liga Pro" = "ecu.1"
+"Paragwaj Primera" = "par.1"
+"Australia A-League" = "aus.1"
+"Arabia Saudyjska Pro League" = "ksa.1"
+"RPA Premiership" = "rsa.1"
+"USL Championship" = "usa.usl.1"
+"Rosja Premier Liga" = "rus.1"
 
 [pilka.puchary]
 "Liga Mistrzów" = "uefa.champions"
@@ -237,9 +268,15 @@ poprawki = []
 [europa.ligi]
 plk = "Polska PLK"
 lba = "Włochy Serie A (kosz)"
+aba = "Liga Adriatycka ABA"      # kalendarz aba-liga.com + strona każdego meczu (kwarty)
+gbl = "Grecja GBL"               # strony kolejek esake.gr (kwarty i dogrywki na liście)
 [model.liga."Polska PLK"]
 poprawki = []
 [model.liga."Włochy Serie A (kosz)"]
+poprawki = []
+[model.liga."Liga Adriatycka ABA"]
+poprawki = []
+[model.liga."Grecja GBL"]
 poprawki = []
 
 # Portugalia (zrodla/fpb.py): skrót rozgrywek na fpb.pt -> nazwa ligi w aplikacji. Wyniki z kwartami z kart meczów.
@@ -327,6 +364,23 @@ port = 8000
 "PWHL" = { rodzaj = "hockeytech", kod = "pwhl", klucz = "694cfeed58c932ee", tercje = true }
 "Liiga" = { rodzaj = "liiga" }
 "SHL" = { rodzaj = "shl", seria = "SHL" }
+"Szwecja SDHL (kobiety)" = { rodzaj = "shl", seria = "SDHL", strona = "www.sdhl.se", prefiks = "sdhl" }
+# Pliki sezonów w publicznym zasobie S3 (rodzaj zapis), API aplikacji KHL, strona ligi szwajcarskiej i HockeyAllsvenskan:
+"KHL" = { rodzaj = "khl" }
+"Czechy Extraliga" = { rodzaj = "zapis", zasob = "hokejovyzapis.cz", numer = 101, prefiks = "cz" }
+"Niemcy DEL" = { rodzaj = "zapis", zasob = "de.hokejovyzapis.cz", numer = 1, prefiks = "del", strefa = "Europe/Berlin" }
+"Austria ICE" = { rodzaj = "zapis", zasob = "icehl.hokejovyzapis.cz", numer = 1, prefiks = "ice", strefa = "Europe/Vienna" }
+"Wielka Brytania EIHL" = { rodzaj = "zapis", zasob = "eihl.hokejovyzapis.cz", numer = 3, prefiks = "eihl", strefa = "Europe/London" }
+"Dania Metal Ligaen" = { rodzaj = "zapis", zasob = "den.hokejovyzapis.cz", numer = 1, prefiks = "den", strefa = "Europe/Copenhagen" }
+"Szwajcaria NL" = { rodzaj = "nl" }
+"Szwecja HockeyAllsvenskan" = { rodzaj = "allsvenskan" }
+"USHL" = { rodzaj = "hockeytech", kod = "ushl", klucz = "e828f89b243dc43f", tercje = true, sezon = "^\\d{4}-\\d{2}$" }
+"SPHL" = { rodzaj = "hockeytech", kod = "sphl", klucz = "8fa10d218c49ec96", tercje = true }
+# Strony HTML (rodzaj strona): numer rozgrywek nowego sezonu trzeba dopisać ręcznie do `sezony`.
+"Niemcy DEL2" = { rodzaj = "strona", parser = "del2", adres = "https://www.del-2.org/spielplan/?round={numer}", sezony = { 2023 = 139, 2024 = 142, 2025 = 146, 2026 = 150 } }
+"Słowacja Extraliga" = { rodzaj = "strona", parser = "slowacja", adres = "https://www.hockeyslovakia.sk/sk/stats/results/{numer}/liga", sezony = { 2023 = 995, 2024 = 1067, 2025 = 1131, 2026 = 1197 }, po_skrocie = true, nazwy = { "HC MONACObet Banská Bystrica" = "HC ‘05 TAM Banská Bystrica", "HK Dukla Ingema Michalovce" = "HK Dukla Michalovce" } }
+"Finlandia Mestis" = { rodzaj = "strona", parser = "mestis", adres = "https://mestis.fi/fi/ottelut/{sezon}/runkosarja/" }
+"Francja Ligue Magnus" = { rodzaj = "magnus" }
 
 [model.liga."AHL"]
 poprawki = []
@@ -343,4 +397,34 @@ poprawki = []
 [model.liga."Liiga"]
 poprawki = []
 [model.liga."SHL"]
+poprawki = []
+[model.liga."Szwecja SDHL (kobiety)"]
+poprawki = []
+[model.liga."KHL"]
+poprawki = []
+[model.liga."Czechy Extraliga"]
+poprawki = []
+[model.liga."Niemcy DEL"]
+poprawki = []
+[model.liga."Austria ICE"]
+poprawki = []
+[model.liga."Wielka Brytania EIHL"]
+poprawki = []
+[model.liga."Dania Metal Ligaen"]
+poprawki = []
+[model.liga."Szwajcaria NL"]
+poprawki = []
+[model.liga."Szwecja HockeyAllsvenskan"]
+poprawki = []
+[model.liga."USHL"]
+poprawki = []
+[model.liga."SPHL"]
+poprawki = []
+[model.liga."Niemcy DEL2"]
+poprawki = []
+[model.liga."Słowacja Extraliga"]
+poprawki = []
+[model.liga."Finlandia Mestis"]
+poprawki = []
+[model.liga."Francja Ligue Magnus"]
 poprawki = []

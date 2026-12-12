@@ -109,3 +109,51 @@ def test_lba_kalendarz_i_kwarty():
     assert (m["reg_g"], m["reg_a"], m["pkt_a"], m["zakonczenie"], m["data"], m["start_utc"]) == (87, 87, 106, "OT", "2026-11-15", "2026-11-15T16:30Z")
     assert (m["staty"]["klub_g"], m["staty"]["klub_a"]) == ("CAN", "TOR")       # kod klubu, po zmianie kodu ten dawny; mecz bez kodu: numer drużyny
     assert (lista[1]["g"], lista[1]["a"]) == ("1", "2")
+
+
+def test_aba_kalendarz_skrot_druzyny_faza_i_kwarty_z_dogrywka():
+    from zrodla.europa import ABA
+
+    def wiersz(nr, kody, nazwy, wynik, kiedy):
+        a = f'<a href="https://www.aba-liga.com/match/{nr}/26/1/Overview/q1/1/home/x/" class="">'
+        return (f'<tr> <td> <p class="visible-xs"> {a}{kody[0]} <span>:</span> {kody[1]}</a> </p> <p class="hidden-xs"> {a}{nazwy[0]} <span>:</span> '
+                f'{nazwy[1]}</a> </p> </td> <td class="scoretable"> {wynik} </td> <td class="locationtable"> {kiedy} </td> <td>A</td> </tr>')
+    naglowek = '<div class="panel-heading" role="tab"><h4 class="panel-title"><a role="button">{} <i></i></a></h4></div><table><tbody>'
+    html = (naglowek.format("ROUND 1")
+            + wiersz(1, ("BOR", "CZV"), ("Borac Mozzart", "Crvena zvezda Meridianbet"), "<span>92 : 88</span>", "Friday, 03.10.2026 18:30 CET")
+            + wiersz(2, ("DUB", "ZAD"), ("Dubai Basketball", "Zadar"), "", "Sunday, 20.12.2026 17:00 CET (20:00 Dubai local time)")
+            + wiersz(3, ("SPA", "ILI"), ("Spartak Office Shoes", "Perspektiva Ilirija"), "", "Friday, 05.02.2027 - Monday, 08.02.2027")
+            + naglowek.format("Semi-final") + wiersz(4, ("PAR", "BUD"), ("Partizan Mozzart Bet", "Budućnost VOLI"), "80 : 85", "Monday, 24.05.2027 20:00 CEST")
+            + wiersz(5, ("", ""), ("", ""), "", "Sunday, 06.06.2027"))
+    lista = ABA.parsuj_kalendarz(html, 2026)
+    assert [(m["nr"], m["g"], m["nazwa_a"], m["koniec"], m["typ"]) for m in lista] == [
+        ("2026:1", "BOR", "Crvena zvezda Meridianbet", True, "zasadniczy"), ("2026:2", "DUB", "Zadar", False, "zasadniczy"),
+        ("2026:4", "PAR", "Budućnost VOLI", True, "playoff")]
+    assert lista[1]["start"].astimezone(azja.UTC).strftime("%Y-%m-%dT%H:%MZ") == "2026-12-20T16:00Z"
+    tabela = '<table id="match_cetrtine_rezultat"><tr><td><strong>Q1</strong></td></tr><tr><td>28:20</td><td> 21:25</td><td> 20:19</td><td> 12:17</td><td> 11:7</td></tr></table>'
+    szcz = ABA.parsuj_mecz(tabela)
+    assert szcz == ([28, 21, 20, 12], [20, 25, 19, 17], 11, 7, 1)
+    m = azja.zbuduj(ABA, "Liga Adriatycka ABA", 2026, lista[0], szcz)
+    assert (m["id"], m["gospodarz"], m["reg_g"], m["reg_a"], m["zakonczenie"], m["staty"]["klub_g"]) == ("aba:2026:1", "Borac Mozzart", 81, 81, "OT", "BOR")
+    assert ABA.parsuj_mecz("<html>brak tabeli</html>") is None
+
+
+def test_gbl_kolejka_nazwy_lacinka_kwarty_i_dogrywka():
+    from zrodla.europa import GBL
+
+    def gra(nr, kiedy, kluby, nazwy, wynik="", kwarty=""):
+        return ('<div class="esake-program-game"><div class="one-col"><img src="/skn/clock.svg" style="x" class="mr-xs">' + kiedy + '</div>'
+                f'<a href="/el/action/EsakegameView?idgame={nr}&mode=3"></a><div class="esake-program-game-final-score-wrapper"><div>'
+                f'<span>{nazwy[0]}</span><img src="/dat/esaketeam/{kluby[0]}/photo.png"></div><div>{wynik}</div>'
+                f'<div><img src="/dat/esaketeam/{kluby[1]}/photo.png"><span>{nazwy[1]}</span></div></div>'
+                f'<div class="esake-program-game-hidden-row"><table>{kwarty}</table></div></div>')
+    kw = "".join(f"<tr><td>{g}</td><td>{n}</td><td>{a}</td></tr>" for g, n, a in ((23, "Q1", 27), (19, "Q2", 12), (24, "Q3", 20), (14, "Q4", 21), (6, "ΟΤ1", 6), (18, "ΟΤ2", 7)))
+    html = (gra("AA11", "Σαβ 7 Οκτ - 17:00", ("0000000C", "2A25C696"), ("ΠΑΟΚ", "ΠΡΟΜΗΘΕΑΣ<br/>ΠΑΤΡΑΣ"), "<span>104&nbsp;-&nbsp;93</span>", kw)
+            + gra("BB22", "Κυρ 14 Ιαν - 13:00", ("2A25C696", "0000000C"), ("", "")))
+    lista = GBL.parsuj_kolejke(html, 2023, "zasadniczy")
+    assert [(m["nr"], m["g"], m["nazwa_g"], m["nazwa_a"], m["koniec"]) for m in lista] == [
+        ("AA11", "0000000C", "PAOK", "PROMITHEAS PATRAS", True), ("BB22", "2A25C696", None, None, False)]
+    assert lista[1]["start"].date().isoformat() == "2024-01-14"           # styczeń sezonu 2023/24
+    m = azja.zbuduj(GBL, "Grecja GBL", 2023, lista[0], GBL.szczegoly(lista[0]))
+    assert (m["pkt_g"], m["pkt_a"], m["reg_g"], m["reg_a"], m["zakonczenie"], m["staty"]["dogrywki"], m["start_utc"]) == (104, 93, 80, 80, "OT", 2, "2023-10-07T14:00Z")
+    assert GBL.latynka("Ολυμπιακός") == "OLYMPIAKOS"
