@@ -64,7 +64,7 @@ def live_mecz(zbior: dict, liga: str, dysc: str, w, p, sym, rng, przeniesienie) 
         else:
             typy += [("1X2", lambda x, i=i: rynki.wynik_1x2(x, "reg")[i]) for i in range(3)]
             teraz = sum(stan.wynik)
-            for l in (teraz + 0.5, teraz + 1.5, teraz + 2.5):
+            for l in (teraz + 0.5, teraz + 1.5, teraz + 2.5, teraz + 3.5):
                 typy += [("suma: linie nad obecnym wynikiem", lambda x, l=l, pow_=pow_: rynki.suma(x, l, pow_, "reg")) for pow_ in (True, False)]
             typy += [("suma: linia sprzed meczu", lambda x, pow_=pow_: rynki.suma(x, linia_s, pow_, "reg")) for pow_ in (True, False)]
             if dysc == "hokej":
