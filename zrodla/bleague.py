@@ -1,4 +1,4 @@
-"""Japonia, B.League (najwyższa liga: B1, od 2026/27 B.PREMIER): oficjalna strona bleague.jp.
+"""Japonia, B.League: oficjalna strona bleague.jp. Najwyższa liga (B1, od 2026/27 B.PREMIER) i druga (B2, od 2026/27 B.ONE).
 
 Terminarz dnia daje listę meczów (numer meczu, stan, skrócone nazwy japońskie), strona meczu daje wynik z kwartami,
 angielskie nazwy i numery klubów. Drużynę rozpoznajemy po numerze klubu; nosi nazwę z ostatniego meczu.
@@ -17,12 +17,13 @@ from zrodla import acb
 from zrodla.wspolne import BladZrodla, dni, pobierz
 
 ZRODLO = "bleague.jp"
-DZIEN = "https://www.bleague.jp/schedule/?tab=1&year={}&mon={:02d}&day={:02d}"
+DZIEN = "https://www.bleague.jp/schedule/?tab={}&year={}&mon={:02d}&day={:02d}"
 MECZ = "https://www.bleague.jp/game_detail/?ScheduleKey={}&tab=4"
 MINUTY = 40
 MIESIACE = (9, 10, 11, 12, 1, 2, 3, 4, 5)
 DNI_NAPRZOD = 10
-ROZGRYWKI = ("B1", "PREMIER", "CHAMPIONSHIP")       # fragmenty angielskiej nazwy rozgrywek, które liczymy
+# zakładka terminarza -> fragmenty angielskiej nazwy rozgrywek, które liczymy (reszta to Mecze Gwiazd, pokazowe, młodzież)
+ROZGRYWKI = {1: ("B1", "PREMIER", "CHAMPIONSHIP"), 2: ("B2", "B.LEAGUE ONE")}
 TOKIO, UTC = ZoneInfo("Asia/Tokyo"), ZoneInfo("UTC")
 # angielskie nazwy na stronie są pisane wielkimi literami; tu wyjątki, których zwykła zamiana na „Xxxx Yyyy" nie poprawia
 NAZWY = {"CHIBAJETS": "Chiba Jets", "SAN-EN NEOPHOENIX": "San-en NeoPhoenix", "SUNROCKERS SHIBUYA": "Sun Rockers Shibuya",
@@ -63,7 +64,7 @@ def parsuj_dzien(html: str, dzien: str | None = None) -> tuple[list[dict], dict]
     return mecze, kluby
 
 
-def parsuj_mecz(html: str, liga: str) -> dict | None:
+def parsuj_mecz(html: str, liga: str, zakladka: int = 1) -> dict | None:
     """Mecz ze strony meczu albo None, gdy nie jest zakończony lub zapis jest niespójny (nie zgadujemy)."""
     i = html.find('"HomeTeamNameE"')
     if i < 0:
@@ -77,7 +78,7 @@ def parsuj_mecz(html: str, liga: str) -> dict | None:
         kg = [g.get(f"HomeTeamScore{n:02d}") for n in range(1, 5)]
         ka = [g.get(f"AwayTeamScore{n:02d}") for n in range(1, 5)]
         rozgrywki = (g.get("ConventionNameE") or "").upper()
-        if not any(s in rozgrywki for s in ROZGRYWKI):
+        if not any(s in rozgrywki for s in ROZGRYWKI[zakladka]):
             return None                                  # Mecz Gwiazd, mecze pokazowe, młodzież
         # dogrywki: numer ostatniej części gry (MaxPeriod zostaje równe 4 także po dogrywce)
         dogr = max(int(g.get("GameCurrentPeriod") or 4), int(g.get("MaxPeriod") or 4)) - 4
@@ -95,14 +96,15 @@ def parsuj_mecz(html: str, liga: str) -> dict | None:
             pkt_g=pg, pkt_a=pa,
             reg_g=sum(kg) if kwarty else (None if dogr else pg), reg_a=sum(ka) if kwarty else (None if dogr else pa),
             okresy_g=kg if kwarty else None, okresy_a=ka if kwarty else None, zakonczenie="OT" if dogr else "REG",
-            typ="playoff" if "CHAMPIONSHIP" in rozgrywki else "zasadniczy",
+            typ="playoff" if "CHAMPIONSHIP" in rozgrywki or "PLAYOFF" in rozgrywki else "zasadniczy",
             staty={"dogrywki": dogr, "minuty": MINUTY, "klub_g": int(g["HomeTeamID"]), "klub_a": int(g["AwayTeamID"])})
     except (KeyError, TypeError, ValueError):
         return None
 
 
-def nazwa_ligi() -> str | None:
-    return baza.konfiguracja().get("bleague", {}).get("liga")
+def ligi() -> dict:
+    """Zakładka terminarza na stronie (1 = najwyższa liga, 2 = druga) -> nazwa ligi w aplikacji."""
+    return {int(k): v for k, v in baza.konfiguracja().get("bleague", {}).get("ligi", {}).items() if int(k) in ROZGRYWKI}
 
 
 def _nazwy_klubow(con, liga: str) -> dict:
@@ -115,26 +117,37 @@ def _nazwy_klubow(con, liga: str) -> dict:
 
 
 def odswiez(con=None, dzis: date | None = None, watki: int = 4) -> dict:
-    liga = nazwa_ligi()
-    if not liga:
-        return {}
-    cfg = baza.konfiguracja()
+    """Wszystkie ligi z config.toml, [bleague.ligi]. Błąd jednej nie zatrzymuje pozostałych."""
     con = con or baza.polacz()
+    raport, bledy = {}, []
+    for zakladka, liga in ligi().items():
+        try:
+            w = odswiez_lige(con, zakladka, liga, dzis, watki)
+            bledy += w.pop("bledy")
+            raport.update(w)
+        except Exception as e:
+            raport[liga] = f"BŁĄD: {e} (zostają dane z poprzedniego pobrania)"
+    return {**raport, "bledy": bledy[:20]}
+
+
+def odswiez_lige(con, zakladka: int, liga: str, dzis: date | None = None, watki: int = 4) -> dict:
+    cfg = baza.konfiguracja()
     dzis = dzis or date.today()
+    znak = "dzien" if zakladka == 1 else f"dzien{zakladka}"       # klucz pobranego dnia
     gotowe = baza.pobrane_klucze(con, ZRODLO)
     w_bazie = {r[0] for r in con.execute("SELECT id FROM mecze WHERE liga=?", (liga,))}
     lista = [d for d in dni(date(cfg["ogolne"]["pierwszy_sezon"], 9, 1), dzis + timedelta(days=DNI_NAPRZOD))
-             if d.month in MIESIACE and not (f"dzien:{d}" in gotowe and d < dzis - timedelta(days=3))]
+             if d.month in MIESIACE and not (f"{znak}:{d}" in gotowe and d < dzis - timedelta(days=3))]
 
     def strona_dnia(d):
         try:
-            return d, parsuj_dzien(pobierz(DZIEN.format(sezon_dnia(d), d.month, d.day)).text, d.isoformat()), None
+            return d, parsuj_dzien(pobierz(DZIEN.format(zakladka, sezon_dnia(d), d.month, d.day)).text, d.isoformat()), None
         except BladZrodla as e:
             return d, None, str(e)
 
     def strona_meczu(klucz):
         try:
-            return klucz, parsuj_mecz(pobierz(MECZ.format(klucz)).text, liga), None
+            return klucz, parsuj_mecz(pobierz(MECZ.format(klucz)).text, liga, zakladka), None
         except BladZrodla as e:
             return klucz, None, str(e)
 
@@ -160,7 +173,7 @@ def odswiez(con=None, dzis: date | None = None, watki: int = 4) -> dict:
                     nowe.append(mecz)
             n += baza.zapisz_mecze(con, nowe)
             if caly and d < dzis:
-                baza.oznacz_pobranie(con, ZRODLO, f"dzien:{d}")
+                baza.oznacz_pobranie(con, ZRODLO, f"{znak}:{d}")
     acb.ujednolic_nazwy(con, liga, ("mecze",))
     nazwy, terminarz = _nazwy_klubow(con, liga), []
     for m in przyszle:

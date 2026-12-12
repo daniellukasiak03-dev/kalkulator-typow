@@ -350,8 +350,54 @@ Czego w tych ligach nie ma:
 - Drużyny pokazane są skrótami ze źródeł (np. CLE, GR), jak w NBA i NHL.
 
 **Czego nie udało się dodać** (brak darmowego źródła z historią, które umiałbym sprawdzić): KHL, czeska Extraliga,
-DEL, liga szwajcarska, polska PHL; w koszykówce BBL, liga włoska, polska PLK. Takie ligi hokejowe
+DEL, liga szwajcarska, polska PHL; w koszykówce niemiecka BBL (oficjalne API wymaga klucza, a bez niego są tylko dwa ostatnie sezony), EASL (30–40 meczów
+na sezon) oraz chińska liga rezerw i tajwańska liga uniwersytecka (brak źródła). Takie ligi hokejowe
 i koszykarskie można prowadzić ręcznie z listy wyników (`python -m zrodla.wlasne`).
+
+### Dziewięć lig koszykówki dodanych 12 grudnia 2026
+
+Wszystkie liczone wariantem „z samych wyników", z czynnikami wyłączonymi i domyślnymi ustawieniami koszykówki
+(wyjątek: NCAA kobiet ma `grzbiet = 0,5` jak NCAA mężczyzn). Nic nie było strojone pod te ligi. Kursów i braków
+zawodników dla żadnej z nich nie ma. Test kroczący: sezony 2024/25, 2025/26 i bieżący.
+
+| Liga | Źródło | Mecze od 2023/24 | Kwarty | Faworyt: zapowiadane → faktyczne | Błąd kalibracji wg sezonów (pp) | Przesunięcie sumy |
+|---|---|---|---|---|---|---|
+| NCAA kobiet | ESPN | 19 966 | tak | 77,0% → 77,1% (12 794 mecze) | 0,4 / 0,3 / 0,4 | +0,1 |
+| G League | ESPN | 2558 | tak | 60,7% → 59,9% (1740) | 0,5 / 1,3 / 0,6 | −1,5 |
+| Japonia B2 | bleague.jp | 1620 | tak | 68,3% → 71,4% (1144) | 0,9 / 0,5 / 1,1 | −0,6 |
+| Chiny CBA | JSON serwisu Tencent | 570 (od 2025/26) | tak | 70,3% → 70,8% (537) | 1,2 / 0,9 | −1,9 |
+| Korea KBL | api.kbl.or.kr | 966 | tak | 61,0% → 62,0% (635) | 0,8 / 0,5 / 3,1 | +0,1 |
+| Japonia W League (kobiety) | api.wjbl.01core.app | 489 | tak | 69,8% → 71,3% (275) | 1,3 / 0,7 / 1,4 | +0,9 |
+| Tajwan TPBL | api.tpbl.basketball | 312 (od 2024/25) | nie | 61,1% → 60,3% (277) | 2,3 / 1,0 / 2,6 | −3,7 |
+| Polska PLK | plk.pl | 901 | tak | 62,8% → 62,9% (555) | 0,8 / 1,0 / 1,2 | −0,7 |
+| Włochy Serie A | legabasket.it | 854 | tak | 66,3% → 68,1% (530) | 0,7 / 0,5 / 1,6 | −1,5 |
+
+Uwagi do poszczególnych lig:
+
+- **G League** (`[koszykowka.espn]`): jesienny turniej (typ 5 w ESPN) liczy się jak sezon zasadniczy. Dogrywka jest tam
+  krótsza niż w NBA, a model liczy ją jak 5 minut, więc sumy z dogrywką mogą być lekko zawyżone. Składy zmieniają się
+  z dnia na dzień (zawodnicy wędrują do NBA i z powrotem), stąd niska przewidywalność: faworyt wygrywa w 60%.
+- **NCAA kobiet**: 4 kwarty po 10 minut; z terminarza wypadają mecze z uczelniami spoza Division I, jak u mężczyzn.
+- **Japonia B2** (`zrodla/bleague.py`, zakładka 2 terminarza; od 2026/27 liga nazywa się B.ONE i ma 25 drużyn zamiast 14).
+  Faworyci wygrywają ok. 3 pp częściej, niż zapowiada kalkulator, we wszystkich przedziałach.
+- **Chiny CBA** (`zrodla/azja.py`): to główna liga, nie liga rezerw. **Od 2025/26 CBA gra kwarty po 10 minut zamiast 12**
+  (średnia suma punktów spadła z 208 do 179), więc sezony 2023/24 i 2024/25 leżą tylko w archiwum do historii spotkań
+  (1057 meczów) i model ich nie czyta. W terminarzu gospodarzem jest drużyna podana w źródle po lewej; dla meczu
+  rozegranego potwierdza to strona meczu.
+- **Korea KBL**: w bieżącym sezonie liczba punktów skoczyła (156 → 169 w meczu) i prognoza sumy jest **zaniżona o 6,8 pkt**
+  (95 meczów), więc typom „poniżej" w KBL nie należy teraz ufać. Mecze ligi rezerw, pucharu i EASL są odrzucane.
+- **Japonia W League**: tylko najwyższa dywizja (od 2024/25 „Premier", 8 drużyn), bez drugiej dywizji i baraży. Mała próba.
+- **Tajwan TPBL**: 7 drużyn, kwarty po 12 minut. **Bez kwart** (są tylko w pełnych statystykach meczu, 600 kB na mecz),
+  więc typy tylko na cały mecz, a po dogrywce wynik po 4 kwartach zostaje pusty. Typy „powyżej" wchodziły w 55% przy
+  zapowiadanych 49%.
+- **Polska PLK** (`zrodla/europa.py`): jedna strona terminarza na sezon, z kwartami i dogrywkami. Drużyna jest rozpoznawana
+  po numerze klubu; trzy kluby dostały na stronie nowy numer (Stal Ostrów, GTK Gliwice, Dziki Warszawa) i są powiązane
+  ręcznie w `PLK.TEN_SAM_KLUB`. Kolejna taka zmiana pokaże się jako nowa drużyna, dopóki się jej tam nie dopisze.
+- **Włochy Serie A**: kalendarz i strona każdego meczu (kwarty). Serwer jest wolny: pierwsze pobranie trwało godzinę.
+  Drużyna jest rozpoznawana po kodzie klubu (Cantù i Trieste zmieniły kod, powiązane w `LBA.TEN_SAM_KLUB`).
+- Nazwy drużyn w ligach azjatyckich są wpisane po angielsku w `zrodla/azja.py` (źródła podają je po koreańsku, japońsku
+  i chińsku); drużyna, której tam nie ma (nowa w lidze), pokaże się pod nazwą ze źródła.
+- Odświeżanie: `python -m zrodla.odswiez koszykowka japonia azja europa` (wszystko jest też w pełnym odświeżaniu).
 
 ### Australia NBL i Japonia B.League
 
@@ -973,6 +1019,14 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
 | fpb.pt (strona federacji) | Portugalia: LPB, Proliga, 1. i 2. Divisão, LFB, 1. i 2. Divisão kobiet | wynik, kwarty i dogrywki (z karty meczu), terminarz na najbliższe tygodnie | bez statystyk i kursów; kwarty świeżego meczu pojawiają się z opóźnieniem; może się zepsuć po zmianie strony |
 | ESPN (nieoficjalne JSON) | Australia NBL | wyniki z kwartami i dogrywkami od 2022/23, terminarz na 10 dni | statystyki meczowe niepełne (nieużywane), bez kursów |
 | bleague.jp (oficjalna strona, czytana z kodu strony) | Japonia B.League | wynik, kwarty, dogrywki, terminarz na 10 dni | bez statystyk i kursów; strona meczu waży 1 MB; może się zepsuć po zmianie strony |
+| ESPN (nieoficjalne JSON) | G League, NCAA kobiet | wyniki z kwartami i dogrywkami, terminarz na 10 dni | bez statystyk i kursów |
+| bleague.jp | Japonia B2 | jak B.League | jak B.League |
+| api.kbl.or.kr (oficjalne, publiczne) | Korea KBL | wynik, kwarty, dogrywki, terminarz | nazwy po koreańsku (angielskie wpisane w kodzie) |
+| api.wjbl.01core.app (API strony wjbl.org) | Japonia W League (kobiety) | wynik, kwarty, dogrywki, terminarz | nazwy po japońsku (angielskie wpisane w kodzie) |
+| matchweb.sports.qq.com, app.sports.qq.com (Tencent) | Chiny CBA | wynik, kwarty, dogrywki, terminarz | serwis nieoficjalny; oficjalne API ligi jest szyfrowane |
+| api.tpbl.basketball (oficjalne, publiczne) | Tajwan TPBL | wynik końcowy, liczba dogrywek, terminarz | **bez kwart** |
+| plk.pl (strona terminarza, czytana z kodu strony) | Polska PLK | wynik, kwarty, dogrywki, terminarz do końca sezonu | może się zepsuć po zmianie strony |
+| legabasket.it (API strony) | Włochy Serie A | wynik, kwarty, dogrywki, terminarz | wolny serwer, jedno zapytanie na mecz |
 | ESPN (nieoficjalne JSON) | WNBA | wyniki z kwartami, statystyki drużyn i zawodników, terminarz na 10 dni | kursów zwykle brak; WNBA gra od maja do października |
 | ESPN (nieoficjalne JSON) | NCAA | wynik, połowy, dogrywki; terminarz na 10 dni; kursy: zwycięzca, handicap, suma (DraftKings), gdy ESPN je podaje | bez statystyk meczowych i zawodników; pierwsze pobranie ok. 2 minut |
 | HockeyTech (API stron lig, publiczne klucze) | AHL, ECHL, OHL, WHL, QMJHL, PWHL | wynik końcowy, dogrywka / karne, terminarz na 14 dni, gole w tercjach (osobne zapytanie na mecz) | **bez strzałów**, kursów brak |

@@ -185,6 +185,11 @@ grzbiet = 0.5                 # dobrane na 2024/25: w NCAA slabsze sciaganie niz
 # NBL (Australia i Nowa Zelandia): 10 drużyn, kwarty po 10 minut, sezon od września do kwietnia; ESPN ma wyniki od 2022/23.
 # boxy = false: statystyki meczowe ESPN ma tylko dla części meczów NBL, a prognoza ich tu nie używa.
 "Australia NBL" = { slug = "nbl", prefiks = "espn-nbl", minuty = 40, miesiace = [9, 10, 11, 12, 1, 2, 3, 4], sezon_od_roku = -1, nazwa = "displayName", boxy = false }
+# G League (zaplecze NBA): kwarty po 12 minut. zasadnicze = [2, 5]: jesienny turniej (Tip-Off / Showdown Cup, typ 5 w ESPN)
+# to zwykłe mecze ligowe, więc liczy się jak sezon zasadniczy. Dogrywka w G League jest krótsza niż w NBA (model liczy ją jak 5 minut).
+"G League" = { slug = "nba-development", prefiks = "espn-gleague", minuty = 48, miesiace = [11, 12, 1, 2, 3, 4], sezon_od_roku = -1, nazwa = "displayName", boxy = false, zasadnicze = [2, 5] }
+# NCAA kobiet (Division I): 4 kwarty po 10 minut; reszta jak w NCAA mężczyzn.
+"NCAA kobiet" = { slug = "womens-college-basketball", prefiks = "espn-ncaaw", minuty = 40, miesiace = [11, 12, 1, 2, 3, 4], sezon_od_roku = -1, parametry = "&groups=50&limit=500", nazwa = "location", boxy = false, tylko_znane = true }
 
 [euroliga]
 ligi = { E = "Euroliga", U = "EuroCup" }      # kod rozgrywek w API -> nazwa ligi w aplikacji
@@ -195,12 +200,46 @@ liga = "Hiszpania ACB"
 [model.liga."Hiszpania ACB"]
 poprawki = []            # doganianie poziomu ligi sprawdzone (10/50 i 30/15): t = 2,0 i 2,3, poniżej progu 2,5
 
-# Japonia, B.League (zrodla/bleague.py): najwyższa liga (B1, od 2026/27 B.PREMIER) ze strony bleague.jp, wyniki z kwartami.
-[bleague]
-liga = "Japonia B.League"
+# Japonia (zrodla/bleague.py): strona bleague.jp, wyniki z kwartami. Zakładka terminarza -> nazwa ligi w aplikacji:
+# 1 = najwyższa liga (B1, od 2026/27 B.PREMIER), 2 = druga liga (B2, od 2026/27 B.ONE).
+[bleague.ligi]
+"1" = "Japonia B.League"
+"2" = "Japonia B2"
+[model.liga."Japonia B2"]
+poprawki = []
 [model.liga."Japonia B.League"]
 poprawki = []
 [model.liga."Australia NBL"]
+poprawki = []
+[model.liga."G League"]
+poprawki = []
+[model.liga."NCAA kobiet"]
+poprawki = []
+grzbiet = 0.5                 # jak w NCAA mężczyzn (ta sama budowa rozgrywek: setki drużyn, mało meczów między konferencjami)
+
+# Azja (zrodla/azja.py): kod źródła -> nazwa ligi w aplikacji. kbl = api.kbl.or.kr, wjbl = api.wjbl.01core.app (najwyższa
+# dywizja kobiet), cba = JSON serwisu sportowego Tencent, tpbl = api.tpbl.basketball (bez kwart; liga gra od 2024/25).
+[azja.ligi]
+kbl = "Korea KBL"
+wjbl = "Japonia W League (kobiety)"
+cba = "Chiny CBA"
+tpbl = "Tajwan TPBL"
+[model.liga."Korea KBL"]
+poprawki = []
+[model.liga."Japonia W League (kobiety)"]
+poprawki = []
+[model.liga."Chiny CBA"]
+poprawki = []
+[model.liga."Tajwan TPBL"]
+poprawki = []
+
+# Europa (zrodla/europa.py): plk = strona terminarza plk.pl (kwarty w tym samym zapytaniu), lba = API strony legabasket.it.
+[europa.ligi]
+plk = "Polska PLK"
+lba = "Włochy Serie A (kosz)"
+[model.liga."Polska PLK"]
+poprawki = []
+[model.liga."Włochy Serie A (kosz)"]
 poprawki = []
 
 # Portugalia (zrodla/fpb.py): skrót rozgrywek na fpb.pt -> nazwa ligi w aplikacji. Wyniki z kwartami z kart meczów.

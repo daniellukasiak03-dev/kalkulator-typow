@@ -62,6 +62,11 @@ def test_bleague_dogrywka_playoff_i_zapisy_niespojne():
     assert bleague.parsuj_mecz(_strona_meczu(AwayTeamScore=91), "x") is None
     assert bleague.parsuj_mecz("<html></html>", "x") is None
     assert bleague.parsuj_mecz(_strona_meczu(ConventionNameE="B.LEAGUE ALL-STAR GAME 2024"), "x") is None
+    # druga liga ma własne nazwy rozgrywek: mecz B2 nie trafia do najwyższej ligi i odwrotnie
+    b2 = _strona_meczu(ConventionNameE="Resona Group B2 PLAYOFFS 2025-26")
+    assert bleague.parsuj_mecz(b2, "x") is None and bleague.parsuj_mecz(b2, "Japonia B2", 2)["typ"] == "playoff"
+    assert bleague.parsuj_mecz(_strona_meczu(), "Japonia B2", 2) is None
+    assert bleague.parsuj_mecz(_strona_meczu(ConventionNameE="B.LEAGUE 2026-27 B.LEAGUE ONE LEAGUE GAME"), "Japonia B2", 2)["typ"] == "zasadniczy"
 
 
 def test_nbl_w_espn_ma_pelne_nazwy_i_sezon_od_jesieni():

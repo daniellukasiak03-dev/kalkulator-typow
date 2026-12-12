@@ -2,7 +2,7 @@
 
 Każdy mecz liczony wyłącznie z meczów rozegranych przed jego dniem. Bez kursów, braków i składów:
 to test samego silnika (siła drużyn + symulacja).
-Okres: 2024-01-25 do 2026-12-12. Meczów: 68419, typów: 3773939.
+Okres: 2024-01-25 do 2026-12-12. Meczów: 86906, typów: 5513484.
 
 ## Ligi: skuteczność zwycięzców, błąd sumy i różnicy
 
@@ -21,12 +21,19 @@ Błąd = średni błąd bezwzględny (MAE); przesunięcie = prognoza minus wynik
 | hokej | SHL | 885 | 60,1% | 1,78 | -0,04 | 1,93 | -0,03 | 19,7% | 21,0% |
 | hokej | WHL | 1851 | 62,3% | 1,99 | +0,14 | 2,25 | +0,07 | 17,9% | 20,2% |
 | koszykowka | Australia NBL | 398 | 62,3% | 15,13 | -2,55 | 11,84 | +0,50 | 2,9% | 4,3% |
+| koszykowka | Chiny CBA | 537 | 70,8% | 13,78 | -1,90 | 10,27 | -0,13 | 3,5% | 4,8% |
 | koszykowka | EuroCup | 504 | 67,5% | 13,79 | -1,02 | 11,14 | -0,50 | 3,7% | 4,6% |
 | koszykowka | Euroliga | 842 | 62,7% | 13,71 | -1,76 | 9,28 | +0,19 | 3,3% | 4,0% |
+| koszykowka | G League | 1740 | 59,9% | 15,65 | -1,46 | 11,40 | +0,03 | 4,9% | 6,3% |
 | koszykowka | Hiszpania ACB | 711 | 67,8% | 13,49 | -3,01 | 9,65 | +0,17 | 3,3% | 4,2% |
 | koszykowka | Japonia B.League | 1763 | 68,3% | 13,16 | -1,55 | 10,57 | -0,01 | 4,1% | 4,5% |
+| koszykowka | Japonia B2 | 1144 | 71,4% | 13,22 | -0,59 | 10,95 | +0,13 | 3,6% | 3,8% |
+| koszykowka | Japonia W League (kobiety) | 275 | 71,3% | 13,95 | +0,90 | 10,44 | +0,22 | 2,7% | 3,3% |
+| koszykowka | Korea KBL | 635 | 62,0% | 13,11 | +0,12 | 9,66 | +0,09 | 3,5% | 3,9% |
 | koszykowka | NBA | 2817 | 67,9% | 14,84 | +0,04 | 11,01 | +0,18 | 4,3% | 4,6% |
 | koszykowka | NCAA | 13384 | 73,0% | 13,57 | +0,11 | 9,56 | -0,23 | 5,1% | 5,4% |
+| koszykowka | NCAA kobiet | 12794 | 77,1% | 12,86 | +0,08 | 10,07 | -0,26 | 3,8% | 4,2% |
+| koszykowka | Polska PLK | 555 | 62,9% | 13,51 | -0,69 | 10,20 | -0,47 | 4,2% | 5,6% |
 | koszykowka | Portugalia 1. Divisão | 831 | 70,6% | 14,50 | -0,43 | 11,16 | -0,14 | 3,1% | 3,7% |
 | koszykowka | Portugalia 1. Divisão kobiet | 577 | 76,9% | 13,78 | -1,10 | 11,68 | -0,05 | 2,7% | 3,1% |
 | koszykowka | Portugalia 2. Divisão | 1655 | 76,4% | 14,46 | -0,96 | 13,61 | -0,30 | 2,2% | 2,5% |
@@ -34,7 +41,9 @@ Błąd = średni błąd bezwzględny (MAE); przesunięcie = prognoza minus wynik
 | koszykowka | Portugalia LFB (kobiety) | 324 | 77,5% | 13,27 | -2,84 | 10,46 | -0,25 | 2,9% | 4,0% |
 | koszykowka | Portugalia LPB | 317 | 73,8% | 13,27 | -1,68 | 10,20 | -0,09 | 3,0% | 4,4% |
 | koszykowka | Portugalia Proliga | 527 | 70,8% | 13,75 | -1,81 | 10,41 | -0,43 | 3,5% | 5,1% |
+| koszykowka | Tajwan TPBL | 277 | 60,3% | 15,95 | -3,69 | 11,64 | +0,42 | 2,7% | 4,7% |
 | koszykowka | WNBA | 859 | 66,6% | 13,53 | -1,37 | 10,11 | -0,15 | 3,0% | 2,9% |
+| koszykowka | Włochy Serie A (kosz) | 530 | 68,1% | 13,93 | -1,54 | 9,13 | +0,15 | 3,7% | 4,9% |
 | pilka | 2. Bundesliga | 738 | 44,4% | 1,38 | +0,11 | 1,32 | -0,05 | 24,5% | 26,2% |
 | pilka | Argentyna Liga Profesional | 1599 | 43,3% | 1,13 | -0,02 | 1,08 | +0,03 | 31,9% | 31,4% |
 | pilka | Austria Bundesliga | 474 | 47,3% | 1,32 | -0,13 | 1,36 | -0,06 | 26,1% | 24,7% |
@@ -137,30 +146,30 @@ Według ligi i sezonu:
 
 | p | typow | prognoza | weszlo | roznica_pp |
 |---|---|---|---|---|
-| 0-10% | 43167 | 5,7% | 6,4% | +0,6 |
-| 10-20% | 290528 | 15,8% | 15,9% | +0,1 |
-| 20-30% | 211965 | 25,2% | 25,1% | -0,0 |
-| 30-40% | 219879 | 33,6% | 33,4% | -0,2 |
-| 40-50% | 199070 | 47,5% | 48,1% | +0,6 |
-| 50-60% | 200060 | 52,5% | 51,9% | -0,6 |
-| 60-70% | 220213 | 66,4% | 66,6% | +0,2 |
-| 70-80% | 211309 | 74,8% | 74,9% | +0,0 |
-| 80-90% | 290721 | 84,2% | 84,1% | -0,1 |
-| 90-100% | 16607 | 91,8% | 90,7% | -1,1 |
+| 0-10% | 80849 | 5,9% | 6,6% | +0,6 |
+| 10-20% | 565523 | 15,6% | 15,5% | -0,1 |
+| 20-30% | 419226 | 25,2% | 25,1% | -0,1 |
+| 30-40% | 384672 | 33,7% | 33,5% | -0,2 |
+| 40-50% | 392909 | 47,5% | 47,7% | +0,2 |
+| 50-60% | 394791 | 52,5% | 52,3% | -0,2 |
+| 60-70% | 385288 | 66,4% | 66,5% | +0,2 |
+| 70-80% | 418033 | 74,8% | 74,9% | +0,1 |
+| 80-90% | 565782 | 84,4% | 84,5% | +0,1 |
+| 90-100% | 35889 | 91,7% | 90,8% | -0,9 |
 
 Według rynku (ostatnie kolumny: typy z szansą 80% i więcej):
 
 | grupa | typow | blad_kalibracji_pp | typy_80plus | prognoza_80plus | weszlo_80plus |
 |---|---|---|---|---|---|
-| handicap | 372708 | 1,1 | 39640 | 82,9% | 84,6% |
-| kwarty: handicap | 148872 | 0,5 | 1377 | 80,7% | 78,1% |
-| kwarty: suma | 148872 | 0,5 | 49362 | 85,4% | 85,6% |
-| połowa: handicap | 124060 | 0,5 | 6022 | 81,3% | 80,9% |
-| połowa: suma | 124060 | 0,7 | 24804 | 86,0% | 86,4% |
-| remis po 4 kwartach | 26622 | 0,4 | 0 | nan% | nan% |
-| suma | 372708 | 0,8 | 85430 | 86,0% | 84,9% |
-| suma drużyny | 532440 | 0,4 | 93298 | 83,1% | 82,6% |
-| zwycięzca | 53244 | 0,6 | 7462 | 89,7% | 91,2% |
+| handicap | 631526 | 1,0 | 69715 | 82,8% | 84,3% |
+| kwarty: handicap | 366156 | 0,4 | 7178 | 80,6% | 80,3% |
+| kwarty: suma | 366156 | 0,4 | 120701 | 86,1% | 86,4% |
+| połowa: handicap | 305130 | 0,5 | 20359 | 81,3% | 81,8% |
+| połowa: suma | 305130 | 0,4 | 60944 | 86,7% | 87,1% |
+| remis po 4 kwartach | 45109 | 0,5 | 0 | nan% | nan% |
+| suma | 631526 | 0,6 | 149847 | 86,0% | 85,2% |
+| suma drużyny | 902180 | 0,3 | 159285 | 83,3% | 82,9% |
+| zwycięzca | 90218 | 0,6 | 13811 | 90,4% | 91,9% |
 
 Według ligi i sezonu:
 
@@ -169,24 +178,44 @@ Według ligi i sezonu:
 | Australia NBL | 2024 | 13870 | 1,4 |
 | Australia NBL | 2025 | 15675 | 0,4 |
 | Australia NBL | 2026 | 8265 | 1,5 |
+| Chiny CBA | 2025 | 35456 | 1,2 |
+| Chiny CBA | 2026 | 11115 | 0,9 |
 | EuroCup | 2024 | 17100 | 0,9 |
 | EuroCup | 2025 | 17100 | 1,3 |
 | EuroCup | 2026 | 13680 | 0,6 |
 | Euroliga | 2024 | 29070 | 1,4 |
 | Euroliga | 2025 | 36100 | 0,7 |
 | Euroliga | 2026 | 14820 | 1,2 |
+| G League | 2024 | 73720 | 0,5 |
+| G League | 2025 | 73720 | 1,3 |
+| G League | 2026 | 17860 | 0,6 |
 | Hiszpania ACB | 2024 | 15606 | 2,0 |
 | Hiszpania ACB | 2025 | 15606 | 0,7 |
 | Hiszpania ACB | 2026 | 5049 | 1,9 |
 | Japonia B.League | 2024 | 68261 | 0,5 |
 | Japonia B.League | 2025 | 74100 | 0,8 |
 | Japonia B.League | 2026 | 25080 | 1,3 |
+| Japonia B2 | 2024 | 39900 | 0,9 |
+| Japonia B2 | 2025 | 39900 | 0,5 |
+| Japonia B2 | 2026 | 28880 | 1,1 |
+| Japonia W League (kobiety) | 2024 | 10640 | 1,3 |
+| Japonia W League (kobiety) | 2025 | 10501 | 0,7 |
+| Japonia W League (kobiety) | 2026 | 4940 | 1,4 |
+| Korea KBL | 2024 | 25650 | 0,8 |
+| Korea KBL | 2025 | 25650 | 0,5 |
+| Korea KBL | 2026 | 9025 | 3,1 |
 | NBA | 2024 | 116945 | 0,2 |
 | NBA | 2025 | 116945 | 0,4 |
 | NBA | 2026 | 33725 | 1,0 |
 | NCAA | 2024 | 295035 | 0,4 |
 | NCAA | 2025 | 295698 | 0,4 |
 | NCAA | 2026 | 91851 | 0,4 |
+| NCAA kobiet | 2024 | 522215 | 0,4 |
+| NCAA kobiet | 2025 | 526110 | 0,3 |
+| NCAA kobiet | 2026 | 167105 | 0,4 |
+| Polska PLK | 2024 | 22800 | 0,8 |
+| Polska PLK | 2025 | 22756 | 1,0 |
+| Polska PLK | 2026 | 7125 | 1,2 |
 | Portugalia 1. Divisão | 2024 | 33000 | 0,6 |
 | Portugalia 1. Divisão | 2025 | 33403 | 0,1 |
 | Portugalia 1. Divisão | 2026 | 11970 | 1,3 |
@@ -208,9 +237,15 @@ Według ligi i sezonu:
 | Portugalia Proliga | 2024 | 21192 | 1,6 |
 | Portugalia Proliga | 2025 | 21280 | 0,7 |
 | Portugalia Proliga | 2026 | 7505 | 1,8 |
+| Tajwan TPBL | 2024 | 6426 | 2,3 |
+| Tajwan TPBL | 2025 | 6426 | 1,0 |
+| Tajwan TPBL | 2026 | 1275 | 2,6 |
 | WNBA | 2024 | 22895 | 0,2 |
 | WNBA | 2025 | 27265 | 0,4 |
 | WNBA | 2026 | 31445 | 1,0 |
+| Włochy Serie A (kosz) | 2024 | 22800 | 0,7 |
+| Włochy Serie A (kosz) | 2025 | 19950 | 0,5 |
+| Włochy Serie A (kosz) | 2026 | 7600 | 1,6 |
 
 ### pilka (wszystkie rynki, błąd kalibracji 0,4 pp)
 
