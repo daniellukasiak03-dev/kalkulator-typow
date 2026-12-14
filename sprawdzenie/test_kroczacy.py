@@ -134,6 +134,8 @@ def test_ligi(liga: str, cfg: dict, n_sym: int = N_SYM, parametry: dict | None =
             sila = dopasuj_poisson(df, dzien, par["polowiczny_czas_dni"], par["k_prior"], dogrywki=dysc == "hokej",
                                    waga_strzalow=par.get("waga_strzalow", 0.0), **popr,
                                    sciaganie_sumy=par.get("sciaganie_sumy", 1.0), remis_bez_00=par.get("remis_bez_00", False),
+                                   remis_prior_n=par.get("remis_prior_n", 100.0), remis_prior_f=par.get("remis_prior_f", 1.0),
+                               skala_niepewnosci=par.get("skala_niepewnosci", 1.0),
                                    remisy_z="puchar" if "puchar" in df else None)
         po_dniu = []
         for w in df[(df["data"] == dzien) & w_tescie].itertuples():

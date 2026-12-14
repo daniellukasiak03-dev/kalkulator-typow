@@ -278,3 +278,22 @@ def test_sciaganie_sumy_zmienia_sume_a_nie_proporcje():
         assert q.lam_g / q.lam_a == pytest.approx(p.lam_g / p.lam_a)
         assert q.sciagniecie_sumy == pytest.approx(q.lam_g + q.lam_a - p.lam_g - p.lam_a)
         assert q.remis_bez_00 and not p.remis_bez_00
+
+
+def test_skala_niepewnosci_zweza_rozrzut_a_nie_rusza_sredniej():
+    rng = np.random.default_rng(5)
+    df, _, _ = sztuczna_liga(rng, kolejki=2)
+    a = dopasuj_poisson(df, "2026-01-01", 200, 3.0).prognoza("D0", "D1")
+    b = dopasuj_poisson(df, "2026-01-01", 200, 3.0, skala_niepewnosci=0.5).prognoza("D0", "D1")
+    assert b.sd_log_g == pytest.approx(0.5 * a.sd_log_g) and b.sd_log_a == pytest.approx(0.5 * a.sd_log_a)
+    assert (b.lam_g, b.lam_a) == pytest.approx((a.lam_g, a.lam_a))
+
+
+def test_mnoznik_remisow_jest_sciagany_do_podanej_wartosci():
+    from model.sila import _mnoznik_remisow
+    p, remis, w = np.full(50, 0.25), np.r_[np.ones(15), np.zeros(35)], np.ones(50)   # 30% remisów przy zapowiadanych 25%
+    surowy = _mnoznik_remisow(p, remis, w, prior=0.0)
+    assert surowy == pytest.approx((0.30 / 0.70) / (0.25 / 0.75), rel=1e-3)
+    assert _mnoznik_remisow(p, remis, w, prior=100.0) == pytest.approx((50 * surowy + 100) / 150)
+    assert _mnoznik_remisow(p, remis, w, prior=300.0, prior_f=1.3) == pytest.approx((50 * surowy + 300 * 1.3) / 350)
+    assert _mnoznik_remisow(p, remis, np.zeros(50), prior=300.0, prior_f=1.3) == 1.3   # bez danych: sama wartość domyślna

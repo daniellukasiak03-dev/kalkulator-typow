@@ -242,6 +242,10 @@ poprawki = []
 poprawki = []
 [model.liga."Australia NBL"]
 poprawki = []
+# Doganianie poziomu ligi (jak w NBA): dobór 2024/25 t = 3,4 (146 meczów), ocena t = 2,6 (254 mecze).
+# `python -m sprawdzenie.poziom "Australia NBL"`. W pozostałych ligach koszykówki próg 2,5 nie został przekroczony.
+poziom_dni = 10
+poziom_k = 50
 [model.liga."G League"]
 poprawki = []
 [model.liga."NCAA kobiet"]
@@ -257,6 +261,9 @@ cba = "Chiny CBA"
 tpbl = "Tajwan TPBL"
 [model.liga."Korea KBL"]
 poprawki = []
+# Doganianie poziomu ligi (jak w NBA): dobór 2024/25 t = 2,9 (270 meczów), ocena t = 2,9 (368 meczów).
+poziom_dni = 10
+poziom_k = 50
 [model.liga."Japonia W League (kobiety)"]
 poprawki = []
 [model.liga."Chiny CBA"]
@@ -319,6 +326,11 @@ k_prior = 8.0                 # ściąganie do średniej ligi (większe = mocnie
 waga_strzalow = 0.6           # udział strzałów celnych w ocenie siły (0 = same gole)
 sciaganie_sumy = 0.7          # odchylenie sumy goli meczu od średniej ligi liczy się w 70% (1 = bez ściągania)
 remis_bez_00 = true           # poprawka na remisy podnosi 1:1, 2:2 itd., ale nie 0:0
+# Niepewność oceny drużyn mieszana do rozkładu wyniku: 1 = pełna (jak do 13 grudnia 2026), 0 = czysty Poisson.
+# Przy pełnej rozkład był za szeroki: „obie strzelą", „drużyna strzeli" i „powyżej 2,5" wchodziły częściej, niż zapowiadał model,
+# a wygrane dwiema bramkami rzadziej. Dobór na 2024/25 (17 346 meczów): 0,5 daje t = 2,95; ocena na 2025/26 i 2026/27
+# (27 912 meczów): t = 10,4 (python -m sprawdzenie.rozrzut pilka). Zaniżenie zmniejsza się o ok. 1/3, nie znika.
+skala_niepewnosci = 0.5
 
 [model.hokej]
 polowiczny_czas_dni = 200
@@ -327,6 +339,12 @@ waga_strzalow = 0.0           # strzały w NHL nie poprawiły prognoz na sezonie
 sciaganie_sumy = 0.6          # odchylenie sumy goli meczu od średniej ligi liczy się w 60% (1 = bez ściągania)
 poprawki = ["b2b"]            # czynniki zmieniające procenty: b2b = mecz dzień po dniu
 kara_poprawek = 300           # ściąganie poprawek do zera (liczba „meczów bez efektu")
+# Remisy po 60 minutach: mnożnik remisów ligi jest ściągany wagą 300 meczów do 1,3 (wcześniej: wagą 100 meczów do 1,0,
+# czyli do „brak nadwyżki remisów" - a w hokeju remisów jest zawsze więcej, niż daje rozkład Poissona).
+# Dobór 2024/25 (11 418 meczów): t = 4,7; ocena na późniejszych sezonach (16 870 meczów): t = 2,8.
+# Remis zapowiadany średnio 20,4% zamiast 19,9% przy faktycznych 21,1%. `python -m sprawdzenie.remisy_hokej`.
+remis_prior_n = 300
+remis_prior_f = 1.3
 
 [model.koszykowka]
 polowiczny_czas_dni = 120
@@ -336,7 +354,7 @@ poprawki = ["b2b", "forma", "braki"]   # b2b = mecz dzień po dniu; forma = 5 os
 kara_poprawek = 300
 # Doganianie poziomu ligi (suma punktów): 0 = wyłączone. Do średnich ligi dodawana jest średnia reszt z ostatnich
 # meczów, z wagą malejącą o połowę co `poziom_dni` dni, ściągnięta do zera wagą `poziom_k` meczów.
-# Tu wyłączone dla całej dyscypliny; włączone tylko w NBA, niżej w [model.liga."NBA"].
+# Tu wyłączone dla całej dyscypliny; włączone tylko w NBA, Australii NBL i Korei KBL (sekcje [model.liga."..."]).
 # Opis i liczby: README, „Sprawdzenie", oraz sprawdzenie/okres.md.
 poziom_dni = 0
 poziom_k = 50

@@ -35,15 +35,15 @@ def szansa_remisu_poisson(lh, la) -> np.ndarray:
 
 
 def _mnoznik_remisow(p: np.ndarray, remis: np.ndarray, w: np.ndarray, prior: float = 100.0,
-                     p00: np.ndarray | float = 0.0) -> float:
+                     p00: np.ndarray | float = 0.0, prior_f: float = 1.0) -> float:
     """Mnożnik f dla przekątnej macierzy wyników tak, by średnia szansa remisu zgadzała się z danymi.
 
     Po przemnożeniu przekątnej szansa remisu to f*p / (1 - p + f*p). Przy małej liczbie
-    meczów f jest ściągane do 1 (brak poprawki). `p00`: szansa wyniku 0:0, gdy mnożnik ma go nie obejmować
+    meczów f jest ściągane do `prior_f` (1 = brak poprawki) wagą `prior` meczów. `p00`: szansa wyniku 0:0, gdy mnożnik ma go nie obejmować
     (wtedy mnożona jest tylko reszta przekątnej: 1:1, 2:2, ...).
     """
     if w.sum() <= 0:
-        return 1.0
+        return float(prior_f)
     cel = float((w * remis).sum())
     q = p - p00           # część przekątnej objęta mnożnikiem
     lo, hi = 0.5, 2.0
@@ -54,7 +54,7 @@ def _mnoznik_remisow(p: np.ndarray, remis: np.ndarray, w: np.ndarray, prior: flo
         else:
             hi = f
     n = float(w.sum())
-    return (n * f + prior * 1.0) / (n + prior)
+    return (n * f + prior * prior_f) / (n + prior)
 
 
 def _logistyczna(x: np.ndarray, y: np.ndarray, w: np.ndarray, grzbiet: float = 25.0) -> tuple[float, float]:
@@ -135,6 +135,7 @@ class SilaPoisson:
     wsp_poprawek: dict = field(default_factory=dict)
     sciaganie_sumy: float = 1.0      # 1 = bez zmian; 0,7 = odchylenie sumy goli od średniej ligi liczy się w 70%
     remis_bez_00: bool = False
+    skala_niepewnosci: float = 1.0   # mnożnik rozrzutu oceny drużyn w mieszaniu wyników (0 = czysty Poisson)
 
     def prognoza(self, gosp: str, gosc: str, neutralny: bool = False, b2b: float = 0.0) -> PrognozaPoisson:
         """`b2b`: +1 gdy tylko gość grał wczoraj, -1 gdy tylko gospodarz, 0 w pozostałych przypadkach."""
@@ -161,8 +162,8 @@ class SilaPoisson:
         lam_g, lam_a = max(lam_g + d / 2, 0.2), max(lam_a - d / 2, 0.2)
         prog = PrognozaPoisson(
             lam_g=float(lam_g), lam_a=float(lam_a),
-            sd_log_g=float(np.sqrt(1 / (zg + self.k) + 1 / (pa + self.k))),
-            sd_log_a=float(np.sqrt(1 / (za + self.k) + 1 / (pg + self.k))),
+            sd_log_g=float(self.skala_niepewnosci * np.sqrt(1 / (zg + self.k) + 1 / (pa + self.k))),
+            sd_log_a=float(self.skala_niepewnosci * np.sqrt(1 / (za + self.k) + 1 / (pg + self.k))),
             mecze_g=float(ng), mecze_a=float(na), mnoznik_remisow=self.mnoznik_remisow,
             udzialy_okresow=self.udzialy_okresow, poprawki=skl,
             remis_bez_00=self.remis_bez_00, sciagniecie_sumy=float(sciagniecie))
@@ -176,7 +177,9 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
                     dogrywki: bool = False, iteracje: int = 40, waga_strzalow: float = 0.0,
                     poprawki: tuple = (), kara_poprawek: float = 300.0,
                     start: pd.DataFrame | None = None, start_dzien: str | None = None,
-                    sciaganie_sumy: float = 1.0, remis_bez_00: bool = False, remisy_z: str | None = None) -> SilaPoisson:
+                    sciaganie_sumy: float = 1.0, remis_bez_00: bool = False, remisy_z: str | None = None,
+                    remis_prior_n: float = 100.0, remis_prior_f: float = 1.0,
+                    skala_niepewnosci: float = 1.0) -> SilaPoisson:
     """Dopasowuje siłę drużyn z meczów rozegranych PRZED dniem `dzien`.
 
     `remisy_z`: nazwa kolumny (prawda / fałsz) wskazującej mecze, z których liczona jest poprawka na remisy.
@@ -272,6 +275,7 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
     if poprawki and len(m):
         _ucz_poprawki(sila, m, (gg - ga) - (lg - la), tuple(poprawki), kara_poprawek)
     sila.sciaganie_sumy, sila.remis_bez_00 = float(sciaganie_sumy), bool(remis_bez_00)
+    sila.skala_niepewnosci = float(skala_niepewnosci)
     if sciaganie_sumy != 1.0 and len(m):
         s1 = (mu_g + mu_a) + sciaganie_sumy * (lg + la - mu_g - mu_a)
         lg, la = lg * s1 / (lg + la), la * s1 / (lg + la)
@@ -289,7 +293,8 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
         lg_r, la_r = np.concatenate([lg, lt_g]), np.concatenate([la, lt_a])
         remis_r, w_r = np.concatenate([remis_r, udzial]), np.concatenate([w, wt])
     sila.mnoznik_remisow = _mnoznik_remisow(szansa_remisu_poisson(lg_r, la_r), remis_r, w_r,
-                                            p00=np.exp(-lg_r - la_r) if remis_bez_00 else 0.0)
+                                            p00=np.exp(-lg_r - la_r) if remis_bez_00 else 0.0,
+                                            prior=remis_prior_n, prior_f=remis_prior_f)
     # udział goli w okresach (połowy / tercje)
     if "okresy_g" in m:
         ma = m["okresy_g"].notna().to_numpy()

@@ -1088,6 +1088,27 @@ największe niespodzianki. Sprawdzian z 5 grudnia 2026 (NBA 206 meczów, NHL 215
   z zapowiadaną szansą 60-90% wchodziły o 0,3-0,4 pp rzadziej, teraz o 0,1-0,2 pp częściej. Błąd średniej sumy
   się nie zmienia: „powyżej 4,5" nadal wchodzi o ok. 1 pp częściej, „powyżej 6,5" o ok. 1 pp rzadziej, niż mówi procent.
 
+**Poprawki z 14 grudnia 2026** (po porównaniu zapisanych prognoz i testu kroczącego z wynikami; dobór na 2024/25,
+ocena na późniejszych sezonach, próg |t| ≥ 2,5 w obu okresach):
+
+- *Piłka, rozrzut wyniku* (`skala_niepewnosci = 0.5`). Przy trafionej średniej goli „obie strzelą", „powyżej 2,5"
+  i „drużyna strzeli" wchodziły częściej, niż mówił procent, a zwycięstwa dwiema bramkami rzadziej, czyli rozkład
+  wyniku był za szeroki. Niepewność oceny drużyn jest teraz mieszana do macierzy wyników w połowie.
+  Dobór (17 346 meczów): t = 2,95; ocena (27 912 meczów): t = 10,4. Na okresie oceny „obie strzelą" 50,7% zamiast 49,9%
+  (faktycznie 53,4%), „powyżej 2,5" 48,7% zamiast 48,5% (faktycznie 50,9%). **Błąd maleje o ok. 1/3, nie znika.**
+  `python -m sprawdzenie.rozrzut pilka`.
+- *Hokej, remis po 60 minutach* (`remis_prior_n = 300`, `remis_prior_f = 1.3`). Mnożnik remisów był ściągany do 1,0,
+  więc remisy były zaniżane (19,9% przy faktycznych 21,1%). Teraz jest ściągany do 1,3 wagą 300 meczów: 20,4%.
+  Dobór (11 418 meczów): t = 4,7; ocena (16 870 meczów): t = 2,8. Mocniejsze warianty (do 1,4-1,5) dawały większy zysk
+  na doborze, ale na ocenie nie przekroczyły progu (t = 1,4-2,2), więc nie są włączone; remisy są nadal zaniżone
+  o ok. 0,6 pp. `python -m sprawdzenie.remisy_hokej`.
+- *Koszykówka, doganianie poziomu ligi* włączone dodatkowo w Australii NBL (t = 3,4 / 2,6) i Korei KBL (t = 2,9 / 2,9).
+  Sprawdzone w 19 ligach; w NCAA (t = 0,0 / 0,7), NCAA kobiet (-0,2 / 1,2), G League, B.League, ACB, Eurolidze
+  i pozostałych próg nie został przekroczony w obu okresach, więc zostaje wyłączone. Chiny CBA: na ocenie t = 3,4,
+  ale ligi nie ma w danych za 2024/25, więc nie ma doboru i poprawka nie jest włączona. `python -m sprawdzenie.poziom <liga>`.
+- *Sprawdzone i bez zmian*: faworyci w koszykówce i hokeju oraz „powyżej 5,5" w hokeju zgadzają się z procentami
+  (hokej 52,4% zapowiadane, 53,0% faktycznie).
+
 ## Co pobiera się samo, co ręcznie, czego nie ma
 
 **Samo:**
@@ -1181,5 +1202,7 @@ prostowanie i wyrównywanie jasności zdjęcia przed odczytem, liga szwajcarska 
 - Piłka, typy bramkowe: „obie strzelą", „powyżej 1,5 / 2,5" i „drużyna strzeli" wchodzą o 1-3 pp częściej,
   niż mówi procent (w sezonie 2026/27 o 3-4,5 pp), a „poniżej" i „nie strzelą obie" o tyle rzadziej.
   Handicap -1,5 wchodzi o 1-1,7 pp rzadziej. Poprawki z grudnia 2026 zmniejszyły to, nie usunęły (patrz „Sprawdzenie").
+- Hokej, remis po 60 minutach: nadal zaniżony o ok. 0,6 pp (20,4% przy faktycznych 21,1%), więc „X" i dogrywka
+  wchodzą nieco częściej, niż mówi procent.
 - Strzały w NHL: w sezonie 2024/25 nie pomagały, w późniejszych tak. Nierozstrzygnięte, więc nie są wliczone.
 - Rożne i kartki: nie ma takich rynków.
