@@ -163,3 +163,22 @@ def test_historia_siega_do_starszych_sezonow_a_model_ich_nie_widzi(klient):
     assert h["najstarszy_mecz"] == "2015-09-01"
     assert con.execute("SELECT COUNT(*) FROM mecze WHERE id='stary:1'").fetchone()[0] == 0
     assert klient.get("/api/mecz", params=dict(liga="Liga testowa", gosp="Alfa", gosc="Beta")).json()["prognoza"] == przed
+
+
+def test_eksport_wersji_bez_komputera(klient, tmp_path):
+    """Gotowe prognozy w plikach: każdy mecz z listy ma plik o nazwie, którą strona wyliczy tym samym skrótem."""
+    import json
+    from aplikacja import eksport
+    assert len(eksport.skrot("a|b")) == 16
+    assert eksport.skrot("Łódź|1") != eksport.skrot("Lodz|1")
+    kat = tmp_path / "strona"
+    w = eksport.eksportuj(kat, dni=3, postep=lambda *a, **k: None)
+    mecze = json.loads((kat / "dane" / "mecze.json").read_text(encoding="utf-8"))["mecze"]
+    assert w["mecze"] == len(mecze) >= 1 and not w["bledy"]
+    m = mecze[0]
+    plik = kat / "dane" / "mecz" / (eksport.skrot(f"{m['liga']}|{m['gospodarz']}|{m['gosc']}|{m['data']}|{int(m['neutralny'])}") + ".json")
+    wzor = klient.get("/api/mecz", params=dict(liga=m["liga"], gosp=m["gospodarz"], gosc=m["gosc"], data=m["data"])).json()
+    zapisany = json.loads(plik.read_text(encoding="utf-8"), parse_constant=lambda x: pytest.fail("NaN w pliku"))
+    assert zapisany["prognoza"] == wzor["prognoza"] and len(zapisany["typy"]) == len(wzor["typy"])
+    assert "window.STATYCZNA" in (kat / "tryb.js").read_text(encoding="utf-8")
+    assert (kat / "index.html").exists() and (kat / "dane" / "stan.json").exists()

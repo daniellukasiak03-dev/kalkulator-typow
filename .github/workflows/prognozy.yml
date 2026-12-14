@@ -1,0 +1,75 @@
+# Wersja bez komputera: GitHub sam pobiera dane, liczy mecze z najbliższych dni i publikuje gotowe prognozy jako stronę.
+# Opis: README, „Wersja bez komputera (GitHub)". Ręczne uruchomienie: zakładka Actions -> Prognozy -> Run workflow.
+name: Prognozy
+
+on:
+  schedule:
+    - cron: "20 5 * * *"     # codziennie ok. 6:20 czasu polskiego zimą (7:20 latem)
+    - cron: "20 14 * * *"    # i ok. 15:20 (16:20 latem); GitHub potrafi spóźnić start o kilkanaście minut
+  workflow_dispatch:
+    inputs:
+      dni:
+        description: "Na ile dni naprzód liczyć mecze"
+        default: "3"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: prognozy
+  cancel-in-progress: false
+
+jobs:
+  prognozy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    environment:
+      name: github-pages
+      url: ${{ steps.publikacja.outputs.page_url }}
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+      TZ: Europe/Warsaw
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install --quiet -r requirements.txt
+
+      # Baza meczów nie jest w repozytorium: wraca z pamięci podręcznej poprzedniego przebiegu.
+      # Gdy jej nie ma (pierwszy raz albo po wygaśnięciu), pobieranie niżej buduje ją od zera ze źródeł.
+      - name: Baza z poprzedniego przebiegu
+        uses: actions/cache/restore@v4
+        with:
+          path: dane/baza.sqlite
+          key: baza-${{ github.run_id }}
+          restore-keys: baza-
+
+      - name: Pobranie danych
+        run: |
+          python -m zrodla.odswiez $(python -c "from zrodla.odswiez import ZRODLA; print(' '.join(k for k in ZRODLA if k != 'prognozy'))") \
+            || echo "::warning::Część źródeł nie odpowiedziała - liczę na tym, co jest."
+
+      - name: Domknięcie bazy (wszystko w jednym pliku)
+        if: always()
+        run: python -c "from dane import baza; baza.polacz().execute('PRAGMA wal_checkpoint(TRUNCATE)')"
+
+      - name: Zapis bazy do pamięci podręcznej
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: dane/baza.sqlite
+          key: baza-${{ github.run_id }}
+
+      - name: Liczenie meczów
+        run: python -m aplikacja.eksport _strona ${{ inputs.dni || '3' }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _strona
+      - id: publikacja
+        uses: actions/deploy-pages@v4

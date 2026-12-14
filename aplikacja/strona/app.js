@@ -12,7 +12,36 @@ const liczba = (x, miejsc = 1) => x == null ? "?" : Number(x).toFixed(miejsc).re
 const zeZnakiem = (x, miejsc = 1) => (x > 0 ? "+" : "") + liczba(x, miejsc);
 const naLiczbe = s => { const x = parseFloat(String(s).replace(",", ".").trim()); return Number.isFinite(x) ? x : null; };
 
+// ---------- wersja bez komputera (pliki z `python -m aplikacja.eksport`): tylko odczyt gotowych prognoz ----------
+const STATYCZNA = window.STATYCZNA || null;
+if (STATYCZNA) document.documentElement.classList.add("statyczna");
+const BEZ_KOMPUTERA = "Ta funkcja działa tylko w wersji uruchomionej na komputerze. Tu są gotowe prognozy z ostatniego przeliczenia.";
+function skrot(tekst) {            // ta sama funkcja co w aplikacja/eksport.py
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (const bajt of new TextEncoder().encode(tekst)) { a = Math.imul(a ^ bajt, 0x01000193) >>> 0; b = Math.imul(b ^ bajt, 0x811c9dc5) >>> 0; }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+async function apiStatyczne(sciezka, dane) {
+  if (dane !== undefined) throw new Error(BEZ_KOMPUTERA);
+  const [adres, zapytanie = ""] = sciezka.split("?");
+  const q = Object.fromEntries(new URLSearchParams(zapytanie));
+  let plik;
+  if (adres === "/api/stan") plik = "dane/stan.json";
+  else if (adres === "/api/mecze") plik = "dane/mecze.json";
+  else if (adres === "/api/mecz" && !q.live) plik = `dane/mecz/${skrot([q.liga, q.gosp, q.gosc, q.data || "", q.neutralny ? 1 : 0].join("|"))}.json`;
+  else if (adres === "/api/historia") plik = `dane/historia/${skrot([q.liga, q.gosp, q.gosc].join("|"))}.json`;
+  else if (adres === "/api/tabela") plik = `dane/tabela/${skrot(q.liga)}.json`;
+  else throw new Error(BEZ_KOMPUTERA);
+  const odp = await fetch(plik, { cache: "no-cache" });
+  if (odp.status === 404) throw new Error(adres === "/api/mecz" ? "Tego meczu nie było w ostatnim przeliczeniu (liczone są mecze z najbliższych dni z terminarza)." : "Brak danych w ostatnim przeliczeniu.");
+  if (!odp.ok) throw new Error(`Błąd pobierania (${odp.status})`);
+  const j = await odp.json();
+  if (j && j.blad) throw new Error(j.blad);
+  return j;
+}
+
 async function api(sciezka, dane) {
+  if (STATYCZNA) return apiStatyczne(sciezka, dane);
   const odp = await fetch(sciezka, dane === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dane) });
   let j = null;
@@ -49,6 +78,13 @@ async function odswiezPasek() {
     if (!s.ostatnie_pobranie) { el.textContent = "Baza jest pusta. Pobierz dane w zakładce Dane."; el.className = "swiezosc stare"; return s; }
     const godzin = (Date.now() - new Date(s.ostatnie_pobranie)) / 36e5;
     el.className = "swiezosc" + (godzin > 36 ? " stare" : "");
+    if (STATYCZNA) {
+      const h = (Date.now() - new Date(STATYCZNA.policzono)) / 36e5;
+      el.className = "swiezosc" + (h > 36 ? " stare" : "");
+      el.textContent = `Wersja bez komputera · policzono ${dataCzas(STATYCZNA.policzono)}` + (h > 36 ? ` (${Math.floor(h / 24)} dni temu)` : "") +
+        " · bez trybu live, kuponu i dziennika";
+      return s;
+    }
     el.textContent = `Dane pobrane: ${dataCzas(s.ostatnie_pobranie)}` + (godzin > 36 ? ` (${Math.floor(godzin / 24)} dni temu, liczę na tym, co jest)` : "") +
       (s.odswiezanie.w_toku ? " · trwa odświeżanie…" : "");
     return s;
@@ -77,7 +113,8 @@ async function widokMecze(nr) {
     ligi.map(l => `<button class="zeton ${stanStrony.liga === l ? "tu" : ""}" data-liga="${esc(l)}">${esc(l)}</button>`).join("") + `</div>`;
   // ligi, które są w bazie, ale nie mają meczów w wybranym okresie (np. po sezonie): bez tego wygląda, jakby ich nie było
   const bezMeczow = stanBazy ? stanBazy.ligi.filter(l => (!stanStrony.dysc || l.dyscyplina === stanStrony.dysc) && !ligi.includes(l.liga)).map(l => l.liga).sort() : [];
-  if (bezMeczow.length) h += `<p class="cicho male">W bazie, ale bez meczów w terminarzu na najbliższe ${stanStrony.dni} dni: ${bezMeczow.map(esc).join(", ")}. Mecz takiej ligi policzysz w zakładce Własny mecz.</p>`;
+  if (STATYCZNA) h += `<p class="cicho male">Policzone są mecze z terminarza na najbliższe ${STATYCZNA.dni} dni. Pozostałe mecze i funkcje (live, kupon, dziennik, własny mecz) są w wersji na komputerze.</p>`;
+  else if (bezMeczow.length) h += `<p class="cicho male">W bazie, ale bez meczów w terminarzu na najbliższe ${stanStrony.dni} dni: ${bezMeczow.map(esc).join(", ")}. Mecz takiej ligi policzysz w zakładce Własny mecz.</p>`;
   if (!wybrane.length) h += `<p class="cicho">Brak meczów${stanStrony.dysc ? " tej dyscypliny" : ""} w terminarzu na najbliższe ${stanStrony.dni} dni. Odśwież dane w zakładce Dane albo policz mecz w zakładce Własny mecz.</p>`;
   for (const [d, lista] of [...dni.entries()].sort()) {
     h += `<div class="dzien">${esc(opisDnia(d))}</div><div class="lista">` + lista.map(m => {

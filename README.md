@@ -80,6 +80,35 @@ Kalkulator nie liczy na telefonie: obliczenia i baza meczów są na komputerze w
   z adresu `…ts.net`.
 - Nie wystawiaj portu 8000 wprost do internetu (przekierowanie na routerze): strona nie ma logowania.
 
+## Wersja bez komputera (GitHub)
+
+Druga, uboższa wersja kalkulatora, która działa przy wyłączonym komputerze: GitHub dwa razy dziennie sam pobiera dane,
+liczy mecze z terminarza na najbliższe 3 dni i publikuje gotowe prognozy jako zwykłą stronę (GitHub Pages).
+
+- **Co pokazuje:** listę meczów, wszystkie typy z procentami i przedziałami, kursy pobrane ze źródeł, braki, ostatnie
+  mecze i H2H, tabele. Dokładnie to, co aplikacja policzyłaby w chwili przeliczenia.
+- **Czego nie ma:** trybu live, własnego meczu i własnej linii, kuponu, dziennika, rynków zawodników, wczytywania
+  zrzutów, ręcznych poprawek i lig założonych ręcznie. Te rzeczy liczy na bieżąco komputer.
+- **Świeżość:** procenty są z ostatniego przeliczenia (ok. 6:20 i 15:20 czasu polskiego zimą); godzina jest na pasku
+  u góry strony. Skład podany godzinę przed meczem tu nie trafi.
+- **Strona jest publiczna:** zobaczy ją każdy, kto zna adres (wyszukiwarkom strona mówi, by jej nie indeksowały).
+  Na darmowym koncie publiczne musi być też repozytorium z kodem. Bazy meczów, dziennika i ręcznych poprawek
+  w repozytorium nie ma.
+- **Jak to działa:** `.github/workflows/prognozy.yml` uruchamia `python -m zrodla.odswiez` i
+  `python -m aplikacja.eksport _strona 3`. Baza meczów jest trzymana w pamięci podręcznej GitHuba między
+  przebiegami; gdy jej nie ma (pierwszy raz albo po 7 dniach bez przebiegu), jest budowana od zera ze źródeł,
+  co trwa dłużej.
+- **Niesprawdzone, dopóki nie ma konta i pierwszego przebiegu:** czy wszystkie źródła odpowiadają serwerom GitHuba
+  (część stron odrzuca ruch z serwerowni) i ile trwa pierwszy przebieg. Źródło, które nie odpowie, jest pomijane,
+  a liczenie idzie na tym, co jest.
+
+Uruchomienie (jednorazowo): konto na github.com → nowe puste repozytorium (Public) → wysłanie kodu (`git push`) →
+w repozytorium Settings → Pages → Source: „GitHub Actions" → zakładka Actions → „Prognozy" → „Run workflow".
+Adres strony: `https://<nazwa-konta>.github.io/<nazwa-repozytorium>/`. Na telefonie dodaje się ją do ekranu
+początkowego tak samo jak wersję z komputera.
+
+Próba na własnym komputerze: `python -m aplikacja.eksport <katalog> 1 10` (10 pierwszych meczów).
+
 ## Dziennik typów i kalibracja
 
 - **Zapis**: przycisk + przy typie w widoku meczu (także przy własnej linii i przy kursie). Razem z typem zapisuje się

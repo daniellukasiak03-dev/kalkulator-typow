@@ -143,3 +143,8 @@ tr.nasza td { background: var(--pasek); }
   main td, main th { overflow-wrap: anywhere; }
   button.plus { min-width: 40px; min-height: 40px; }
 }
+
+/* Wersja bez komputera: chowamy to, co wymaga liczenia na bieżąco albo zapisu */
+.statyczna nav a[data-widok="wlasny"], .statyczna nav a[data-widok="kupon"], .statyczna nav a[data-widok="dziennik"],
+.statyczna nav a[data-widok="dane"], .statyczna #sek-live, .statyczna #sek-linia, .statyczna #sek-zrzut, .statyczna #sek-zawodnicy,
+.statyczna button.plus, .statyczna td.plus, .statyczna th.plus { display: none; }
