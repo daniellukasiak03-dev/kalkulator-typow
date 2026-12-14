@@ -51,6 +51,34 @@ def macierz_wynikow(lam_g: float, lam_a: float, mnoznik_remisow: float = 1.0, be
     return m / m.sum()
 
 
+def pusta_bramka(m: np.ndarray, e: float) -> np.ndarray:
+    """Hokej: część `e` wyników z przewagą jednego gola zamienia się w przewagę dwóch goli (gol do pustej bramki).
+
+    Prowadzący dostaje jednego gola więcej; remisy i wyższe przewagi bez zmian. Suma szans zostaje 1.
+    """
+    if e <= 0:
+        return m
+    m = m.copy()
+    n = m.shape[0]
+    g = np.arange(n - 2)                 # wyniki (g+1):g przechodzą w (g+2):g; ostatnie pole macierzy zostaje
+    ruch_g, ruch_a = e * m[g + 1, g], e * m[g, g + 1]
+    m[g + 1, g] -= ruch_g
+    m[g + 2, g] += ruch_g
+    m[g, g + 1] -= ruch_a
+    m[g, g + 2] += ruch_a
+    return m
+
+
+def _lambdy(p: PrognozaPoisson) -> tuple[float, float]:
+    """Średnie goli do macierzy: przy poprawce na pustą bramkę niższe o tyle, ile goli ona dokłada (suma meczu bez zmian)."""
+    if p.pusta_bramka <= 0:
+        return p.lam_g, p.lam_a
+    m = macierz_wynikow(p.lam_g, p.lam_a, p.mnoznik_remisow, p.remis_bez_00)
+    g, a = np.indices(m.shape)
+    f = 1.0 - p.pusta_bramka * float(m[np.abs(g - a) == 1].sum()) / (p.lam_g + p.lam_a)
+    return p.lam_g * f, p.lam_a * f
+
+
 _WEZLY, _WAGI_WEZLOW = np.polynomial.hermite_e.hermegauss(5)
 _WAGI_WEZLOW = _WAGI_WEZLOW / _WAGI_WEZLOW.sum()
 MIESZAJ_PARAMETRY = True
@@ -58,16 +86,17 @@ MIESZAJ_PARAMETRY = True
 
 def macierz_z_niepewnoscia(p: PrognozaPoisson) -> np.ndarray:
     """Macierz wyników uśredniona po niepewności oceny drużyn (szersza przy małej liczbie danych)."""
+    lam_g, lam_a = _lambdy(p)
     if not MIESZAJ_PARAMETRY:
-        return macierz_wynikow(p.lam_g, p.lam_a, p.mnoznik_remisow, p.remis_bez_00)
+        return pusta_bramka(macierz_wynikow(lam_g, lam_a, p.mnoznik_remisow, p.remis_bez_00), p.pusta_bramka)
     m = np.zeros((MAKS_GOLI + 1, MAKS_GOLI + 1))
     for zg, wg in zip(_WEZLY, _WAGI_WEZLOW):
         for za, wa in zip(_WEZLY, _WAGI_WEZLOW):
             # exp(z*sd - sd^2/2): średnia lambdy zostaje bez zmian
-            lg = p.lam_g * np.exp(zg * p.sd_log_g - 0.5 * p.sd_log_g ** 2)
-            la = p.lam_a * np.exp(za * p.sd_log_a - 0.5 * p.sd_log_a ** 2)
+            lg = lam_g * np.exp(zg * p.sd_log_g - 0.5 * p.sd_log_g ** 2)
+            la = lam_a * np.exp(za * p.sd_log_a - 0.5 * p.sd_log_a ** 2)
             m += wg * wa * macierz_wynikow(lg, la, p.mnoznik_remisow, p.remis_bez_00)
-    return m
+    return pusta_bramka(m, p.pusta_bramka)
 
 
 def symuluj_poisson(p: PrognozaPoisson, dyscyplina: str, n: int = 20000,
@@ -95,8 +124,10 @@ def symuluj_poisson(p: PrognozaPoisson, dyscyplina: str, n: int = 20000,
         zg = rng.standard_normal(LICZBA_WARIANTOW) * p.sd_log_g
         za = rng.standard_normal(LICZBA_WARIANTOW) * p.sd_log_a
         baza = m[g, a]
+        lam_g, lam_a = _lambdy(p)
         for j in range(LICZBA_WARIANTOW):
-            mj = macierz_wynikow(p.lam_g * np.exp(zg[j]), p.lam_a * np.exp(za[j]), p.mnoznik_remisow, p.remis_bez_00)
+            mj = pusta_bramka(macierz_wynikow(lam_g * np.exp(zg[j]), lam_a * np.exp(za[j]), p.mnoznik_remisow,
+                                              p.remis_bez_00), p.pusta_bramka)
             wagi[j] = mj[g, a] / baza
     return Symulacja(dyscyplina, okr_g, okr_a, dogr_g, dogr_a, karne, wagi)
 

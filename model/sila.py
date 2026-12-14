@@ -113,6 +113,7 @@ class PrognozaPoisson:
     poprawki: dict = field(default_factory=dict)   # już wliczone w lam_g / lam_a; tu do pokazania
     remis_bez_00: bool = False       # mnożnik remisów nie obejmuje wyniku 0:0
     sciagniecie_sumy: float = 0.0    # o ile goli ściąganie do średniej ligi zmieniło sumę (do pokazania)
+    pusta_bramka: float = 0.0        # hokej: część wygranych jednym golem, która kończy się dwoma (gol do pustej bramki)
 
 
 @dataclass
@@ -136,6 +137,15 @@ class SilaPoisson:
     sciaganie_sumy: float = 1.0      # 1 = bez zmian; 0,7 = odchylenie sumy goli od średniej ligi liczy się w 70%
     remis_bez_00: bool = False
     skala_niepewnosci: float = 1.0   # mnożnik rozrzutu oceny drużyn w mieszaniu wyników (0 = czysty Poisson)
+    pusta_bramka: float = 0.0        # hokej: patrz PrognozaPoisson.pusta_bramka
+    mnoznik_poziomu: float = 1.0     # dogonienie poziomu ligi: już wliczone w mu_g / mu_a
+    reszty_poziomu: tuple | None = None
+
+    def ustaw_poziom(self, przesuniecie: float) -> None:
+        """Dogonienie poziomu ligi: średnie goli obu stron mnożone tak, by suma meczu przesunęła się o `przesuniecie` goli."""
+        mu_g, mu_a = self.mu_g / self.mnoznik_poziomu, self.mu_a / self.mnoznik_poziomu
+        self.mnoznik_poziomu = float(np.clip(1.0 + przesuniecie / (mu_g + mu_a), 0.7, 1.4))
+        self.mu_g, self.mu_a = mu_g * self.mnoznik_poziomu, mu_a * self.mnoznik_poziomu
 
     def prognoza(self, gosp: str, gosc: str, neutralny: bool = False, b2b: float = 0.0) -> PrognozaPoisson:
         """`b2b`: +1 gdy tylko gość grał wczoraj, -1 gdy tylko gospodarz, 0 w pozostałych przypadkach."""
@@ -166,7 +176,8 @@ class SilaPoisson:
             sd_log_a=float(self.skala_niepewnosci * np.sqrt(1 / (za + self.k) + 1 / (pg + self.k))),
             mecze_g=float(ng), mecze_a=float(na), mnoznik_remisow=self.mnoznik_remisow,
             udzialy_okresow=self.udzialy_okresow, poprawki=skl,
-            remis_bez_00=self.remis_bez_00, sciagniecie_sumy=float(sciagniecie))
+            remis_bez_00=self.remis_bez_00, sciagniecie_sumy=float(sciagniecie),
+            pusta_bramka=self.pusta_bramka)
         if self.dogr_b or self.dogr_c:
             x = np.log(lam_g / lam_a)
             prog.dogr_gosp = float(1 / (1 + np.exp(-(self.dogr_c + self.dogr_b * x))))
@@ -179,7 +190,8 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
                     start: pd.DataFrame | None = None, start_dzien: str | None = None,
                     sciaganie_sumy: float = 1.0, remis_bez_00: bool = False, remisy_z: str | None = None,
                     remis_prior_n: float = 100.0, remis_prior_f: float = 1.0,
-                    skala_niepewnosci: float = 1.0) -> SilaPoisson:
+                    skala_niepewnosci: float = 1.0,
+                    poziom_dni: float = 0.0, poziom_k: float = 100.0, pusta_bramka: float = 0.0) -> SilaPoisson:
     """Dopasowuje siłę drużyn z meczów rozegranych PRZED dniem `dzien`.
 
     `remisy_z`: nazwa kolumny (prawda / fałsz) wskazującej mecze, z których liczona jest poprawka na remisy.
@@ -275,10 +287,16 @@ def dopasuj_poisson(mecze: pd.DataFrame, dzien: str, polowiczny: float, k: float
     if poprawki and len(m):
         _ucz_poprawki(sila, m, (gg - ga) - (lg - la), tuple(poprawki), kara_poprawek)
     sila.sciaganie_sumy, sila.remis_bez_00 = float(sciaganie_sumy), bool(remis_bez_00)
-    sila.skala_niepewnosci = float(skala_niepewnosci)
+    sila.skala_niepewnosci, sila.pusta_bramka = float(skala_niepewnosci), float(pusta_bramka)
     if sciaganie_sumy != 1.0 and len(m):
         s1 = (mu_g + mu_a) + sciaganie_sumy * (lg + la - mu_g - mu_a)
         lg, la = lg * s1 / (lg + la), la * s1 / (lg + la)
+    # Poziom ligi (suma goli): reszty mecz po meczu; `poziom_dni` > 0 dogania je szybciej niż oceny drużyn (jak w koszykówce).
+    wiek = (pd.Timestamp(dzien) - pd.to_datetime(m["data"])).dt.days.to_numpy(dtype=float)
+    sila.reszty_poziomu = (wiek, (gg + ga) - (lg + la))
+    if poziom_dni > 0 and len(m):
+        sila.ustaw_poziom(przesuniecie_poziomu(wiek, sila.reszty_poziomu[1], poziom_dni, poziom_k))
+        lg, la = lg * sila.mnoznik_poziomu, la * sila.mnoznik_poziomu
     lg_r, la_r, remis_r, w_r = lg, la, (gg == ga).astype(float), w
     if remisy_z and remisy_z in m:
         wyb = m[remisy_z].to_numpy(dtype=bool)

@@ -345,6 +345,11 @@ kara_poprawek = 300           # ściąganie poprawek do zera (liczba „meczów 
 # Remis zapowiadany średnio 20,4% zamiast 19,9% przy faktycznych 21,1%. `python -m sprawdzenie.remisy_hokej`.
 remis_prior_n = 300
 remis_prior_f = 1.3
+# Gole do pustej bramki: 20% wyników z przewagą jednego gola zamienia się w przewagę dwóch (prowadzący strzela do pustej
+# bramki), a średnie goli są o tyle niższe, by suma meczu została bez zmian. Bez tego handicap -1,5 wchodził o 3,5 pp
+# częściej, niż mówił procent, a +1,5 o tyle rzadziej, w każdym sezonie. Dobór 2024/25 (11 418 meczów): t = 9,4;
+# ocena (16 870 meczów): t = 12,6. `python -m sprawdzenie.pusta_bramka`. Tryb live tej poprawki nie ma.
+pusta_bramka = 0.20
 
 [model.koszykowka]
 polowiczny_czas_dni = 120

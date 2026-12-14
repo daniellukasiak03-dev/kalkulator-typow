@@ -110,7 +110,8 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
                                waga_strzalow=par.get("waga_strzalow", 0.0), **popr,
                                sciaganie_sumy=par.get("sciaganie_sumy", 1.0), remis_bez_00=par.get("remis_bez_00", False),
                                remis_prior_n=par.get("remis_prior_n", 100.0), remis_prior_f=par.get("remis_prior_f", 1.0),
-                               skala_niepewnosci=par.get("skala_niepewnosci", 1.0),
+                               skala_niepewnosci=par.get("skala_niepewnosci", 1.0), pusta_bramka=par.get("pusta_bramka", 0.0),
+                                   poziom_dni=par.get("poziom_dni", 0.0), poziom_k=par.get("poziom_k", 100.0),
                                remisy_z="puchar" if "puchar" in df else None,
                                **(dict(start=start[0], start_dzien=start[1]) if start else {}))
     ostrz = []

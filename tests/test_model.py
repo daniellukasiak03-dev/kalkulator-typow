@@ -297,3 +297,32 @@ def test_mnoznik_remisow_jest_sciagany_do_podanej_wartosci():
     assert _mnoznik_remisow(p, remis, w, prior=100.0) == pytest.approx((50 * surowy + 100) / 150)
     assert _mnoznik_remisow(p, remis, w, prior=300.0, prior_f=1.3) == pytest.approx((50 * surowy + 300 * 1.3) / 350)
     assert _mnoznik_remisow(p, remis, np.zeros(50), prior=300.0, prior_f=1.3) == 1.3   # bez danych: sama wartość domyślna
+
+
+def test_pusta_bramka_przenosi_wygrane_jednym_golem_i_nie_rusza_sumy():
+    import dataclasses
+    from model.symulacja import macierz_z_niepewnoscia
+    p0 = PrognozaPoisson(lam_g=3.2, lam_a=2.8, sd_log_g=0.1, sd_log_a=0.1, mecze_g=30, mecze_a=30, mnoznik_remisow=1.2,
+                         udzialy_okresow=np.array([1.0, 1.0, 1.0]))
+    m0, m1 = macierz_z_niepewnoscia(p0), macierz_z_niepewnoscia(dataclasses.replace(p0, pusta_bramka=0.2))
+    g, a = np.indices(m0.shape)
+    assert m1.sum() == pytest.approx(1)
+    assert m1[g - a >= 2].sum() > m0[g - a >= 2].sum() + 0.02 and m1[a - g >= 2].sum() > m0[a - g >= 2].sum() + 0.02
+    assert m1[g - a == 1].sum() < m0[g - a == 1].sum()
+    assert (m1 * (g + a)).sum() == pytest.approx((m0 * (g + a)).sum(), abs=0.01)        # średnia suma goli zostaje
+    assert m1[g > a].sum() == pytest.approx(m0[g > a].sum(), abs=0.005)                  # zwycięzca prawie bez zmian
+
+
+def test_poziom_goli_przesuwa_sume_a_nie_proporcje():
+    rng = np.random.default_rng(7)
+    df, _, _ = sztuczna_liga(rng, kolejki=2)
+    a = dopasuj_poisson(df, "2025-04-01", 200, 3.0)
+    wiek, reszty = a.reszty_poziomu
+    assert len(wiek) == len(df) and abs(reszty.mean()) < 0.2
+    pa = a.prognoza("D0", "D1")
+    a.ustaw_poziom(0.3)
+    pb = a.prognoza("D0", "D1")
+    assert pb.lam_g / pb.lam_a == pytest.approx(pa.lam_g / pa.lam_a)
+    assert pb.lam_g + pb.lam_a > pa.lam_g + pa.lam_a
+    a.ustaw_poziom(0.0)
+    assert a.prognoza("D0", "D1").lam_g == pytest.approx(pa.lam_g)

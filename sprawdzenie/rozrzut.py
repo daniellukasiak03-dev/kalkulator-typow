@@ -39,7 +39,7 @@ def _fakt(g: int, a: int, linia: float) -> dict:
 
 def liga(nazwa: str) -> pd.DataFrame:
     import ctypes
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
+    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
     cfg = baza.konfiguracja()
     df = wczytaj(nazwa)
     if df.empty:
@@ -76,7 +76,7 @@ def main(argv: list[str]) -> int:
         ligi = [r[0] for r in baza.polacz().execute("SELECT DISTINCT liga FROM mecze WHERE dyscyplina=? ORDER BY 1", (argv[0],))]
     else:
         ligi = argv
-    with Pool(3) as pula:
+    with Pool(1) as pula:
         w = pd.concat(pula.map(liga, ligi, chunksize=1))
     w.to_csv(baza.KATALOG / "dane" / f"rozrzut_{argv[0] if argv else 'x'}.csv", index=False)
     w["ll"] = -np.log(np.where(w.trafiony == 1, w.p, 1 - w.p).clip(1e-6))

@@ -1106,6 +1106,17 @@ ocena na późniejszych sezonach, próg |t| ≥ 2,5 w obu okresach):
   Sprawdzone w 19 ligach; w NCAA (t = 0,0 / 0,7), NCAA kobiet (-0,2 / 1,2), G League, B.League, ACB, Eurolidze
   i pozostałych próg nie został przekroczony w obu okresach, więc zostaje wyłączone. Chiny CBA: na ocenie t = 3,4,
   ale ligi nie ma w danych za 2024/25, więc nie ma doboru i poprawka nie jest włączona. `python -m sprawdzenie.poziom <liga>`.
+- *Hokej, gole do pustej bramki* (`pusta_bramka = 0.20`). Handicap -1,5 wchodził o ok. 3,5 pp częściej, niż mówił
+  procent (gospodarz 30,2% zapowiadane, 34,1% faktycznie), a +1,5 o tyle rzadziej, w każdym sezonie: prowadzący jednym
+  golem często dobija do pustej bramki. Teraz 20% wyników z przewagą jednego gola przechodzi w przewagę dwóch, a średnie
+  goli są o tyle niższe, by suma meczu została bez zmian. Dobór (11 418 meczów): t = 9,4; ocena (16 870): t = 12,6.
+  Handicap -1,5 gospodarza: 33,0% przy 34,1%, gościa 24,7% przy 25,6% - **zostaje ok. 1 pp zaniżenia**.
+  Skutek uboczny: „powyżej 4,5" jest zaniżone o ok. 2 pp (przedtem o 1,3 pp); „powyżej 5,5" 54,5% przy 53,9%, „powyżej 6,5"
+  zgadza się lepiej niż przedtem. Tryb live tej poprawki nie ma. `python -m sprawdzenie.pusta_bramka`.
+- *Sprawdzone i odrzucone*: doganianie poziomu goli w piłce (pomaga tylko w sezonie 2026/27, t = 4,6; na doborze
+  2024/25 t = 0,5, w 2025/26 t = -1,6; `python -m sprawdzenie.poziom_gole pilka`) oraz zwężenie rozrzutu wyniku
+  w hokeju (szkodzi, t = -4,7; `python -m sprawdzenie.rozrzut hokej`). Zaniżenie goli w piłce w sezonie 2026/27
+  (średnio o 0,12 na mecz) zostaje.
 - *Sprawdzone i bez zmian*: faworyci w koszykówce i hokeju oraz „powyżej 5,5" w hokeju zgadzają się z procentami
   (hokej 52,4% zapowiadane, 53,0% faktycznie).
 
@@ -1202,6 +1213,8 @@ prostowanie i wyrównywanie jasności zdjęcia przed odczytem, liga szwajcarska 
 - Piłka, typy bramkowe: „obie strzelą", „powyżej 1,5 / 2,5" i „drużyna strzeli" wchodzą o 1-3 pp częściej,
   niż mówi procent (w sezonie 2026/27 o 3-4,5 pp), a „poniżej" i „nie strzelą obie" o tyle rzadziej.
   Handicap -1,5 wchodzi o 1-1,7 pp rzadziej. Poprawki z grudnia 2026 zmniejszyły to, nie usunęły (patrz „Sprawdzenie").
+- Hokej, handicap -1,5: po poprawce na pustą bramkę nadal wchodzi o ok. 1 pp częściej, niż mówi procent, a „powyżej 4,5"
+  o ok. 2 pp częściej.
 - Hokej, remis po 60 minutach: nadal zaniżony o ok. 0,6 pp (20,4% przy faktycznych 21,1%), więc „X" i dogrywka
   wchodzą nieco częściej, niż mówi procent.
 - Strzały w NHL: w sezonie 2024/25 nie pomagały, w późniejszych tak. Nierozstrzygnięte, więc nie są wliczone.
