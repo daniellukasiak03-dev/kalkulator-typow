@@ -58,6 +58,28 @@ ustaw w `config.toml` w sekcji `[serwer]` `adres = "127.0.0.1"`. Tam też zmieni
 Strona nie korzysta z niczego z internetu, więc bez sieci działa na ostatnich danych i pokazuje ich datę.
 Ten sam mecz na tych samych danych daje zawsze te same procenty (stałe ziarno symulacji).
 
+## Na telefonie, także poza domem
+
+Kalkulator nie liczy na telefonie: obliczenia i baza meczów są na komputerze w domu, telefon tylko otwiera stronę.
+**Komputer musi być włączony i nie może być uśpiony**, a kalkulator uruchomiony (`.\skrypty\start.ps1`).
+
+- **W domu (to samo Wi-Fi):** przy starcie kalkulator wypisuje adres w sieci domowej, np. `http://192.168.1.20:8000`.
+  Otwórz go w przeglądarce telefonu. Jeśli się nie otwiera, zapora Windows blokuje port 8000.
+- **Poza domem (np. w pracy):** potrzebny jest prywatny tunel między telefonem a komputerem. Opisany niżej sposób
+  to Tailscale (darmowy do użytku własnego, wymaga konta). Kalkulatora nie widać wtedy w internecie: dostęp mają
+  tylko urządzenia zalogowane na Twoje konto Tailscale. **Ta droga nie była sprawdzona w tym projekcie** (konto
+  zakłada i loguje użytkownik), kroki są według dokumentacji Tailscale:
+  1. Zainstaluj Tailscale na komputerze (tailscale.com/download) i na telefonie (sklep z aplikacjami), zaloguj się
+     na obu tym samym kontem.
+  2. Na komputerze w PowerShell: `tailscale serve --bg 8000`. Polecenie wypisze adres `https://nazwa-komputera.….ts.net`
+     (przy pierwszym razie poprosi o włączenie HTTPS w panelu Tailscale).
+  3. Na telefonie, z włączonym Tailscale, otwórz ten adres.
+- **Ikona jak aplikacja:** Android (Chrome): menu ⋮ → „Dodaj do ekranu głównego" / „Zainstaluj aplikację".
+  iPhone (Safari): przycisk udostępniania → „Do ekranu początkowego". Kalkulator otwiera się potem na pełnym ekranie,
+  bez paska przeglądarki. Ikona pamięta adres, z którego została dodana, więc do używania poza domem dodaj ją
+  z adresu `…ts.net`.
+- Nie wystawiaj portu 8000 wprost do internetu (przekierowanie na routerze): strona nie ma logowania.
+
 ## Dziennik typów i kalibracja
 
 - **Zapis**: przycisk + przy typie w widoku meczu (także przy własnej linii i przy kursie). Razem z typem zapisuje się

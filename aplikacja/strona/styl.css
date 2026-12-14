@@ -129,3 +129,17 @@ label.haczyk select { padding: 3px 6px; }
 table.hist td { padding: 5px 6px; line-height: 1.3; }
 table.hist td:first-child { width: 30px; }
 tr.nasza td { background: var(--pasek); }
+
+/* Telefon: menu w jednym przewijanym rzędzie (mniej miejsca u góry), marginesy pod wycięcie ekranu, tabele bez wystawania */
+.gora { padding-top: max(8px, env(safe-area-inset-top)); padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+.stopka { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+@media (max-width: 600px) {
+  .gora .tytul { display: none; }
+  .gora nav { flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; }
+  .gora nav::-webkit-scrollbar { display: none; }
+  .gora nav a { white-space: nowrap; padding: 8px 10px; }
+  main { padding: 10px 8px; overflow-x: hidden; }
+  main table { table-layout: auto; }
+  main td, main th { overflow-wrap: anywhere; }
+  button.plus { min-width: 40px; min-height: 40px; }
+}
