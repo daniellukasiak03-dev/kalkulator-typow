@@ -127,3 +127,20 @@ def test_sezon_zasadniczy_ushl_po_samej_nazwie():
                                  {"season_id": "92", "season_name": "2026-27 Preseason", "playoff": "0", "start_date": "2026-09-03"},
                                  {"season_id": "90", "season_name": "2025-26 Playoffs", "playoff": "1", "start_date": "2026-04-07"}]}}
     assert h.sezony_hockeytech(j, 2023, r"^\d{4}-\d{2}$") == [("91", 2026)] and h.sezony_hockeytech(j, 2023) == []
+
+
+def test_odmowa_jednej_ligi_nie_zatrzymuje_pozostalych(monkeypatch):
+    """Strona ligi francuskiej odesłała serwerowi GitHuba sam tekst: liga ma dostać opis błędu, a następne mają się pobrać."""
+    import pytest
+    with pytest.raises(h.BladZrodla, match="Forbidden"):
+        h._lista({"success": False, "data": "Forbidden"})
+    assert h._lista({"data": {"data": [1]}}) == [1] and h._lista({"data": None}) == []
+
+    def pada(*a):
+        raise AttributeError("'str' object has no attribute 'get'")
+    monkeypatch.setattr(h, "RODZAJE", {"zla": pada, "dobra": lambda *a: (7, [])})
+    monkeypatch.setattr(h.baza, "konfiguracja", lambda: {"ogolne": {"pierwszy_sezon": 2023}, "hokej": {"ligi": {
+        "A": {"rodzaj": "zla"}, "B": {"rodzaj": "dobra"}}}})
+    monkeypatch.setattr(h.baza, "zapisz_terminarz", lambda *a: 0)
+    r = h.odswiez(con=object())
+    assert r["A"].startswith("BŁĄD") and r["B"] == 7

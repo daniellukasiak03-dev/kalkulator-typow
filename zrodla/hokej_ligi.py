@@ -679,6 +679,8 @@ def _lista(j) -> list:
     """Odpowiedź WordPressa: lista albo {"data": lista} albo {"data": {"data": lista}}."""
     while isinstance(j, dict):
         j = j.get("data")
+    if j and not isinstance(j, list):                  # odmowa przychodzi jako sam tekst zamiast listy
+        raise BladZrodla(f"zamiast listy przyszło: {str(j)[:150]}")
     return j or []
 
 
@@ -697,8 +699,8 @@ def odswiez(con=None, dzis: date | None = None) -> dict:
             n, plan = RODZAJE[ust["rodzaj"]](con, liga, ust, cfg["ogolne"]["pierwszy_sezon"], dzis)
             raport[liga] = n
             raport[f"{liga} terminarz"] = baza.zapisz_terminarz(con, liga, plan, dzis.isoformat())
-        except (BladZrodla, ValueError, KeyError, StopIteration, TypeError) as e:
-            raport[liga] = f"BŁĄD: {e} (zostają dane z poprzedniego pobrania)"
+        except Exception as e:                         # także nieprzewidziany kształt odpowiedzi: pozostałe ligi idą dalej
+            raport[liga] = f"BŁĄD: {type(e).__name__}: {e} (zostają dane z poprzedniego pobrania)"
     return raport
 
 
