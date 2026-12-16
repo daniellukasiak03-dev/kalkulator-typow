@@ -89,7 +89,7 @@ liczy mecze z terminarza na najbliższe 3 dni i publikuje gotowe prognozy jako z
   mecze i H2H, tabele. Dokładnie to, co aplikacja policzyłaby w chwili przeliczenia.
 - **Czego nie ma:** trybu live, własnego meczu i własnej linii, kuponu, dziennika, rynków zawodników, wczytywania
   zrzutów, ręcznych poprawek i lig założonych ręcznie. Te rzeczy liczy na bieżąco komputer.
-- **Świeżość:** procenty są z ostatniego przeliczenia (ok. 6:20 i 15:20 czasu polskiego zimą); godzina jest na pasku
+- **Świeżość:** procenty są z ostatniego przeliczenia (start ok. 6:20 i 15:20 czasu polskiego zimą, gotowe zwykle po godzinie lub później); godzina jest na pasku
   u góry strony. Skład podany godzinę przed meczem tu nie trafi.
 - **Strona jest publiczna:** zobaczy ją każdy, kto zna adres (wyszukiwarkom strona mówi, by jej nie indeksowały).
   Na darmowym koncie publiczne musi być też repozytorium z kodem. Bazy meczów, dziennika i ręcznych poprawek
@@ -98,9 +98,11 @@ liczy mecze z terminarza na najbliższe 3 dni i publikuje gotowe prognozy jako z
   `python -m aplikacja.eksport _strona 3`. Baza meczów jest trzymana w pamięci podręcznej GitHuba między
   przebiegami; gdy jej nie ma (pierwszy raz albo po 7 dniach bez przebiegu), jest budowana od zera ze źródeł,
   co trwa dłużej.
-- **Niesprawdzone, dopóki nie ma konta i pierwszego przebiegu:** czy wszystkie źródła odpowiadają serwerom GitHuba
-  (część stron odrzuca ruch z serwerowni) i ile trwa pierwszy przebieg. Źródło, które nie odpowie, jest pomijane,
-  a liczenie idzie na tym, co jest.
+- **Sprawdzone 16 grudnia 2026:** pierwszy przebieg (baza od zera) trwał 4,5 godziny, następny 35 minut. Działają 102 ligi.
+  GitHub spóźnił start z 6:20 na 6:58, więc poranne prognozy były gotowe o 7:33.
+- **Czego brakuje względem komputera:** słowackiej Extraligi (strona ligi odrzuca serwery GitHuba, HTTP 403) i sezonów
+  2023-2025 francuskiej Ligue Magnus (strona ligi ich teraz nie oddaje; program ponawia próbę przy każdym przebiegu).
+  Ligi, które na komputerze startują z ręcznie wpisanej tabeli, tu liczą się z pobranych meczów, więc procenty będą inne.
 
 Uruchomienie (jednorazowo): konto na github.com → nowe puste repozytorium (Public) → wysłanie kodu (`git push`) →
 w repozytorium Settings → Pages → Source: „GitHub Actions" → zakładka Actions → „Prognozy" → „Run workflow".

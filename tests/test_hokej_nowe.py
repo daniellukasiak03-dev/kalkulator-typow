@@ -153,3 +153,25 @@ def test_mecz_bez_podanej_pary_nie_trafia_do_terminarza(tmp_path):
     assert baza.zapisz_terminarz(con, "G League", [dict(m, id="a", gospodarz="TBD", gosc="TBD"), dict(m, id="b", gospodarz="A", gosc="TBD"),
                                                    dict(m, id="c", gospodarz="A", gosc="B")], "2026-12-16") == 1
     assert [r[0] for r in con.execute("SELECT id FROM terminarz")] == ["c"]
+
+
+def test_magnus_brak_starego_sezonu_nie_odrzuca_biezacego(monkeypatch, tmp_path):
+    from datetime import date
+    from dane import baza
+    mecz = {"id": 5, "date_rencontre": "2026-12-01 20:00:00", "etat": "T", "victoire_par": "S", "receveur": {"id": 1, "libelle_complet": "Rouen"},
+            "visiteur": {"id": 2, "libelle_complet": "Angers"}, "score": [{"equipe_id": 1, "score": 4}, {"equipe_id": 2, "score": 2}]}
+
+    class Odp:
+        def __init__(self, j): self.j = j
+        def json(self): return self.j
+
+    def pobierz(url, **k):
+        if "get_competition" in url:
+            return Odp({"data": {"data": [{"id": 1, "saison": 2026}, {"id": 2, "saison": 2027}]}})
+        if "get_phases" in url:
+            return Odp({"data": {"data": [{"id": 9, "libelle": "Saison régulière"}]}})
+        return Odp({"success": False, "data": "Aucune donnée disponible"} if "competition_id=1&" in url else {"data": {"data": [mecz]}})
+    monkeypatch.setattr(h, "pobierz", pobierz)
+    con = baza.polacz(tmp_path / "t.sqlite")
+    n, _ = h._magnus(con, "Francja Ligue Magnus", {}, 2025, date(2026, 12, 16))
+    assert n == 1 and baza.pobrane_klucze(con, h.ZRODLO) == {"Francja Ligue Magnus:2026"}       # 2025 zostaje do ponowienia

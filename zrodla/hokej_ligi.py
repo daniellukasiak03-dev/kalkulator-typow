@@ -667,8 +667,14 @@ def _magnus(con, liga: str, ust: dict, pierwszy: int, dzis: date) -> tuple[int, 
             continue
         fazy = _lista(pobierz(f"{adres}?action=get_phases&competition_id={rozgrywki[rok]}").json())
         faza = next(f["id"] for f in fazy if "guli" in str(f.get("libelle", "")).lower())          # „Saison régulière"
-        mecze, p = parsuj_magnus(pobierz(f"{adres}?action=get_rencontres&competition_id={rozgrywki[rok]}&phase_id={faza}&par_page=1000").json(),
-                                 liga, rok, dzis.isoformat())
+        j = pobierz(f"{adres}?action=get_rencontres&competition_id={rozgrywki[rok]}&phase_id={faza}&par_page=1000").json()
+        if not isinstance(j, dict) or not isinstance(j.get("data"), dict):      # np. „Aucune donnée disponible": archiwum bywa niedostępne
+            odmowa = f"sezon {rok}: {str(j)[:120]}"
+            if rok < biezacy:
+                print(f"[hokej] {liga}, {odmowa}. Pomijam, ponowię przy następnym odświeżaniu.")
+                continue                                # bez oznaczania jako pobrany; nowsze sezony idą dalej
+            raise BladZrodla(odmowa)
+        mecze, p = parsuj_magnus(j, liga, rok, dzis.isoformat())
         n += baza.zapisz_mecze(con, mecze)
         plan += p
         baza.oznacz_pobranie(con, ZRODLO, f"{liga}:{rok}")
