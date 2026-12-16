@@ -143,9 +143,10 @@ def policz(liga: str, gosp: str, gosc: str, neutralny: bool = False, n: int | No
     p = sila.prognoza(gosp, gosc, neutralny, b2b=b2b)
     if dysc == "koszykowka" and any(sila.poziom):
         pkt = 2 * sila.poziom[0] * p.tempo + sila.poziom[1] * (p.eff_g + p.eff_a)
-        ostrz.append(f"Poziom ligi: suma punktów jest przesunięta o {pkt:+.1f} pkt".replace(".", ",") +
-                     f", bo w ostatnich tygodniach liga zdobywa {'mniej' if pkt < 0 else 'więcej'} punktów, niż wynika "
-                     "z ocen drużyn. To już jest wliczone w procenty; różnicy punktów nie zmienia.")
+        if abs(pkt) >= 0.05:                          # mniejsze pokazałoby się jako „-0,0 pkt"
+            ostrz.append(f"Poziom ligi: suma punktów jest przesunięta o {pkt:+.1f} pkt".replace(".", ",") +
+                         f", bo w ostatnich tygodniach liga zdobywa {'mniej' if pkt < 0 else 'więcej'} punktów, niż wynika "
+                         "z ocen drużyn. To już jest wliczone w procenty; różnicy punktów nie zmienia.")
     if dysc != "koszykowka" and abs(p.sciagniecie_sumy) >= 0.15:
         ostrz.append(f"Suma goli: prognoza jest ściągnięta do średniej ligi o {p.sciagniecie_sumy:+.2f} gola".replace(".", ",") +
                      ", bo mecze drużyn z bardzo wysoką lub bardzo niską sumą goli kończą się zwykle bliżej średniej, "

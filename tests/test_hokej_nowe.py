@@ -144,3 +144,12 @@ def test_odmowa_jednej_ligi_nie_zatrzymuje_pozostalych(monkeypatch):
     monkeypatch.setattr(h.baza, "zapisz_terminarz", lambda *a: 0)
     r = h.odswiez(con=object())
     assert r["A"].startswith("BŁĄD") and r["B"] == 7
+
+
+def test_mecz_bez_podanej_pary_nie_trafia_do_terminarza(tmp_path):
+    from dane import baza
+    con = baza.polacz(tmp_path / "t.sqlite")
+    m = dict(liga="G League", dyscyplina="koszykowka", sezon=2026, data="2026-12-19", start_utc=None, zrodlo="x")
+    assert baza.zapisz_terminarz(con, "G League", [dict(m, id="a", gospodarz="TBD", gosc="TBD"), dict(m, id="b", gospodarz="A", gosc="TBD"),
+                                                   dict(m, id="c", gospodarz="A", gosc="B")], "2026-12-16") == 1
+    assert [r[0] for r in con.execute("SELECT id FROM terminarz")] == ["c"]

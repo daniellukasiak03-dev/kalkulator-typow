@@ -151,7 +151,9 @@ KOL_TERMINARZ = ["id", "dyscyplina", "liga", "sezon", "data", "start_utc", "gosp
 
 
 def zapisz_terminarz(con: sqlite3.Connection, liga: str, mecze: list[dict], od_dnia: str) -> int:
-    """Zastępuje terminarz ligi od dnia `od_dnia` (przełożone mecze znikają, zamiast zostać z błędną datą)."""
+    """Zastępuje terminarz ligi od dnia `od_dnia` (przełożone mecze znikają, zamiast zostać z błędną datą).
+    Mecze, których pary liga jeszcze nie podała („TBD"), są pomijane: pojawią się, gdy źródło poda drużyny."""
+    mecze = [m for m in mecze if m["gospodarz"] != m["gosc"] and not {m["gospodarz"], m["gosc"]} & {"TBD", "TBA"}]
     con.execute("DELETE FROM terminarz WHERE liga=? AND data>=?", (liga, od_dnia))
     con.execute("DELETE FROM terminarz WHERE liga=? AND id IN (SELECT id FROM mecze)", (liga,))
     wiersze = [[{"neutralny": 0, "pobrano": teraz(), **m}.get(k) for k in KOL_TERMINARZ] for m in mecze]
