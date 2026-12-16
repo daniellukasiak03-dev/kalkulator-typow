@@ -6,6 +6,9 @@ on:
   schedule:
     - cron: "20 5 * * *"     # codziennie ok. 6:20 czasu polskiego zimą (7:20 latem)
     - cron: "20 14 * * *"    # i ok. 15:20 (16:20 latem); GitHub potrafi spóźnić start o kilkanaście minut
+  push:                    # zmiana samego automatu uruchamia go od razu
+    branches: [master]
+    paths: [".github/workflows/prognozy.yml"]
   workflow_dispatch:
     inputs:
       dni:
