@@ -13,3 +13,6 @@ dane/tabela_start.csv
 dane/tessdata/
 sprawdzenie/zdjecia/
 _strona/
+
+# wyniki testow (duze pliki, do odtworzenia skryptami z katalogu sprawdzenie)
+dane/*.csv
